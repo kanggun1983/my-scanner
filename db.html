@@ -22,7 +22,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V477">
+    <link rel="stylesheet" href="crm.css?v=V478">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -6576,7 +6576,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
         let managerFilter = localStorage.getItem('managerFilter') || '';   // '' 전체 · '__none' 미지정
         function myMgrKey() { return managerKey(getStaffName()); }
         function matchesManagerFilter(c) {
-            if (ownOnlyOn()) return managerKey(c.manager) === myMgrKey();   // 👤 V477 본인 담당 고정
+            if (ownOnlyOn()) { const k = managerKey(c.manager), me = myMgrKey(); return !!k && !!me && (k === me || sameStaff(k, me)); }   // 👤 V477 본인 담당 고정 · 🛠 V478 '태훈'처럼 성 뺀 이름도
             if (!managerFilter) return true;
             const k = managerKey(c.manager);
             return managerFilter === '__none' ? !k : k === managerFilter;
@@ -6587,7 +6587,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             customerDB.forEach(c => { const k = managerKey(c.manager); if (k) counts.set(k, (counts.get(k) || 0) + 1); else none++; });
             const opts = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
             if (ownOnlyOn()) {   // 👤 V477 대표 설정: 본인 이름 고정 (못 바꿈)
-                const me = myMgrKey(), n = counts.get(me) || 0;
+                const me = myMgrKey(), n = customerDB.filter(matchesManagerFilter).length;   // 🛠 V478 성 뺀 이름도 같이 셈
                 sel.innerHTML = `<option value="${escapeHtml(me)}">${escapeHtml(me || '본인')} (${n})</option>`; sel.value = me; sel.disabled = true; sel.title = '대표님 설정으로 본인 담당만 보여요';
                 const bn = document.getElementById('managerBanner'); bn.classList.remove('hidden');
                 document.getElementById('managerBannerText').textContent = `👤 ${me || '본인'} 담당 고객만 보는 중 (${n}명)`;
@@ -16394,7 +16394,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                     if (trashed) await waitAtMost(saveDoc(doc(db, 'smart_customers', c.id), { deletedAt: '', deletedBy: '', ...keepRegFields(c), updatedAt: new Date().toISOString() }, { merge: true }));
                     const cardId = await ensureCardId(c);
                     txCustomerUpdate(c.id, (cur) => ({
-                        ...(purpose ? { visitPurpose: purpose, visitDate: getTodayStr() } : {}),
+                        ...(purpose ? { ...keepRegFields(cur), visitPurpose: purpose, visitDate: getTodayStr() } : {}),   // 🛠 V478 예전 고객(등록일 칸 없음)이 이번 달 '신규 등록'으로 잘못 세지지 않게
                         ...(memoStamp ? ((isLockedFor(cur) && !lockAdminOk.has(c.id)) ? {} : { memo: appendLine(cur.memo, memoStamp) }) : {}),
                         bizCardSentAt: getTodayStr(), contactHistory: appendLine(cur.contactHistory, stamp), updatedAt: new Date().toISOString()
                     })).catch(e => console.error('QR 기록 실패', e));
@@ -19707,6 +19707,11 @@ familyStr + `\n` +
             calcSheetEl.style.display = 'flex';
             if (!calcSheetPushed) { pushAppState({ calcSheet: true }); calcSheetPushed = true; }
         }
+        document.addEventListener('click', (e) => {   // 🔎 V478 실적 명단에서 이름 → 고객카드
+            const b = e.target.closest('[data-open-cust]'); if (!b) return;
+            const id = b.dataset.openCust; if (!customerDB.some(x => x.id === id)) return customAlert('지금 볼 수 없는 고객이에요 (휴지통 · 다른 매장).');
+            closeCalcSheet(); setTimeout(() => openProfileCard(id), 50);
+        });
         function closeCalcSheet(fromPopState = false) {
             if (calcSheetEl.style.display !== 'flex') return;
             calcSheetEl.style.display = 'none';
@@ -19894,9 +19899,12 @@ familyStr + `\n` +
                 const d = regDateOf(c);
                 if (!d || d < from || d > to) return;
                 const k = staffKeyName(regByOf(c));
-                const o = map.get(k) || { reg: 0, sold: 0 };
+                const o = map.get(k) || { reg: 0, sold: 0, est: 0, list: [] };
                 o.reg++;
                 if (c.salesStatus === '판매성공') o.sold++;
+                const how = c.regDate ? '' : (isoDay(c.createdAt) ? '처음 만든 날' : '방문일로 대신');   // 🔎 V478 등록일 칸이 없는 예전 고객은 어떻게 셌는지
+                if (how) o.est++;
+                o.list.push({ id: c.id, name: c.name || formatPhone(c.id), d, how, sold: c.salesStatus === '판매성공', by: c.regBy ? '' : '담당자로 대신' });
                 map.set(k, o);
             });
             return [...map.entries()].sort((x, y) => y[1].reg - x[1].reg);
@@ -19914,10 +19922,13 @@ familyStr + `\n` +
             const me = staffKeyName(getStaffName());
             const grid = 'grid grid-cols-[minmax(0,1fr)_56px_64px] items-center gap-2';
             const num = (n, cls) => `<span class="text-right text-[15px] ${n ? cls : 'text-gray-300'}">${n}</span>`;
-            const row = (name, o, strong) => `<div class="${grid} px-3 py-3 ${strong ? 'bg-gray-50' : ''}">
-                    <span class="text-[15px] ${strong ? 'font-bold' : 'font-medium'} text-gray-900 truncate">${escapeHtml(name)}${!strong && name === me ? ' <span class="text-xs font-bold text-indigo-700">나</span>' : ''}</span>
+            const row = (name, o, strong) => { const head = `<div class="${grid} px-3 py-3 ${strong ? 'bg-gray-50' : ''}">
+                    <span class="text-[15px] ${strong ? 'font-bold' : 'font-medium'} text-gray-900 truncate">${escapeHtml(name)}${!strong && name === me ? ' <span class="text-xs font-bold text-indigo-700">나</span>' : ''}${!strong ? ` <span class="text-[11px] font-normal text-indigo-700">명단 ▾</span>` : ''}${o.est ? `<span class="block text-[11px] font-normal text-amber-700">이 중 ${o.est}명은 등록일 칸이 없어 방문일 등으로 셈</span>` : ''}</span>
                     ${num(o.reg, 'font-bold text-gray-900')}${num(o.sold, 'font-bold text-green-700')}
                 </div>`;
+                if (strong || !o.list) return head;   // 🔎 V478 누르면 명단 (누가 언제 등록 · 어떻게 셌는지)
+                const L = o.list.slice().sort((a, b) => b.d.localeCompare(a.d));
+                return `<details class="group"><summary class="list-none cursor-pointer">${head}</summary><ul class="px-3 pb-2 space-y-1">${L.slice(0, 100).map(x => `<li class="flex items-center gap-2 text-[13px]"><span class="text-gray-500 w-[46px] flex-shrink-0">${escapeHtml(x.d.slice(5).replace('-', '/'))}</span><button type="button" data-open-cust="${escapeHtml(x.id)}" class="min-w-0 flex-1 text-left font-bold text-indigo-800 truncate underline">${escapeHtml(x.name)}</button>${x.sold ? '<span class="text-[11px] font-bold text-green-700">개통</span>' : ''}${x.how || x.by ? `<span class="text-[11px] text-amber-700">${escapeHtml([x.how, x.by].filter(Boolean).join(' · '))}</span>` : ''}</li>`).join('')}${L.length > 100 ? `<li class="text-xs text-gray-500">… 외 ${L.length - 100}명</li>` : ''}</ul></details>`; };
             return `<div class="rounded-2xl border border-gray-200 overflow-hidden divide-y divide-gray-100">
                     <div class="${grid} px-3 py-2 bg-gray-50 text-xs font-bold text-gray-600">
                         <span>등록한 직원</span><span class="text-right">등록</span><span class="text-right">그중 개통</span>
@@ -31213,7 +31224,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V477';
+        const APP_VER = 'V478';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -31221,6 +31232,11 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V478', d: '2026-11-29', items: [
+                ['🔎 담당자별 실적 → 신규 등록: 직원 줄을 누르면 명단 (등록일 · 개통 여부 · 등록일 칸이 없어 방문일로 센 고객 표시 · 이름 누르면 고객카드)', 'a'],
+                ['🛠 명함 QR로 예전 고객(등록일 칸 없음)이 방문하면 이번 달 신규 등록으로 잘못 세지던 것 → 원래 등록일로 고정', 'a'],
+                ['🛠 본인 담당 고정: "태훈"처럼 성을 뺀 담당자 이름 고객도 본인 고객으로 보여요', 'a'],
+            ] },
             { v: 'V477', d: '2026-11-29', items: [
                 ['👤 설정 → 👤 직원은 본인 담당 고객만 보기 (👑 총관리자만 켜고 끔): 켜면 직원 폰 고객 화면 [담당] 칸이 본인 이름으로 고정 · 목록 · 검색 · 대시보드 숫자가 본인 담당 기준', 'a'],
             ] },
