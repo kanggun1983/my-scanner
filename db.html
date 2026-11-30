@@ -22,7 +22,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V490">
+    <link rel="stylesheet" href="crm.css?v=V491">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -11913,7 +11913,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             return (Array.isArray(c && c.policyItems) ? c.policyItems : []).filter(it => it && (it.kind === '부가' || it.kind === '보험') && it.join !== false && Number(it.fee) > 0)
                 .map(it => ({ kind: it.kind, name: String(it.name || '').trim(), fee: Number(it.fee), until: /^\d{4}-\d{2}-\d{2}$/.test(String(it.date || '')) ? it.date : '' })).filter(x => !x.until || today < x.until);
         }
-        function payFromGuide(g) {
+        function payFromGuide(g, addsFallback) {   // 📦 V491 안내서에 부가 · 보험 월 요금이 없으면 개통등록에 넣은 월 요금으로
             const C = gdCalc(g), today = getTodayStr(), W = (n) => `${Math.round(n).toLocaleString('ko-KR')}원`;
             const n = C.n, left = n ? Math.max(0, n - payMonthsSince(g.date)) : 0, inst = left > 0 ? C.month : 0;
             const kd = g.keep && g.keep.code ? computeKeepDate(g.date, g.keep.code) : '';
@@ -11924,7 +11924,8 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                 { const A = gdAfterPay(g, tf); if (A) after = { planNet: A.planNet, total: A.tot ? A.total : inst + A.planNet, txt: A.tot ? '' : A.net ? `할인 뒤 ${W(A.planNet)} (안내서에 적은 값)` : `${W(A.fee)}${A.sel ? ' −선약 ' + W(A.sel) : ''}${A.comb ? ' −결합 ' + W(A.comb) : ''}${A.wel ? ' −복지 ' + W(A.wel) : ''}${A.card ? ' −카드 ' + W(A.card) : ''}` }; }   // 🛠 V383 안내서와 같은 계산 (gdAfterPay)
             }
             const changed = after && kd && today >= kd;
-            const adds = (g.promises || []).filter(x => x && (x.kind === '부가' || x.kind === '보험') && gdNum(x.fee)).map(x => ({ kind: x.kind, name: String(x.name || '').trim(), fee: gdNum(x.fee), until: x.code ? computeKeepDate(g.date, x.code) : '' })).filter(x => !x.until || today < x.until);
+            let adds = (g.promises || []).filter(x => x && (x.kind === '부가' || x.kind === '보험') && gdNum(x.fee)).map(x => ({ kind: x.kind, name: String(x.name || '').trim(), fee: gdNum(x.fee), until: x.code ? computeKeepDate(g.date, x.code) : '' })).filter(x => !x.until || today < x.until);
+            if (!adds.length && Array.isArray(addsFallback) && addsFallback.length) adds = addsFallback;
             return payWithAdds({ src: 'guide', date: g.date, inst, left, n, pfee: C.pfee, sel: C.sel, comb: C.comb, wel: C.wel, card: C.card, planNet: changed ? after.planNet : C.planNet, total: changed ? after.total : inst + C.planNet, plan: changed ? tgt : (g.plan.name || ''), changed, kd, tgt, after: changed ? null : after, afterTxt: after ? after.txt : '', adds, gid: g.id });
         }
         /* 💳 V341 실납부금 계산: 할부원금 · 개월 → 월 할부금 (연 5.9%) + 요금제 기본료 − 선택약정 25% (결합 · 복지는 고객카드 칸이 없어서 빼지 않음 · 직접 고치면 그 값) */
@@ -12128,10 +12129,10 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             const entries = (Array.isArray(c.guides) ? c.guides : []).filter(e => e && e.id);
             const pick = entries.filter(e => e.st && e.st !== 'draft' && e.k !== 'wired').slice(-1)[0] || null;   // 🩹 V419 휴대폰 금액이라 유선 안내서는 빼고 (예전엔 유선이 최신이면 0원)
             if (pick) {
-                const ca = Number(c.discountCardAmt) || 0, cr = Number(c.discountCardReq) || 0, wf = wiredFeeNum(c), wa = wiredAfterOf(c), ck = `${pick.id}|${ca}|${cr}|${wf}|${wa ? wa.date + wa.fee + wa.names : ''}`;   // 💳 V428 안내서에 카드가 없고 고객카드에 제휴카드 할인이 있으면 그것도 빼서 보여줌
+                const ca = Number(c.discountCardAmt) || 0, cr = Number(c.discountCardReq) || 0, wf = wiredFeeNum(c), wa = wiredAfterOf(c), fa = payAddsOfCustomer(c), ck = `${pick.id}|${ca}|${cr}|${wf}|${wa ? wa.date + wa.fee + wa.names : ''}|${fa.map(a => a.name + a.fee + a.until).join(',')}`;   // 💳 V428 안내서에 카드가 없고 고객카드에 제휴카드 할인이 있으면 그것도 빼서 보여줌
                 const hit = payGuideCache.get(ck);
                 if (hit) return hit.html;
-                gdGet(pick.id).then(g => { if (!g) return; let html = ''; try { html = payBoxRender(Object.assign(payAddCustCard(payFromGuide(g), ca), { cid: c.id, cardReq: cr, wired: wf, wiredAfter: wa })); } catch (e) { console.warn('매달 내실 금액 계산 실패', e); return; } payGuideCache.set(ck, { html }); const el = document.getElementById('payBoxSlot'); if (el && currentProfileId === c.id) el.outerHTML = html; });
+                gdGet(pick.id).then(g => { if (!g) return; let html = ''; try { html = payBoxRender(Object.assign(payAddCustCard(payFromGuide(g, fa), ca), { cid: c.id, cardReq: cr, wired: wf, wiredAfter: wa })); } catch (e) { console.warn('매달 내실 금액 계산 실패', e); return; } payGuideCache.set(ck, { html }); const el = document.getElementById('payBoxSlot'); if (el && currentProfileId === c.id) el.outerHTML = html; });
                 return `<div id="payBoxSlot" class="dz-pay rounded-2xl border border-indigo-100 bg-indigo-50/40 p-3 mb-3 text-[12px] text-gray-500">안내서에서 매달 내실 금액 불러오는 중…</div>`;
             }
             const P = payFromCustomer(c);
@@ -31324,7 +31325,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V490';
+        const APP_VER = 'V491';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -31332,6 +31333,9 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V491', d: '2026-11-30', items: [
+                ['🛠 안내서로 개통한 고객도 개통등록 부가 · 보험 줄에 넣은 「월 요금」이 고객카드 매달 내실 금액에 들어가요 (예전엔 안내서에 월 요금을 안 넣었으면 빠졌어요)']
+            ] },
             { v: 'V490', d: '2026-11-30', items: [
                 ['📱 구매 안내서에 「중고폰 판매대행」 칸 — 반납 중고폰 모델 · 고객송금 금액을 넣으면 💰 고객송금 칸에 같이 들어가요 (계좌 · 보낼 날은 거기서 · 할부원금에선 안 빠져요)'],
                 ['📝 안내서 그림 · 녹음 대본 · 고객카드 고객송금 약속에 「중고폰 판매대행 (모델)」으로 나오고, 개통등록에 불러오면 📱 중고폰 칸에 모델이 들어가요'],
