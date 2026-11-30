@@ -22,7 +22,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V487">
+    <link rel="stylesheet" href="crm.css?v=V488">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -4024,7 +4024,7 @@ window.kQRCanvas=function(text,px,lv){var m=window.kQR(text,lv),quiet=4,size=m.n
             return { prevPhones: kept, prevIds: kept.map(p => phoneDigits(p.phone)) };
         }
         // 📨 약속·생일·번호·수신거부·삭제처럼 자동 안내에 영향 주는 칸을 고치면 잠시 뒤 예약 목록도 맞춤 (예전엔 최대 3시간 뒤에야 반영)
-        const SMS_RELATED = /^(prom[A-Za-z0-9]+(Date|Chk)|dob|phone|marketingDeny|deletedAt|salesStatus|pushSubscribed|cardId|name)$/;
+        const SMS_RELATED = /^(prom[A-Za-z0-9]+(Date|Chk)|dob|phone|marketingDeny|deletedAt|salesStatus|pushSubscribed|cardId|name|missReAt|missedCalls|missSkip|missReplyAt|missOptOut)$/;   // 📵 V488 부재 문자 칸도 (통화가 되면 1분 안에 예약 취소)
         let smsResyncTimer = null;
         function scheduleSmsResync() {
             clearTimeout(smsResyncTimer);
@@ -14774,6 +14774,10 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             if (!hasOpt) t = `${t}\n${opt}`;
             return t;
         }
+        function missTalkedOn(c, day) {   // 📵 V488 연락 기록에 그날(day 이후) 통화가 된 줄(📲 받은 전화 · 📞 건 전화 + 통화 시간)이 있는지
+            const d = String(day || '').replace(/-/g, '.'); if (!d) return false;
+            return String(c.contactHistory || '').split('\n').some(l => { const m = l.match(/^\[(\d{4}\.\d{2}\.\d{2})/); return m && m[1] >= d && !/📵|부재|안 받음/.test(l) && /(📲 전화수신|📞 전화발신|📞 통화)[^\n]*\d+초/.test(l); });
+        }
         function missPlan(c, safeId, today, lastStr) {
             const end = (parseDateString(lastStr) || new Date()).getTime() + 86400e3;
             const reAt = Number(c.missReAt) || 0;
@@ -14788,6 +14792,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             const lc = String(c.lastContactDate || '').slice(0, 10);
             if (!/^\d{4}-\d{2}-\d{2}$/.test(lc)) return null;
             if (String(c.missSkip || '') === lc) return null;   // 콜매니저에서 '보내지 않기'를 고른 날
+            if (missTalkedOn(c, lc)) return null;   // 📵 V488 그날 통화가 된 기록이 있으면 (통화 결과를 안 고른 예전 기록도) 안 보냄
             const w = missWhenSet();
             const day = typeof w === 'number' ? addDaysStr(lc, w) : (w === 'm10' ? addDaysStr(lc, 1) : lc);
             if (day < today || day > lastStr) return null;   // 지난 날(켜기 전 부재)은 늦게 안 보냄
@@ -29635,6 +29640,9 @@ familyStr + `\n` +
             else if (key === 'missed' && !locked && L.missWhen === 'none') Object.assign(up, { missReAt: 0, missSkip: E.date });   // '보내지 않기' → 그날 부재는 기본 규칙으로도 안 보냄
             else if (key === 'missed' && !L.missWhen && Number(cur.missReAt) && Number(cur.missReAt) < E.d.getTime()) up.missReAt = 0;   // 지난 재연락은 끝 → 고르지 않은 새 부재는 기본 규칙(같은 고객 30일에 한 번)
             else if (r && key !== 'missed' && Number(cur.missReAt)) up.missReAt = 0;
+            if (key !== 'missed' && (L.direction === 'in' || L.direction === 'out') && (Number(L.durationSec) || 0) > 0) {   // 📵 V488 실제로 통화가 됐으면(받은 전화 · 건 전화가 연결) 통화 결과를 안 골라도 부재 문자 취소 · 부재 횟수 0 · 그날 부재 문자 안 보냄
+                up.missedCalls = 0; if (Number(cur.missReAt)) up.missReAt = 0; up.missSkip = E.date;
+            }
             if (memo && r) up.obMemo = appendLine(cur.obMemo, `[${String(E.d.getMonth() + 1).padStart(2, '0')}/${String(E.d.getDate()).padStart(2, '0')}] ${r.label}: ${memo}`);
             if (!locked) {
                 if (r && r.status) up.salesStatus = r.status;
@@ -31286,7 +31294,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V487';
+        const APP_VER = 'V488';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -31294,17 +31302,21 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V488', d: '2026-11-30', items: [
+                ['🛠 업데이트 소식에 V485 ~ V487 내용이 안 보이던 것 고쳤어요 — 아래 V485 · V486 · V487 소식도 같이 보여요'],
+                ['📵 받은 전화 · 건 전화가 실제로 연결되면 통화 결과를 안 골라도 「연결이 안 됐어요」 부재 문자가 안 나가요 (부재 횟수도 0으로 · 예약된 문자는 1분 안에 취소)']
+            ] },
             { v: 'V487', d: '2026-11-30', items: [
-                '📅 유지 일수에 「99일」을 넣었어요 — 거래처 설정 · 개통등록 · 안내서 · 고객카드 약속 버튼 · 설정 기본값 · 계산기 · 직접 정하기 창 모두'
+                ['📅 유지 일수에 「99일」을 넣었어요 — 거래처 설정 · 개통등록 · 안내서 · 고객카드 약속 버튼 · 설정 기본값 · 계산기 · 직접 정하기 창 모두']
             ] },
             { v: 'V486', d: '2026-11-30', items: [
-                '💰 거래처 설정 부가 · 보험 줄에 「유치 +」 「미유치 −」 금액을 따로 넣어요 (예전 ± 한 칸 값은 +는 유치, −는 미유치로 옮겨져요)',
-                '📝 개통등록 부가 · 보험 줄에 [가입] [미가입] 버튼 — 가입이면 유치 추가, 미가입이면 차감이 정산에 저절로 들어가요 (예전엔 차감 줄을 남기면 가입해도 깎였어요)',
-                '🗒 미가입 줄은 유지 약속 · 고객카드 부가 이름 · 매달 금액 · 유치 건수에서 빠지고, 개통보고에는 「(미가입: 이름)」으로 나와요'
+                ['💰 거래처 설정 부가 · 보험 줄에 「유치 +」 「미유치 −」 금액을 따로 넣어요 (예전 ± 한 칸 값은 +는 유치, −는 미유치로 옮겨져요)', 'm'],
+                ['📝 개통등록 부가 · 보험 줄에 [가입] [미가입] 버튼 — 가입이면 유치 추가, 미가입이면 차감이 정산에 저절로 들어가요 (예전엔 차감 줄을 남기면 가입해도 깎였어요)', 'm'],
+                ['🗒 미가입 줄은 유지 약속 · 고객카드 부가 이름 · 매달 금액 · 유치 건수에서 빠지고, 개통보고에는 「(미가입: 이름)」으로 나와요']
             ] },
             { v: 'V485', d: '2026-11-30', items: [
-                '📦 고객카드 매달 내실 금액에 부가서비스 · 보험 월 요금도 더해요 (유지일까지만 · 청구서처럼) — 「부가 · 보험 +9,090원」으로 따로 보여요',
-                '📝 개통 등록 부가 · 보험 줄에 「월 요금」 칸이 생겼어요 (안내서에 넣은 월 요금은 자동으로 들어와요)'
+                ['📦 고객카드 매달 내실 금액에 부가서비스 · 보험 월 요금도 더해요 (유지일까지만 · 청구서처럼) — 「부가 · 보험 +9,090원」으로 따로 보여요'],
+                ['📝 개통 등록 부가 · 보험 줄에 「월 요금」 칸이 생겼어요 (안내서에 넣은 월 요금은 자동으로 들어와요)']
             ] },
             { v: 'V484', d: '2026-11-30', items: [
                 ['🛠 예전 안내서를 [복사]해서 만든 새 안내서도 금액 끝자리가 고객카드 · 개통등록과 같게 (V473 반올림 · 복사본만 10원 다를 수 있었어요)', 'a'],
@@ -32297,7 +32309,7 @@ familyStr + `\n` +
             return st;
         }
         function wnEntries(base) {
-            const okItem = ([, f]) => !f || (f === 'a' && isSuperAdmin) || (f === 'm' && canSeeSettle());
+            const okItem = (it) => { const f = Array.isArray(it) ? it[1] : ''; return !f || (f === 'a' && isSuperAdmin) || (f === 'm' && canSeeSettle()); };   // 🛠 V488 글자만 넣은 줄도 보이게 (예전엔 V485~V487 소식이 안 보였어요)
             return WHATS_NEW.filter(e => verNum(e.v) <= verNum(APP_VER) && (!base || verNum(e.v) > verNum(base)))
                 .map(e => ({ ...e, items: e.items.filter(okItem) })).filter(e => e.items.length).slice(0, 6);
         }
@@ -32308,7 +32320,7 @@ familyStr + `\n` +
             if (st.hide) return;
             const days = Math.round((Date.parse(getTodayStr()) - Date.parse(st.first)) / 864e5);
             if (!(days >= 0 && days < WN_DAYS)) return;
-            const list = wnEntries(st.base);
+            const list = wnEntries(/^V48[5-7]$/.test(String(st.base || '')) ? 'V484' : st.base);   // 🛠 V488 V485 ~ V487 소식이 안 보였던 폰은 V485부터 다시
             if (!list.length) return;
             const shown = (id) => { const el = document.getElementById(id); return !!el && getComputedStyle(el).display !== 'none'; };
             if (shown('customAlert') || shown('customConfirm') || shown('callResultSheet')) { setTimeout(maybeShowWhatsNew, 3000); return; }   // 다른 창이 떠 있으면 조금 뒤에
