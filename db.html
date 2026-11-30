@@ -22,7 +22,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V480">
+    <link rel="stylesheet" href="crm.css?v=V482">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -6380,7 +6380,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
         // 고객을 바로 넣는 곳(push)이 있어서 개수도 같이 봐요
         // 👤 V477 대표가 '직원은 담당자 본인으로 고정'을 켜면 → 직원 폰의 [담당] 칸이 본인 이름으로 고정 (총관리자는 그대로)
         function ownOnlyOn() { return isSuperAdmin ? appSettings.adminOwnOnly === true : appSettings.staffOwnOnly === true; }   // 👑 V479 대표님 폰도 따로 켜고 끔
-        function custView() { const sh = curShop(); if (sh === 'all') return customerDB; if (custViewKey && custViewKey[0] === customerDB && custViewKey[1] === sh && custViewKey[2] === customerDB.length) return custViewVal; custViewVal = customerDB.filter(c => inShop(c, sh)); custViewKey = [customerDB, sh, customerDB.length]; return custViewVal; }
+        function custView() { const sh = curShop(), own = ownOnlyOn(); if (sh === 'all' && !own) return customerDB; if (custViewKey && custViewKey[0] === customerDB && custViewKey[1] === sh && custViewKey[2] === customerDB.length && custViewKey[3] === own) return custViewVal; custViewVal = customerDB.filter(c => (sh === 'all' || inShop(c, sh)) && (!own || matchesManagerFilter(c))); custViewKey = [customerDB, sh, customerDB.length, own]; return custViewVal; }   // 🛠 V481 본인 담당 고정이면 송금 · 약속 달력 · 서류 · 통계 등 매장 화면 전부 본인 담당만
         function shopAddPatch(cur) {   // 기존 고객을 다른 매장에서 등록 → 그 매장도 추가
             if (!multiShop() || !cur) return {};
             const sh = saveShopFor(), L = custShops(cur);
@@ -9635,9 +9635,10 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
 
             const totalCountEl = document.getElementById('totalCustomerCount');
             if (totalCountEl) {
-                totalCountEl.textContent = customerDB.length === globalFilteredDB.length
-                    ? `${customerDB.length}명`
-                    : `${globalFilteredDB.length}/${customerDB.length}명`;
+                const allN = ownOnlyOn() ? custView().length : customerDB.length;   // 🛠 V481 본인 담당 고정이면 전체 수도 본인 담당 기준 (매장 전체 수가 안 보이게)
+                totalCountEl.textContent = allN === globalFilteredDB.length
+                    ? `${allN}명`
+                    : `${globalFilteredDB.length}/${allN}명`;
             }
 
             const t = new Date();
@@ -29842,7 +29843,11 @@ familyStr + `\n` +
         const callAiTried = new Set();
         const CALL_AI_SCHEMA = `{"title": "통화 내용 한 줄 (20자 안쪽 · 예: 휴대폰 결합 관련 정보 전달)", "summary": ["핵심 1", "핵심 2", "핵심 3"], "wants": "고객이 원하는 것", "next": "직원이 다음에 할 일", "transcript": [{"s": "cu", "t": "고객이 한 말", "at": "0:03"}, {"s": "me", "t": "직원이 한 말", "at": "0:07"}]}`;
         const CALL_AI_RULES = `규칙: s는 고객이면 "cu", 매장 직원이면 "me" · at은 그 말이 시작된 시각(분:초 · 모르면 빈 문자열) · transcript는 말한 차례마다 한 줄 · 최대 120줄 · 한 줄 120자 안쪽 (길면 중요한 부분 위주로 줄이기) · summary는 1~3줄 · 한 줄 40자 안쪽 · 요금제 · 기종 · 금액 · 날짜가 나오면 꼭 넣기 · wants · next는 없으면 빈 문자열 · 주민등록번호 · 카드번호 · 계좌번호는 '***'로 가리기 · 통화 내용이 거의 없으면 summary에 "통화 내용이 거의 없어요" 한 줄 · transcript는 빈 배열.`;
-        async function callAiOne(L, force) {
+        // 🔁 V482 AI 요약 자동 다시 시도: 인터넷 · 시간 초과 · AI 바쁨(429 · 5xx) 같은 잠깐 실패만 · 최대 3번 · 10분 → 30분 → 2시간 뒤
+        const CALL_AI_RETRY_MAX = 3, CALL_AI_RETRY_GAP = [10, 30, 120];
+        function callAiTransient(e) { const c = e && e.code; return ['OFFLINE', 'TIMEOUT', 'NETWORK', 'EMPTY', 'BUSY', 'NONE', 'PARSE'].includes(c) || c === 429 || (typeof c === 'number' && c >= 500) || /network|fetch|timeout|시간|연결|바쁘|한도/i.test(String((e && (e.reason || e.message)) || '')); }
+        function callAiRetryDue(L) { const n = Number(L.aiTries) || 0; return L.aiState === 'fail' && L.aiRetry === true && n < CALL_AI_RETRY_MAX && Date.now() - (Date.parse(L.aiAt || '') || 0) >= (CALL_AI_RETRY_GAP[Math.max(0, n - 1)] || 120) * 60000; }
+        async function callAiOne(L, force, retry) {
             const ref = doc(db, 'call_logs', L.id), me = myEmail();
             const ok = await runTransaction(db, async (tx) => {
                 const snap = await tx.get(ref);
@@ -29850,7 +29855,7 @@ familyStr + `\n` +
                 const d = snap.data();
                 if (!d.recFileId && !d.extText) return false;
                 if (d.aiState === 'working' && Date.now() - (Date.parse(d.aiAt || '') || 0) < 15 * 60 * 1000) return false;
-                if (d.aiState && d.aiState !== 'working' && !force) return false;
+                if (d.aiState && d.aiState !== 'working' && !force && !(retry && d.aiState === 'fail' && d.aiRetry === true && (Number(d.aiTries) || 0) < CALL_AI_RETRY_MAX)) return false;   // 🔁 V482
                 tx.update(ref, { aiState: 'working', aiAt: new Date().toISOString(), aiBy: me });
                 return true;
             });
@@ -29881,11 +29886,13 @@ familyStr + `\n` +
                     const r2 = await callGemini({ contents: [{ role: 'user', parts: p2 }], generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } }, { timeoutMs: 120000 });
                     out = callAiParse(r2.text); out.aiTranscript = []; note = '통화가 길어서 대본 없이 요약만 만들었어요';
                 }
-                await updateDoc(ref, { ...out, aiNote: note, aiSrc: src, aiState: 'done', aiErr: '', aiAt: new Date().toISOString(), aiModel: res.model || '' });
+                await updateDoc(ref, { ...out, aiNote: note, aiSrc: src, aiState: 'done', aiErr: '', aiAt: new Date().toISOString(), aiModel: res.model || '', aiTries: 0, aiRetry: false });
                 return true;
             } catch (e) {
                 console.warn('통화 AI 요약 실패:', e);
-                try { await updateDoc(ref, { aiState: 'fail', aiErr: String((e && (e.reason || e.message)) || e).replace(/\s+/g, ' ').slice(0, 160), aiAt: new Date().toISOString() }); } catch (e2) { /* 무시 */ }
+                const tries = force ? 1 : (Number(L.aiTries) || 0) + 1, again = callAiTransient(e) && tries < CALL_AI_RETRY_MAX;   // 🔁 V482 손으로 누른 건 1번째부터 다시 셈
+                const why = String((e && (e.reason || e.message)) || e).replace(/\s+/g, ' ').slice(0, 140);
+                try { await updateDoc(ref, { aiState: 'fail', aiErr: again ? `${why} · 🔁 ${CALL_AI_RETRY_GAP[tries - 1]}분 뒤 자동으로 다시 해요 (${tries}/${CALL_AI_RETRY_MAX})` : (callAiTransient(e) ? `${why} · 자동으로 ${CALL_AI_RETRY_MAX}번 해 봤어요 · [🤖 다시 요약]을 눌러 주세요` : why), aiTries: tries, aiRetry: again, aiAt: new Date().toISOString() }); } catch (e2) { /* 무시 */ }
                 return false;
             }
         }
@@ -29893,7 +29900,9 @@ familyStr + `\n` +
             if (callAiBusy || !db || !callAiOn() || !geminiApiKey || !callLogs.length) return;
             const me = myEmail(), now = Date.now();
             const todo = callLogs.filter(L => {
-                if (!(L.recFileId || L.extText) || callAiTried.has(L.id) || !callAiCan(L)) return false;
+                if (!(L.recFileId || L.extText) || !callAiCan(L)) return false;
+                if (callAiRetryDue(L)) return true;   // 🔁 V482 잠깐 실패한 요약 → 정한 시간이 지나면 다시
+                if (callAiTried.has(L.id)) return false;
                 const fresh = now - (Date.parse(L.recAt || L.extAt || L.at || '') || 0) < 7 * 86400e3;   // 일주일 안 녹음만 자동으로
                 if (!fresh) return false;
                 if (L.aiState && !(L.aiState === 'working' && !callAiWorking(L))) return false;
@@ -29901,10 +29910,11 @@ familyStr + `\n` +
             });
             if (!todo.length) return;
             callAiBusy = true;
-            try { for (const L of todo.slice(0, 5)) { callAiTried.add(L.id); await callAiOne(L, false); } }
+            try { for (const L of todo.slice(0, 5)) { const re = callAiRetryDue(L); callAiTried.add(L.id); await callAiOne(L, false, re); } }
             finally { callAiBusy = false; }
             if (todo.length > 5) setTimeout(() => runCallAi(), 3000);   // 남은 건 이어서
         }
+        setInterval(() => { try { runCallAi(); } catch (e) { /* 준비 전 */ } }, 5 * 60 * 1000);   // 🔁 V482 새 통화가 없어도 5분마다 '다시 할 요약'이 있는지 (이 폰 안에서만 확인 · 읽기 비용 없음)
         profileModal.addEventListener('click', async (ev) => {   // 🎙🤖 V222
             const pr = ev.target.closest('[data-callrec]'); if (pr) { openCallRec(pr.dataset.callrec); return; }
             const ab = ev.target.closest('[data-callai]'); if (!ab) return;
@@ -31239,7 +31249,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V480';
+        const APP_VER = 'V482';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -31247,6 +31257,12 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V482', d: '2026-11-30', items: [
+                ['🔁 통화 녹음 AI 요약이 인터넷 끊김 · 시간 초과 · AI 바쁨으로 실패하면 자동으로 다시 해요 (10분 → 30분 → 2시간 뒤 · 최대 3번 · 강CRM이 켜져 있을 때) · AI 키 문제나 너무 긴 녹음은 다시 안 해요', 'a'],
+            ] },
+            { v: 'V481', d: '2026-11-30', items: [
+                ['🛠 본인 담당 고객만 보기를 켜면 송금 목록 · 약속 달력에도 본인 담당 고객만 (예전엔 다른 직원 고객도 보였어요) · 목록 위 고객 수도 본인 담당 기준', 'a'],
+            ] },
             { v: 'V480', d: '2026-11-29', items: [
                 ['📝 스캔 화면 상담 메모 → 고객카드 상담일지 · 특이사항에 남아요 (날짜 · 담당자 · 기종 표시 · 예전엔 기타 메모 칸에 들어갔어요)', 'a'],
             ] },
