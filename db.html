@@ -22,7 +22,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V485">
+    <link rel="stylesheet" href="crm.css?v=V486">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -8175,7 +8175,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                 if (a.canceled || a.kind === '유선' || a.date < from || a.date > to) return;
                 const o = get(actStaffKey(a, c)), pi = Array.isArray(a.policyItems) ? a.policyItems.filter(Boolean) : [], latest = c.activationDate === a.date;
                 o.act++;
-                const has = (kind, txt) => pi.some(it => it.kind === kind && (String(it.name || '').trim() || Number(it.amount) > 0)) || (latest && !pi.length && actCheckMeaningful(txt));
+                const has = (kind, txt) => pi.some(it => it.kind === kind && it.join !== false && (String(it.name || '').trim() || Number(it.amount) > 0)) || (latest && !pi.length && actCheckMeaningful(txt));
                 if (has('부가', c.repAddons || c.addons)) o.addon++;
                 if (has('보험', c.repInsurance || c.insurance)) o.ins++;
                 if (pi.some(it => it.kind === '제휴카드') || (latest && (actCheckMeaningful(c.discountCard) || actCheckMeaningful(c.instCardName) || Number(c.instCardDiscount) > 0))) o.card++;
@@ -9159,7 +9159,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                         const lp = latestPoncle(list); if (lp) patch.poncle = lp;
                         if (W) { const lw = list.filter(x => x.kind === '유선' && !x.canceled).pop(); if (lw && lw.id === t.id) patch.wiredSettle = settle; }
                         if (!W) {   // ➕➖ V205 부가 · 보험 · 추가정책 줄 (최근 개통이면 고객카드 줄도)
-                            const pi = items.filter(it => String(it.name || '').trim() || Number(it.amount) || Number(it.days) || it.code).map(it => ({ kind: it.kind || '기타', name: String(it.name || '').trim().slice(0, 60), amount: Number(it.amount) || 0, days: Number(it.days) || 0, code: it.code || '', date: it.date || '', ...(Number(it.fee) > 0 && (it.kind === '부가' || it.kind === '보험') ? { fee: Math.min(1000000, Math.round(Number(it.fee))) } : {}) }));   // 📦 V485 월 요금도 그대로
+                            const pi = items.filter(it => String(it.name || '').trim() || Number(it.amount) || Number(it.days) || it.code).map(it => ({ kind: it.kind || '기타', name: String(it.name || '').trim().slice(0, 60), amount: Number(it.amount) || 0, days: Number(it.days) || 0, code: it.code || '', date: it.date || '', ...(it.join === false ? { join: false } : {}), ...(Number(it.plus) > 0 ? { plus: Number(it.plus) } : {}), ...(Number(it.minus) > 0 ? { minus: Number(it.minus) } : {}), ...(Number(it.fee) > 0 && (it.kind === '부가' || it.kind === '보험') ? { fee: Math.min(1000000, Math.round(Number(it.fee))) } : {}) }));   // 📦 V485 월 요금도 그대로
                             if (pi.length) t.policyItems = pi; else delete t.policyItems;
                             const lastM = list.filter(x => !x.canceled && x.kind !== '유선').pop();
                             if (lastM && lastM.id === t.id) patch.policyItems = pi;
@@ -10803,6 +10803,8 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
         const DEALER_DIST_DEFAULT = 'D191';   // 날짜를 못 정할 때만 (V213 · 보통은 통신사 기본 '유통망지원금 쓰면' 칸)
         const dlNegPending = new Set();   // 💰 금액을 넣기 전에 (−)로 바꿔 둔 칸 ('거래처id|칸')
         const dlAmt = (v) => Math.max(-99999999, Math.min(99999999, Math.round(Number(v) || 0)));
+        const dlPos = (v) => Math.max(0, Math.min(99999999, Math.round(Number(v) || 0)));
+        function dlPM(x) { x = x || {}; const a = dlAmt(x.amount); return { plus: x.plus !== undefined ? dlPos(x.plus) : Math.max(0, a), minus: x.minus !== undefined ? dlPos(x.minus) : Math.max(0, -a) }; }   // 💰 V486 부가 · 보험: 유치하면 추가(plus) · 안 하면 차감(minus) (예전 ± 한 칸 → +는 추가, −는 차감으로)
         function mnpFee() { const v = appSettings.mnpFee; if (v === undefined || v === null || v === '') return 800; const n = Math.round(Number(v)); return n >= 0 && n <= 100000 ? n : 800; }   // 📱 V211 번호이동 수수료 (원 · 정산에서 빠짐)
         const DEALER_CARRIERS = ['SKT', 'KT', 'LG U+', '알뜰폰(SK)', '알뜰폰(KT)', '알뜰폰(LG)'];
         let dealerLocal = null;   // 저장을 기다리는 거래처 목록 (그 사이 실시간 신호가 와도 방금 친 글이 안 사라지게)
@@ -10810,8 +10812,8 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             const a = dealerLocal || (Array.isArray(appSettings.dealers) ? appSettings.dealers : []);
             return a.filter(d => d && d.id).map(d => ({ id: String(d.id), name: String(d.name || '').trim().slice(0, 30), carrier: String(d.carrier || ''), plan: String(d.plan || ''),
                 planPub: String(d.planPub !== undefined ? d.planPub : (d.plan || '')), planSel: String(d.planSel !== undefined ? d.planSel : (d.plan || '')), planDist: String(d.planDist || ''),   /* V211 · 예전 '요금제 유지'는 공시 · 선약 둘 다로 */
-                addons: [0, 1, 2].map(i => { const x = (Array.isArray(d.addons) ? d.addons[i] : null) || {}; return { name: String(x.name || '').trim().slice(0, 30), code: String(x.code || ''), amount: dlAmt(x.amount) }; }),
-                ins: { name: String((d.ins && d.ins.name) || '').trim().slice(0, 30), code: String((d.ins && d.ins.code) || ''), amount: dlAmt(d.ins && d.ins.amount) },
+                addons: [0, 1, 2].map(i => { const x = (Array.isArray(d.addons) ? d.addons[i] : null) || {}; return { name: String(x.name || '').trim().slice(0, 30), code: String(x.code || ''), ...dlPM(x) }; }),
+                ins: { name: String((d.ins && d.ins.name) || '').trim().slice(0, 30), code: String((d.ins && d.ins.code) || ''), ...dlPM(d.ins) },
                 grade: dlAmt(d.grade), distAdd: dlAmt(d.distAdd), card: dlAmt(d.card), cardDev: dlAmt(d.cardDev !== undefined ? d.cardDev : d.card),
                 mvnoRules: Array.isArray(d.mvnoRules) ? d.mvnoRules.filter(x => x && String(x.name || '').trim()).map(x => ({ id: String(x.id || ''), name: String(x.name).trim().slice(0, 30), match: Array.isArray(x.match) ? x.match.map(String).slice(0, 8) : [], keep: Math.max(0, Math.min(730, parseInt(x.keep, 10) || 0)), down: Math.max(0, Math.min(730, parseInt(x.down, 10) || 0)), noCall: String(x.noCall || '').slice(0, 80), doc: parseInt(x.doc, 10) || 0, short: parseInt(x.short, 10) || 0 })) : null }));   /* 📶 V273 알뜰 거래처 브랜드별 유지기간 (null = 아직 안 넣음) */   /* V212 card = 요금DC카드 · cardDev = 단말할인카드 (예전 값은 둘 다로) */
         }
@@ -10824,12 +10826,13 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             return t && key(t) !== n ? dealerList().find(d => key(d.name) === key(t)) || null : null;
         }
         function dealerSummary(d, money = canSeeSettle()) {
-            const ads = d.addons.filter(a => a.code), base = planChoicesFor(d.carrier)[0] || 'NONE';
+            const ads = d.addons.filter(a => a.code || (money && a.name && (a.plus || a.minus))), base = planChoicesFor(d.carrier)[0] || 'NONE';
             const pl = (c, def) => (c === 'NONE' ? '안 함' : keepLabel(c || def) + (c ? '' : ' (기본)'));
             const plan = d.planPub === d.planSel ? `요금제 ${pl(d.planPub, base)}` : `요금제 공시 ${pl(d.planPub, base)} · 선약 ${pl(d.planSel, base)}`;
             const w = (n) => `${n > 0 ? '+' : '−'}${arWon(Math.abs(n))}`;
-            const adsTxt = ads.length ? `부가 ${ads.length}개 (${ads.map(a => keepLabel(a.code) + (money && a.amount ? ` ${w(a.amount)}` : '')).join(' · ')})` : '부가 없음';
-            return [d.carrier || '통신사 무관', plan, `유통망지원금 ${pl(d.planDist, planDistFor(d.carrier))}`, adsTxt, d.ins.code ? `보험 ${keepLabel(d.ins.code)}${money && d.ins.amount ? ` ${w(d.ins.amount)}` : ''}` : '보험 없음',
+            const pmTxt = (a) => money ? `${a.plus ? ` 유치 +${arWon(a.plus)}` : ''}${a.minus ? ` 미유치 −${arWon(a.minus)}` : ''}` : '';
+            const adsTxt = ads.length ? `부가 ${ads.length}개 (${ads.map(a => (a.code ? keepLabel(a.code) : '유지 없음') + pmTxt(a)).join(' · ')})` : '부가 없음';
+            return [d.carrier || '통신사 무관', plan, `유통망지원금 ${pl(d.planDist, planDistFor(d.carrier))}`, adsTxt, d.ins.code || (money && d.ins.name && (d.ins.plus || d.ins.minus)) ? `보험 ${d.ins.code ? keepLabel(d.ins.code) : '유지 없음'}${pmTxt(d.ins)}` : '보험 없음',
                 ...(money ? [d.grade ? `그레이드 ${w(d.grade)}` : '', d.distAdd ? `유통망 추가 ${w(d.distAdd)}` : '', d.card && d.card === d.cardDev ? `💳 카드 ${w(d.card)}` : [d.cardDev ? `💳 단말할인카드 ${w(d.cardDev)}` : '', d.card ? `💳 요금DC카드 ${w(d.card)}` : ''].filter(Boolean).join(' · ')] : [])].filter(Boolean).join(' · ');
         }
         // 유지 조건 고르는 칸: '' = 첫 칸 뜻(기본/없음) · 직접 입력하면 'D150'
@@ -10873,7 +10876,8 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                 if (d.id !== dealerOpenId) return `<button type="button" data-dl-open="${escapeHtml(d.id)}" class="w-full text-left rounded-xl border border-gray-200 bg-white px-3 py-2.5 flex items-center gap-2 hover:bg-gray-50"><span class="min-w-0 flex-1"><span class="block text-[15px] font-bold text-gray-900 truncate">🏢 ${escapeHtml(d.name || '(이름 없음)')}</span><span class="block text-xs text-gray-600 leading-snug">${escapeHtml(dealerSummary(d))}</span></span><span class="flex-shrink-0 text-xs font-bold text-indigo-700">${lock ? '보기' : '수정'}</span></button>`;
                 const plabel = `기본 (${d.carrier ? keepLabel(planChoicesFor(d.carrier)[0] || 'NONE') : '통신사 기본'})`, money = canSeeSettle();
                 const amt = (key, v, lbl) => { if (v > 0) dlNegPending.delete(`${d.id}|${key}`); if (!v && dlNegPending.has(`${d.id}|${key}`)) v = -0.1; return `<div class="flex items-stretch h-11 min-w-0 rounded-xl border border-gray-300 bg-white overflow-hidden ${lock ? 'bg-gray-50' : ''}"><button type="button" data-dl-sign="${key}" ${lock ? 'disabled' : ''} aria-label="${lbl} 추가 · 차감 바꾸기" class="w-9 flex-shrink-0 text-[17px] font-extrabold border-r border-gray-200 ${v < 0 ? 'text-red-600 bg-red-50' : 'text-emerald-700 bg-emerald-50'}">${v < 0 ? '−' : '+'}</button><input data-dl="${key}" data-neg="${v < 0 ? '1' : ''}" inputmode="numeric" value="${Math.abs(v) >= 1 ? arWon(Math.abs(v)) : ''}" placeholder="정책 0" aria-label="${lbl} 정책 금액" autocomplete="off" class="min-w-0 w-full px-2 text-right text-[15px] text-gray-900 bg-transparent outline-none" ${lock ? 'disabled' : ''}></div>`; };
-                const row = (lbl, nKey, cKey, nVal, cVal, aKey, aVal) => `<div class="grid ${money ? 'grid-cols-[44px_1fr_1fr] sm:grid-cols-[48px_1fr_112px_128px]' : 'grid-cols-[48px_1fr_112px]'} gap-1.5 items-center"><span class="text-[13px] font-bold text-gray-700 ${money ? 'row-span-2 sm:row-span-1' : ''}">${lbl}</span><input data-dl="${nKey}" value="${escapeHtml(nVal)}" placeholder="이름 (선택)" autocomplete="off" class="${f} ${money ? 'col-span-2 sm:col-span-1' : ''}" ${lock ? 'disabled' : ''}><select data-dl="${cKey}" aria-label="${lbl} 유지" class="${f}" ${lock ? 'disabled' : ''}>${dealerKeepOpts(cVal, ['', '유지 없음'])}</select>${money ? amt(aKey, aVal, lbl) : ''}</div>`;
+                const pmIn = (key, v, lbl, tag, tone) => `<label class="flex items-stretch h-11 min-w-0 rounded-xl border border-gray-300 overflow-hidden ${lock ? 'bg-gray-50' : 'bg-white'}"><span class="flex-shrink-0 px-2 flex items-center text-[12px] font-extrabold whitespace-nowrap border-r border-gray-200 ${tone}">${tag}</span><input data-dl="${key}" inputmode="numeric" value="${v ? arWon(v) : ''}" placeholder="0" aria-label="${lbl} ${tag}" ${lock ? 'disabled' : ''} class="min-w-0 w-full px-2 text-right text-[15px] text-gray-900 bg-transparent outline-none"></label>`;
+                const row = (lbl, nKey, cKey, nVal, cVal, pKey, pVal, mKey, mVal) => `<div class="space-y-1.5"><div class="grid grid-cols-[48px_1fr_112px] gap-1.5 items-center"><span class="text-[13px] font-bold text-gray-700">${lbl}</span><input data-dl="${nKey}" value="${escapeHtml(nVal)}" placeholder="이름 (선택)" autocomplete="off" class="${f}" ${lock ? 'disabled' : ''}><select data-dl="${cKey}" aria-label="${lbl} 유지" class="${f}" ${lock ? 'disabled' : ''}>${dealerKeepOpts(cVal, ['', '유지 없음'])}</select></div>${money ? `<div class="grid grid-cols-2 gap-1.5 pl-[54px]">${pmIn(pKey, pVal, lbl, '유치 +', 'text-emerald-700 bg-emerald-50')}${pmIn(mKey, mVal, lbl, '미유치 −', 'text-red-600 bg-red-50')}</div>` : ''}</div>`;   // 💰 V486 유치하면 추가 · 안 하면 차감 따로
                 const one = (key, lbl, sub, v) => `<div class="grid grid-cols-[1fr_128px] gap-1.5 items-center"><span class="min-w-0 text-[13px] font-bold text-gray-800 leading-tight">${lbl}${sub ? `<span class="block text-[11px] font-medium text-gray-500">${sub}</span>` : ''}</span>${amt(key, v, lbl)}</div>`;
                 return `<div data-dl-card="${escapeHtml(d.id)}" class="rounded-xl border-2 border-indigo-200 bg-indigo-50/40 p-3 space-y-2">
                     <div class="grid grid-cols-[1fr_auto] gap-1.5"><input data-dl="name" value="${escapeHtml(d.name)}" placeholder="거래처 이름 (예: LG 뉴에이스)" autocomplete="off" class="${f} font-bold" ${lock ? 'disabled' : ''}><button type="button" data-dl-del class="h-11 px-3 rounded-xl border border-red-200 bg-white text-sm font-bold text-red-700 disabled:opacity-40" ${lock ? 'disabled' : ''}>삭제</button></div>
@@ -10884,9 +10888,9 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                         <label class="block min-w-0 text-[11px] font-bold text-gray-600 leading-tight">+ 유통망지원금<select data-dl="pd" class="mt-0.5 ${f.replace('text-[15px]', 'text-[14px]')}" ${lock ? 'disabled' : ''}>${dealerKeepOpts(d.planDist, ['', `기본 (${d.carrier ? keepLabel(planDistFor(d.carrier)) : '통신사 기본'})`, 1])}</select></label></div>
                         <p class="text-[11px] text-gray-600 leading-snug">유통망지원금을 쓰면 공시 · 선약 둘 다 오른쪽 칸으로 잡혀요. '기본'은 아래 통신사 기본의 '유통망지원금 쓰면' 칸이에요.</p></div>
                     ${isMvno(d.carrier) ? dlmHtml(d, lock) : ''}
-                    ${money ? '<p class="text-[11px] font-bold text-gray-500 -mb-1">부가 · 보험: 이름 · 유지 · <span class="text-emerald-700">정책 추가(+)</span> / <span class="text-red-600">차감(−)</span> 금액</p>' : ''}
-                    ${d.addons.map((a, i) => row(`부가 ${i + 1}`, `an${i}`, `ac${i}`, a.name, a.code, `aa${i}`, a.amount)).join('')}
-                    ${row('보험', 'in', 'ic', d.ins.name, d.ins.code, 'ia', d.ins.amount)}
+                    ${money ? '<p class="text-[11px] font-bold text-gray-500 -mb-1">부가 · 보험: 이름 · 유지 · <span class="text-emerald-700">유치하면 추가(+)</span> / <span class="text-red-600">안 하면 차감(−)</span> 금액 <span class="font-medium">(개통등록에서 가입 · 미가입을 고르면 정산에 저절로)</span></p>' : ''}
+                    ${d.addons.map((a, i) => row(`부가 ${i + 1}`, `an${i}`, `ac${i}`, a.name, a.code, `ap${i}`, a.plus, `am${i}`, a.minus)).join('')}
+                    ${row('보험', 'in', 'ic', d.ins.name, d.ins.code, 'ip', d.ins.plus, 'im', d.ins.minus)}
                     ${money ? `<div class="rounded-xl bg-amber-50/70 border border-amber-100 p-2 space-y-1.5"><p class="text-xs font-bold text-amber-900">💰 정책 금액 <span class="font-medium text-gray-600">(개통등록 정산 줄에 저절로)</span></p>
                         ${one('grade', '⭐ 그레이드', '', d.grade)}
                         ${one('distAdd', '🏷 유통망지원금 쓰면 추가', '유통망지원금을 넣은 개통만', d.distAdd)}
@@ -10959,7 +10963,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                 dealerOpenId = ''; saveDealers(dealerList().filter(x => x.id !== id), true); if (document.activeElement) document.activeElement.blur(); renderDealers();
             }
         });
-        const DL_AMT_KEYS = /^(aa\d|ia|grade|distAdd|card|cardDev)$/;
+        const DL_AMT_KEYS = /^(aa\d|ia|ap\d|am\d|ip|im|grade|distAdd|card|cardDev)$/;
         function dlAmtOf(el) { const n = Number(String(el.value).replace(/[^\d]/g, '')) || 0; return dlAmt(el.dataset.neg ? -n : n); }   // 💰 V211 정책 ± 금액 (부호는 왼쪽 +/− 버튼)
         const dealerEdit = (e) => {
             const el = e.target.closest('[data-dl]'); if (!el || !isSuperAdmin) return;
@@ -10976,7 +10980,8 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                 const x = JSON.parse(JSON.stringify(d));
                 if (k === 'name') x.name = v.trim().slice(0, 30); else if (k === 'carrier') x.carrier = v; else if (k === 'plan') x.plan = v;
                 else if (k === 'pp') x.planPub = v; else if (k === 'ps') x.planSel = v; else if (k === 'pd') x.planDist = v;   /* V211 */
-                else if (/^aa\d$/.test(k)) x.addons[+k[2]].amount = dlAmtOf(el); else if (k === 'ia') x.ins.amount = dlAmtOf(el);
+                else if (/^ap\d$/.test(k)) x.addons[+k[2]].plus = dlPos(String(v).replace(/[^\d]/g, '')); else if (/^am\d$/.test(k)) x.addons[+k[2]].minus = dlPos(String(v).replace(/[^\d]/g, ''));   // 💰 V486
+                else if (k === 'ip') x.ins.plus = dlPos(String(v).replace(/[^\d]/g, '')); else if (k === 'im') x.ins.minus = dlPos(String(v).replace(/[^\d]/g, ''));
                 else if (k === 'grade' || k === 'distAdd' || k === 'card' || k === 'cardDev') x[k] = dlAmtOf(el);
                 else if (/^an\d$/.test(k)) x.addons[+k[2]].name = v.trim().slice(0, 30); else if (/^ac\d$/.test(k)) x.addons[+k[2]].code = v;
                 else if (k === 'in') x.ins.name = v.trim().slice(0, 30); else if (k === 'ic') x.ins.code = v;
@@ -11898,7 +11903,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
         }
         function payAddsOfCustomer(c) {   // 개통 등록 '부가 · 보험' 줄에 넣은 월 요금 (유지일 지나면 빠짐)
             const today = getTodayStr();
-            return (Array.isArray(c && c.policyItems) ? c.policyItems : []).filter(it => it && (it.kind === '부가' || it.kind === '보험') && Number(it.fee) > 0)
+            return (Array.isArray(c && c.policyItems) ? c.policyItems : []).filter(it => it && (it.kind === '부가' || it.kind === '보험') && it.join !== false && Number(it.fee) > 0)
                 .map(it => ({ kind: it.kind, name: String(it.name || '').trim(), fee: Number(it.fee), until: /^\d{4}-\d{2}-\d{2}$/.test(String(it.date || '')) ? it.date : '' })).filter(x => !x.until || today < x.until);
         }
         function payFromGuide(g) {
@@ -20743,8 +20748,8 @@ familyStr + `\n` +
         }
         function siseExt(C, d, f) { const e = (C.ext || {})[d.id] || {}; return (Number(e.oral) || 0) + (Number(e[f ? f[0] : 'm']) || 0); }
         function siseDealerExtra(d) {   // 거래처 조건(설정 → 유지 조건 · 거래처)의 부가 · 보험 · 그레이드 → 만원
-            const am = [...(d.addons || []).filter(a => a.name || a.amount).map(a => Number(a.amount) || 0), Number((d.ins || {}).amount) || 0];
-            return { plus: am.filter(n => n > 0).reduce((a, b) => a + b, 0) / 10000, minus: -am.filter(n => n < 0).reduce((a, b) => a + b, 0) / 10000, grade: (Number(d.grade) || 0) / 10000 };
+            const L = [...(d.addons || []).filter(a => a && (a.name || a.plus || a.minus || a.amount)), d.ins || {}].map(dlPM);   // 💰 V486 유치 추가 · 미유치 차감
+            return { plus: L.reduce((t, x) => t + x.plus, 0) / 10000, minus: L.reduce((t, x) => t + x.minus, 0) / 10000, grade: (Number(d.grade) || 0) / 10000 };
         }
         function siseMargin(C, d, model) {
             const key = mvnoNorm(model), hit = Object.keys(C.modelMargin).find(k => { const n = mvnoNorm(k); return n && (key === n || key.includes(n)); });
@@ -22192,8 +22197,10 @@ familyStr + `\n` +
             return u.model || u.serial || u.buyer || u.amount ? u : null;
         }
         function arItemCode(it) { return it.code || (it.days > 0 ? 'D' + it.days : ''); }
-        function arItemDate(it) { const d = arVal('ar-date'), code = arItemCode(it); return code && /^\d{4}-\d{2}-\d{2}$/.test(d) ? computeKeepDate(d, code) : ''; }
+        function arItemDate(it) { if (it && it.join === false) return ''; const d = arVal('ar-date'), code = arItemCode(it); return code && /^\d{4}-\d{2}-\d{2}$/.test(d) ? computeKeepDate(d, code) : ''; }
         const AR_KIND_TONE = { '부가': 'border-l-indigo-500', '보험': 'border-l-emerald-500', '제휴카드': 'border-l-sky-500', '그레이드': 'border-l-amber-500', '기타': 'border-l-gray-400' };
+        // 💰 V486 부가 · 보험 가입 / 미가입 → 거래처 조건 금액 (가입 = 유치 추가 · 미가입 = 차감) · 미가입 줄은 유지 약속 · 고객카드 부가 이름 · 매달 금액에서 빠짐
+        function arJoinSet(it, on) { it.join = on ? undefined : false; if (!on) it.date = ''; else if (it.autoDate === false && !it.date) it.autoDate = true; if (it.plus || it.minus) it.amount = on ? (it.plus || 0) : -(it.minus || 0); it.touched = true; }
         function renderArItems() {
             const box = document.getElementById('arItemsBox');
             if (!box) return;
@@ -22201,18 +22208,20 @@ familyStr + `\n` +
             const cls = 'h-10 min-w-0 w-full px-2 border border-gray-300 rounded-lg text-[14px] text-gray-900 bg-white';
             const shown = arItems.map((it, i) => [it, i]).filter(([it]) => it.kind !== '그레이드');   // 📋 V356 ① 가입 내역만 (그레이드는 정책 · 정산에서만)
             box.innerHTML = shown.length ? shown.map(([it, i]) => {
-                if (it.autoDate !== false) it.date = arItemDate(it);
+                if (it.join === false) it.date = ''; else if (it.autoDate !== false) it.date = arItemDate(it);
                 it.code = arItemCode(it);
+                const pay = it.kind === '부가' || it.kind === '보험', off = pay && it.join === false;
                 return `<div class="rounded-xl border border-gray-200 border-l-4 ${AR_KIND_TONE[it.kind] || 'border-l-gray-400'} bg-gray-50/60 p-2 space-y-1.5">
                     <div class="flex items-center gap-1.5">${it.fromDealer ? '<span class="flex-shrink-0 text-xs" title="거래처 조건으로 들어온 줄">🏢</span>' : ''}
                         <select data-ari="${i}" data-f="kind" aria-label="종류" class="h-10 px-1.5 border border-gray-300 rounded-lg text-[13px] font-bold bg-white flex-shrink-0">${AR_ITEM_KINDS.map(k => `<option ${k === it.kind ? 'selected' : ''}>${k}</option>`).join('')}</select>
                         <input data-ari="${i}" data-f="name" value="${escapeHtml(it.name)}" placeholder="예) V컬러링 음악감상플러스" aria-label="이름" class="${cls} font-bold">
                         <button type="button" data-ari-del="${i}" aria-label="이 줄 빼기" class="w-10 h-10 flex-shrink-0 rounded-lg text-gray-500 hover:bg-gray-200"><i class="fa-solid fa-minus"></i></button>
                     </div>
-                    <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-1.5 items-center">
+                    ${pay ? `<div class="flex items-center gap-1.5"><div class="flex rounded-lg border border-gray-300 overflow-hidden flex-shrink-0" role="group" aria-label="가입 여부"><button type="button" data-ari-join="${i}" data-v="1" aria-pressed="${!off}" class="h-9 px-3 text-[13px] font-bold ${off ? 'bg-white text-gray-500' : 'bg-emerald-600 text-white'}">가입</button><button type="button" data-ari-join="${i}" data-v="0" aria-pressed="${off}" class="h-9 px-3 text-[13px] font-bold border-l border-gray-300 ${off ? 'bg-red-600 text-white' : 'bg-white text-gray-500'}">미가입</button></div><span class="min-w-0 text-[12px] font-bold leading-tight ${off ? 'text-red-700' : 'text-emerald-700'}">${showAmt && (it.plus || it.minus) ? (off ? (it.minus ? `정책 −${arWon(it.minus)}원 차감` : '차감 없음') : (it.plus ? `정책 +${arWon(it.plus)}원 추가` : '추가 없음')) : (off ? '유지 약속 안 만들어요' : '')}</span></div>` : ''}
+                    ${off ? '' : `<div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-1.5 items-center">
                         <select data-ari="${i}" data-f="code" aria-label="유지 조건" class="${cls} font-bold">${arKeepOpts(it.code, false)}</select>
                         <input data-ari="${i}" data-f="date" type="date" value="${escapeHtml(it.date || '')}" aria-label="유지일" class="${cls}">
-                    </div>${it.kind === '부가' || it.kind === '보험' ? `<div class="flex items-center gap-1.5"><span class="flex-shrink-0 text-[12px] font-bold text-gray-600 w-[52px]">월 요금</span><input data-ari="${i}" data-f="fee" inputmode="numeric" value="${Number(it.fee) > 0 ? arWon(it.fee) : ''}" placeholder="예) 9,900 · 모르면 비워 두기" aria-label="월 요금" class="${cls}"><span class="flex-shrink-0 text-[12px] text-gray-500">원</span></div>` : ''}</div>`;   // 📦 V485 고객카드 '매달 내실 금액'에 유지일까지 더해요
+                    </div>`}${pay && !off ? `<div class="flex items-center gap-1.5"><span class="flex-shrink-0 text-[12px] font-bold text-gray-600 w-[52px]">월 요금</span><input data-ari="${i}" data-f="fee" inputmode="numeric" value="${Number(it.fee) > 0 ? arWon(it.fee) : ''}" placeholder="예) 9,900 · 모르면 비워 두기" aria-label="월 요금" class="${cls}"><span class="flex-shrink-0 text-[12px] text-gray-500">원</span></div>` : ''}</div>`;   // 📦 V485 고객카드 '매달 내실 금액'에 유지일까지 더해요
             }).join('') : `<p class="text-xs text-gray-500 leading-relaxed">부가·보험이 있으면 아래 [+ 부가] [+ 보험]으로 넣어요. 정책 금액은 아래 💰 정책 · 정산에서 넣어요.${dealerList().length ? ' 거래처를 고르면 그 거래처 조건으로 자동으로 생겨요.' : ''}</p>`;
             box.querySelectorAll('[data-ari]').forEach(el => {
                 const i = +el.dataset.ari, f = el.dataset.f;
@@ -22236,7 +22245,8 @@ familyStr + `\n` +
                 };
                 el.addEventListener(f === 'kind' || f === 'date' || f === 'code' ? 'change' : 'input', handler);
             });
-            box.querySelectorAll('[data-ari-del]').forEach(b => b.onclick = () => { const it = arItems[+b.dataset.ariDel]; if (it && it.auto) arAutoOff.add(it.auto); arItems.splice(+b.dataset.ariDel, 1); renderArItems(); arRecalc(); });
+            box.querySelectorAll('[data-ari-join]').forEach(b => b.onclick = () => { const it = arItems[+b.dataset.ariJoin]; if (!it) return; arJoinSet(it, b.dataset.v === '1'); renderArItems(); arRecalc(); });   // 💰 V486
+            box.querySelectorAll('[data-ari-del]').forEach(b => b.onclick = () => { const it = arItems[+b.dataset.ariDel]; if (it && it.minus > 0 && it.join !== false && (it.kind === '부가' || it.kind === '보험')) { arJoinSet(it, false); renderArItems(); arRecalc(); stockToast(`'${it.name || it.kind}' 미가입으로 바꿨어요 (차감 −${arWon(it.minus)}원) · 한 번 더 누르면 줄을 빼요`); return; }   /* 💰 V486 차감 조건이 있는 줄은 먼저 미가입으로 */ if (it && it.auto) arAutoOff.add(it.auto); arItems.splice(+b.dataset.ariDel, 1); renderArItems(); arRecalc(); });
             renderArPicker();
             renderArPolLines();
         }
@@ -22249,7 +22259,7 @@ familyStr + `\n` +
             box.innerHTML = arItems.length ? arItems.map((it, i) => {
                 const own = it.kind === '그레이드';
                 const nm = own ? `<input data-apl="${i}" data-f="name" value="${escapeHtml(it.name)}" placeholder="그레이드 이름" aria-label="그레이드 이름" class="${cls} font-bold">`
-                    : `<span class="min-w-0 truncate text-[13px] font-bold ${it.name ? 'text-gray-900' : 'text-gray-400'}">${escapeHtml(it.name || '(이름은 위 ①에서)')}</span>`;
+                    : `<span class="min-w-0 truncate text-[13px] font-bold ${it.name ? 'text-gray-900' : 'text-gray-400'}">${it.join === false ? '<span class="text-red-600">미가입 · </span>' : ''}${escapeHtml(it.name || '(이름은 위 ①에서)')}</span>`;
                 return `<div class="grid grid-cols-[auto_minmax(0,1fr)_112px_auto] gap-1.5 items-center">
                     <span class="text-[12px] font-bold text-gray-600 whitespace-nowrap">${AR_POL_ICON[it.kind] || '•'} ${escapeHtml(it.kind === '제휴카드' ? '카드' : it.kind)}</span>${nm}
                     <label class="relative"><input data-apl="${i}" data-f="amount" inputmode="numeric" value="${it.amount ? (it.amount < 0 ? '-' : '') + arWon(Math.abs(it.amount)) : ''}" placeholder="0" aria-label="${escapeHtml(it.name || it.kind)} 정책 금액 (차감은 -)" class="${cls} text-right pr-6"><span class="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-gray-500">원</span></label>
@@ -22520,8 +22530,10 @@ familyStr + `\n` +
                 const car = document.getElementById('ar-carrier');
                 if (arDealer.carrier && car && (picked || !car.value) && car.value !== arDealer.carrier) { car.value = arDealer.carrier; arPrevFill(); renderArPicker(); arSyncVis(); }   // 거래처를 직접 고르면 그 거래처 통신사로
                 const amtOk = canSeeSettle();   /* 💰 V211 줄마다 정책 ± 금액 */
-                arDealer.addons.filter(a => a.code || (amtOk && a.amount && a.name)).forEach(a => arItems.push({ kind: '부가', name: a.name, amount: amtOk ? a.amount || 0 : 0, code: a.code, days: 0, autoDate: true, fromDealer: true, fee: cmpAddFeeOf(a.name) }));
-                if (arDealer.ins.code || (amtOk && arDealer.ins.amount && arDealer.ins.name)) arItems.push({ kind: '보험', name: arDealer.ins.name, amount: amtOk ? arDealer.ins.amount || 0 : 0, code: arDealer.ins.code, days: 0, autoDate: true, fromDealer: true, fee: cmpAddFeeOf(arDealer.ins.name) });
+                const pm = (a) => amtOk ? { amount: a.plus || 0, plus: a.plus || 0, minus: a.minus || 0 } : { amount: 0 };   // 💰 V486 처음엔 '가입' (유치 추가) · 미가입을 누르면 차감
+                const had = (k, n) => n && arItems.some(it => it.kind === k && stockKey(it.name) === stockKey(n));   // 💰 V486 손댄 줄이 남아 있으면 또 넣지 않음 (같은 거래처를 다시 골라도 두 줄 안 되게)
+                arDealer.addons.filter(a => (a.code || (amtOk && (a.plus || a.minus) && a.name)) && !had('부가', a.name)).forEach(a => arItems.push({ kind: '부가', name: a.name, ...pm(a), code: a.code, days: 0, autoDate: true, fromDealer: true, fee: cmpAddFeeOf(a.name) }));
+                if ((arDealer.ins.code || (amtOk && (arDealer.ins.plus || arDealer.ins.minus) && arDealer.ins.name)) && !had('보험', arDealer.ins.name)) arItems.push({ kind: '보험', name: arDealer.ins.name, ...pm(arDealer.ins), code: arDealer.ins.code, days: 0, autoDate: true, fromDealer: true, fee: cmpAddFeeOf(arDealer.ins.name) });
             }
             if (arPlanSrc !== 'user') arSetPlanKeep(arDefaultPlanCode());
             const note = document.getElementById('ar-dealer-note'), badge = document.getElementById('ar-dealer-badge');
@@ -23043,8 +23055,8 @@ familyStr + `\n` +
                 const device = [[arVal('ar-model'), arVal('ar-color')].filter(Boolean).join(' '), arVal('ar-serial')].filter(Boolean).join(' / ');
                 const carL = carrierLabel(arVal('ar-carrier'), arVal('ar-mvno'));   // 📶 알뜰폰(SK)[세븐모바일]
                 const typeStr = arVal('ar-type') + (arVal('ar-prev') ? ` (${arVal('ar-prev')}→${carL})` : (carL ? ` (${carL})` : ''));
-                const addonNames = arItems.filter(it => it.kind === '부가' && it.name).map(it => it.name).join(', ');
-                const insNames = arItems.filter(it => it.kind === '보험' && it.name).map(it => it.name).join(', ');
+                const joinNames = (k) => { const on = arItems.filter(it => it.kind === k && it.name && it.join !== false).map(it => it.name), off = arItems.filter(it => it.kind === k && it.name && it.join === false).map(it => it.name); return [on.join(', '), off.length ? `(미가입: ${off.join(', ')})` : ''].filter(Boolean).join(' '); };   // 💰 V486
+                const addonNames = joinNames('부가'), insNames = joinNames('보험');
                 const feeOf = (id) => arNum(id) > 0 ? ` (${arWon(arNum(id))}원)` : '';
                 text = `-모바일 개통보고 ${dateStr}-\n\n` +
                     `이름: ${arVal('ar-name')}\n` +
@@ -23226,7 +23238,7 @@ familyStr + `\n` +
                   else if (isMvno(arVal('ar-carrier')) && cur && !cur.promPlanChk && /^자동: 요금제 유지 끝/.test(String(cur.promPlanMemo || '')) && !ks.includes('Plan')) Object.assign(upd, { promPlanDate: '', promPlanMemo: '' }); }
                 arKeepPlan().forEach(k => { const done = !!(cur && cur[`prom${k.key}Chk`] && cur[`prom${k.key}Date`] === k.date && cur[`prom${k.key}Memo`] === k.memo); Object.assign(upd, { [`prom${k.key}Date`]: k.date, [`prom${k.key}Memo`]: k.memo, [`prom${k.key}Chk`]: done }); });
                 { const up = arUsedPhone(); if (up) upd.usedPhone = { ...up, date: d }; }   // 📱 중고폰 (V191)
-                upd.policyItems = arItems.filter(it => it.name || it.amount || it.days || it.code).map(it => ({ kind: it.kind, name: it.name, amount: Number(it.amount) || 0, days: Number(it.days) || 0, code: arItemCode(it), date: it.date || '', ...(it.auto ? { auto: it.auto } : {}), ...(Number(it.fee) > 0 && (it.kind === '부가' || it.kind === '보험') ? { fee: Math.min(1000000, Math.round(Number(it.fee))) } : {}) }));   // 📦 V485 부가 · 보험 월 요금
+                upd.policyItems = arItems.filter(it => it.name || it.amount || it.days || it.code).map(it => ({ kind: it.kind, name: it.name, amount: Number(it.amount) || 0, days: Number(it.days) || 0, code: it.join === false ? '' : arItemCode(it), date: it.join === false ? '' : (it.date || ''), ...(it.auto ? { auto: it.auto } : {}), ...(Number(it.fee) > 0 && (it.kind === '부가' || it.kind === '보험') && it.join !== false ? { fee: Math.min(1000000, Math.round(Number(it.fee))) } : {}), ...(it.join === false ? { join: false } : {}), ...(Number(it.plus) > 0 ? { plus: Number(it.plus) } : {}), ...(Number(it.minus) > 0 ? { minus: Number(it.minus) } : {}) }));   // 📦 V485 부가 · 보험 월 요금
                 upd.policyItems.forEach(it => { if (it.fee) cmpAddFeeKeep(it.name, it.fee); });
                 if (upd.policyItems.length) actRec.policyItems = upd.policyItems;
                 // 👤 V197: 다른 사람이 개통한 기록의 개통자를 바꾸려면 한 번 더 확인 ([취소] → 원래 개통자 그대로)
@@ -23240,7 +23252,7 @@ familyStr + `\n` +
                 upd.acts = storableActs(mergeAct(prevActs, actRec, sameAct ? { targetId: sameAct.id } : { forceNew: true }));
                 { const lp = latestPoncle(upd.acts); if (lp) upd.poncle = lp; }
                 try { localStorage.setItem('arLastDealer', arDealer ? arDealer.id : ''); } catch (e) { /* 무시 */ }   // 다음 개통등록 때 이 거래처가 기본
-                const names = (k) => upd.policyItems.filter(it => it.kind === k && it.name && !it.auto).map(it => it.name).join(', ');   // 🏢 V211 거래처 금액 줄(그레이드 · 카드 유치)은 이름 칸에 안 넣음
+                const names = (k) => upd.policyItems.filter(it => it.kind === k && it.name && !it.auto && it.join !== false).map(it => it.name).join(', ');   // 🏢 V211 거래처 금액 줄(그레이드 · 카드 유치)은 이름 칸에 안 넣음
                 if (!upd.addons && names('부가')) upd.addons = names('부가');
                 if (!upd.insurance && names('보험')) upd.insurance = names('보험');
                 upd.repAddons = [upd.addons].filter(Boolean).join(', '); upd.repInsurance = upd.insurance || '';
@@ -27269,9 +27281,9 @@ familyStr + `\n` +
             // 부가 · 보험 약속: 거래처 자동 줄 중 안내서에서 뺀 건 빼고, 안내서에 직접 넣은 줄은 더함
             const want = (g.promises || []).filter(p => p.kind !== '기타' && (String(p.name || '').trim() || p.code));
             const key = (k, n) => `${k}|${stockKey(n)}`, wantKeys = new Set(want.map(p => key(p.kind, p.name)));
-            arItems = arItems.filter(it => !(it.fromDealer && !it.touched) || wantKeys.has(key(it.kind, it.name)));
+            arItems = arItems.filter(it => { if (!(it.fromDealer && !it.touched) || wantKeys.has(key(it.kind, it.name))) return true; if (it.minus > 0) { arJoinSet(it, false); it.touched = false; return true; } return false; });   // 💰 V486 안내서에 없는 거래처 부가 · 보험 = 미가입 (차감 조건이 있으면 줄을 남기고 차감)
             const have = new Set(arItems.map(it => key(it.kind, it.name)));
-            want.forEach(p => { const k = key(p.kind, p.name), pf = gdNum(p.fee); if (have.has(k)) { const it = arItems.find(x => key(x.kind, x.name) === k); if (it && p.code) it.code = p.code; if (it && pf) it.fee = pf; return; } arItems.push({ kind: p.kind, name: String(p.name || '').trim(), amount: 0, code: p.code || '', days: 0, autoDate: true, touched: true, ...(pf ? { fee: pf } : {}) }); });   // 📦 V485 안내서 월 요금도
+            want.forEach(p => { const k = key(p.kind, p.name), pf = gdNum(p.fee); if (have.has(k)) { const it = arItems.find(x => key(x.kind, x.name) === k); if (it && it.join === false) arJoinSet(it, true); if (it && p.code) it.code = p.code; if (it && pf) it.fee = pf; return; } arItems.push({ kind: p.kind, name: String(p.name || '').trim(), amount: 0, code: p.code || '', days: 0, autoDate: true, touched: true, ...(pf ? { fee: pf } : {}) }); });   // 📦 V485 안내서 월 요금도
             const extra = [g.gift ? `사은품: ${g.gift}` : '', ...(g.promises || []).filter(p => (p.kind === '부가' || p.kind === '보험') && gdNum(p.fee)).map(p => `${p.kind} ${String(p.name || '').trim() || ''} 월 ${arWon(gdNum(p.fee))}원`), ...(g.promises || []).filter(p => p.kind === '기타' && String(p.name || '').trim()).map(p => `약속: ${p.name}${p.code ? ` (${keepLabel(p.code)})` : ''}`)].filter(Boolean).join(' · ');
             const memo = document.getElementById('ar-memo'); if (memo && extra && !memo.value.includes(extra)) memo.value = [memo.value.trim(), `📝 안내서 · ${extra}`].filter(Boolean).join('\n');
             {   // 💸 V378 안내서의 고객송금 · 매장대납 · 매장 추가할인 = 매장이 내는 돈 → 정산 '고객 할인금액'으로 (판매마진에서 빠짐 · 이미 적어 둔 금액은 그대로)
@@ -31267,7 +31279,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V485';
+        const APP_VER = 'V486';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -31275,6 +31287,11 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V486', d: '2026-11-30', items: [
+                '💰 거래처 설정 부가 · 보험 줄에 「유치 +」 「미유치 −」 금액을 따로 넣어요 (예전 ± 한 칸 값은 +는 유치, −는 미유치로 옮겨져요)',
+                '📝 개통등록 부가 · 보험 줄에 [가입] [미가입] 버튼 — 가입이면 유치 추가, 미가입이면 차감이 정산에 저절로 들어가요 (예전엔 차감 줄을 남기면 가입해도 깎였어요)',
+                '🗒 미가입 줄은 유지 약속 · 고객카드 부가 이름 · 매달 금액 · 유치 건수에서 빠지고, 개통보고에는 「(미가입: 이름)」으로 나와요'
+            ] },
             { v: 'V485', d: '2026-11-30', items: [
                 '📦 고객카드 매달 내실 금액에 부가서비스 · 보험 월 요금도 더해요 (유지일까지만 · 청구서처럼) — 「부가 · 보험 +9,090원」으로 따로 보여요',
                 '📝 개통 등록 부가 · 보험 줄에 「월 요금」 칸이 생겼어요 (안내서에 넣은 월 요금은 자동으로 들어와요)'
