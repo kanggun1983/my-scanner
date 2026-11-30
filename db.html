@@ -22,7 +22,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V484">
+    <link rel="stylesheet" href="crm.css?v=V485">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -9159,7 +9159,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                         const lp = latestPoncle(list); if (lp) patch.poncle = lp;
                         if (W) { const lw = list.filter(x => x.kind === '유선' && !x.canceled).pop(); if (lw && lw.id === t.id) patch.wiredSettle = settle; }
                         if (!W) {   // ➕➖ V205 부가 · 보험 · 추가정책 줄 (최근 개통이면 고객카드 줄도)
-                            const pi = items.filter(it => String(it.name || '').trim() || Number(it.amount) || Number(it.days) || it.code).map(it => ({ kind: it.kind || '기타', name: String(it.name || '').trim().slice(0, 60), amount: Number(it.amount) || 0, days: Number(it.days) || 0, code: it.code || '', date: it.date || '' }));
+                            const pi = items.filter(it => String(it.name || '').trim() || Number(it.amount) || Number(it.days) || it.code).map(it => ({ kind: it.kind || '기타', name: String(it.name || '').trim().slice(0, 60), amount: Number(it.amount) || 0, days: Number(it.days) || 0, code: it.code || '', date: it.date || '', ...(Number(it.fee) > 0 && (it.kind === '부가' || it.kind === '보험') ? { fee: Math.min(1000000, Math.round(Number(it.fee))) } : {}) }));   // 📦 V485 월 요금도 그대로
                             if (pi.length) t.policyItems = pi; else delete t.policyItems;
                             const lastM = list.filter(x => !x.canceled && x.kind !== '유선').pop();
                             if (lastM && lastM.id === t.id) patch.policyItems = pi;
@@ -11889,6 +11889,18 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
            · 할부 남은 개월은 오늘 기준 · 요금제 변경일이 지나면 바꾼 뒤 금액이 위로 · 부가 · 보험은 유지 기간 동안만 */
         const payGuideCache = new Map();
         function payMonthsSince(d) { const a = parseDateString(String(d || '').slice(0, 10)); if (!a) return 0; const t = new Date(); return Math.max(0, (t.getFullYear() - a.getFullYear()) * 12 + (t.getMonth() - a.getMonth()) - (t.getDate() < a.getDate() ? 1 : 0)); }
+        // 📦 V485 부가 · 보험 월 요금 (유지 기간 동안)도 '매달 내실 금액'에 더함 (청구서처럼) · 바꾼 뒤 금액엔 그날까지 남는 것만
+        function paySumAdds(adds, at) { return (adds || []).filter(a => !at || !a.until || at < a.until).reduce((t, a) => t + (Number(a.fee) || 0), 0); }
+        function payWithAdds(P) {
+            P.addSum = paySumAdds(P.adds); P.total += P.addSum;
+            if (P.after && P.after.total) P.after.total += paySumAdds(P.adds, P.kd || '');
+            return P;
+        }
+        function payAddsOfCustomer(c) {   // 개통 등록 '부가 · 보험' 줄에 넣은 월 요금 (유지일 지나면 빠짐)
+            const today = getTodayStr();
+            return (Array.isArray(c && c.policyItems) ? c.policyItems : []).filter(it => it && (it.kind === '부가' || it.kind === '보험') && Number(it.fee) > 0)
+                .map(it => ({ kind: it.kind, name: String(it.name || '').trim(), fee: Number(it.fee), until: /^\d{4}-\d{2}-\d{2}$/.test(String(it.date || '')) ? it.date : '' })).filter(x => !x.until || today < x.until);
+        }
         function payFromGuide(g) {
             const C = gdCalc(g), today = getTodayStr(), W = (n) => `${Math.round(n).toLocaleString('ko-KR')}원`;
             const n = C.n, left = n ? Math.max(0, n - payMonthsSince(g.date)) : 0, inst = left > 0 ? C.month : 0;
@@ -11901,7 +11913,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             }
             const changed = after && kd && today >= kd;
             const adds = (g.promises || []).filter(x => x && (x.kind === '부가' || x.kind === '보험') && gdNum(x.fee)).map(x => ({ kind: x.kind, name: String(x.name || '').trim(), fee: gdNum(x.fee), until: x.code ? computeKeepDate(g.date, x.code) : '' })).filter(x => !x.until || today < x.until);
-            return { src: 'guide', date: g.date, inst, left, n, pfee: C.pfee, sel: C.sel, comb: C.comb, wel: C.wel, card: C.card, planNet: changed ? after.planNet : C.planNet, total: changed ? after.total : inst + C.planNet, plan: changed ? tgt : (g.plan.name || ''), changed, kd, tgt, after: changed ? null : after, afterTxt: after ? after.txt : '', adds, gid: g.id };
+            return payWithAdds({ src: 'guide', date: g.date, inst, left, n, pfee: C.pfee, sel: C.sel, comb: C.comb, wel: C.wel, card: C.card, planNet: changed ? after.planNet : C.planNet, total: changed ? after.total : inst + C.planNet, plan: changed ? tgt : (g.plan.name || ''), changed, kd, tgt, after: changed ? null : after, afterTxt: after ? after.txt : '', adds, gid: g.id });
         }
         /* 💳 V341 실납부금 계산: 할부원금 · 개월 → 월 할부금 (연 5.9%) + 요금제 기본료 − 선택약정 25% (결합 · 복지는 고객카드 칸이 없어서 빼지 않음 · 직접 고치면 그 값) */
         function instMonthly(P, n) { P = Number(P) || 0; n = Number(n) || 0; if (!(P > 0) || !(n > 0)) return 0; const r = 0.059 / 12; return Math.round(P * r / (1 - Math.pow(1 + r, -n)) / 10) * 10; }   // 🛠 V456 10원 반올림 (청구서 81,300원 · 36개월 = 2,470원)
@@ -11956,14 +11968,14 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             const wt = welTypeOf(c.welfare || splitCombWel(c.combination).wel), a0 = pf - sel, cb = Math.min(a0, Number(c.combDisc) || 0), wel = wt ? Math.min(a0 - cb, gdWelAuto(wt, a0 - cb, 5) || 0) : 0, cardD = Math.min(Math.max(0, a0 - cb - wel), Number(c.discountCardAmt) || 0), calcNet = Math.floor(Math.max(0, a0 - cb - wel - cardD) / 10) * 10;   // 💳 V428 제휴카드 월 할인 · 🤝 V376 결합 할인(월) → 복지는 결합 뺀 요금에서
             const rpOk = rp > 0 && rp >= inst;
             const etc = rpOk ? (a0 - cb - wel - cardD) - (rp - inst) : 0;   // 🩹 V436 직접 넣은 실납부금이어도 결합 · 복지 · 카드 줄은 보여주고, 계산과 남는 차이는 '기타' 줄로 (예전엔 선약만 보여서 숫자가 안 맞아 보였음)
-            const out = { src: 'card', inst, left, pfee: pf, sel, comb: cb, wel, card: cardD, etc: Math.abs(etc) >= 10 ? Math.round(etc / 10) * 10 : 0, cardHint: 0,   /* V436 카드도 위 줄에 바로 보여서 따로 안 씀 */ planNet: rpOk ? rp - inst : calcNet, total: rpOk ? rp : inst + calcNet, plan: c.plan || '', adds: [], rpUsed: rpOk, rpBad: rp > 0 && !rpOk ? rp : 0 };
+            const out = { src: 'card', inst, left, pfee: pf, sel, comb: cb, wel, card: cardD, etc: Math.abs(etc) >= 10 ? Math.round(etc / 10) * 10 : 0, cardHint: 0,   /* V436 카드도 위 줄에 바로 보여서 따로 안 씀 */ planNet: rpOk ? rp - inst : calcNet, total: rpOk ? rp : inst + calcNet, plan: c.plan || '', adds: payAddsOfCustomer(c), rpUsed: rpOk, rpBad: rp > 0 && !rpOk ? rp : 0 };
             const pDone = planDoneDate(c);   // 🔁 V433 '요금제 변경' 완료 체크한 날 (체크하면 약속 날짜 칸은 비워짐)
             if (trp && String(c.repTargetPlan || '').trim()) { const kd = c.promPlanDate || pDone || ''; out.after = { total: trp }; out.tgt = c.repTargetPlan; out.kd = kd; if (pDone || (kd && getTodayStr() >= kd)) { out.changed = true; out.total = trp; out.plan = c.repTargetPlan; out.planNet = Math.max(0, trp - inst); out.afterTxt = '직접 넣은 변경 후 실납부금'; } }
             else if (pDone && !rpOk && Number(c.targetPlanFee) > 0 && String(c.repTargetPlan || '').trim()) {   // 변경 후 실납부금을 안 넣었으면 변경 후 월요금으로 계산
                 const tot = realPayOf(inst, Number(c.targetPlanFee), sel > 0, wt, Number(c.combDisc) || 0, Number(c.discountCardAmt) || 0);
                 if (tot) Object.assign(out, { changed: true, total: tot, plan: c.repTargetPlan, planNet: Math.max(0, tot - inst), afterTxt: `${pDone.replace(/-/g, '.')} 요금제 변경 완료 · 변경 후 월요금 ${arWon(c.targetPlanFee)}원으로 계산` });
             }
-            return out;
+            return payWithAdds(out);
         }
         function payBoxRender(P) {
             const W = (n) => `${Math.round(n).toLocaleString('ko-KR')}원`;
@@ -11975,11 +11987,12 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                     <div class="flex justify-between gap-2"><span>휴대폰 할부</span><span class="font-bold text-gray-900">${P.inst ? W(P.inst) + ` <span class="font-medium text-gray-500">(${P.n ? P.n + '개월 중 ' : ''}${P.left}개월 남음${payInstEnd(P.left) ? ` · ~${payInstEnd(P.left)}` : ''})</span>` : (P.left === 0 && P.n ? '다 냈어요' : '-')}</span></div>
                     <div class="flex justify-between gap-2"><span>요금</span><span class="font-bold text-gray-900 text-right">${W(P.planNet)} <span class="block font-medium text-gray-500 text-[11.5px]">${feeTxt}</span></span></div>
                     ${P.cardHint > 0 ? `<div class="flex justify-between gap-2 text-blue-800"><span>💳 제휴카드 월 −${W(P.cardHint)} <span class="text-[11px] text-gray-500">(위 금액은 직접 넣은 실납부금 · 카드 할인이 안 들어갔으면 →)</span></span><span class="font-bold whitespace-nowrap">${W(Math.max(0, P.total - P.cardHint))}</span></div>` : ''}
-                    ${P.adds.map(a => `<div class="flex justify-between gap-2 text-gray-600"><span>+ ${escapeHtml(a.kind)} ${escapeHtml(a.name)}</span><span>${W(a.fee)}${a.until ? ` <span class="text-[11px]">(${a.until.replace(/-/g, '.')}까지)</span>` : ''}</span></div>`).join('')}
+                    ${(P.adds || []).length ? `<div class="flex justify-between gap-2"><span>부가 · 보험</span><span class="font-bold text-gray-900">+${W(P.addSum || 0)}</span></div>` : ''}
+                    ${(P.adds || []).map(a => `<div class="flex justify-between gap-2 text-gray-600 text-[11.5px] pl-2"><span>· ${escapeHtml(a.kind)} ${escapeHtml(a.name)}</span><span class="whitespace-nowrap">${W(a.fee)}${a.until ? ` (${a.until.replace(/-/g, '.')}까지)` : ''}</span></div>`).join('')}
                 </div>
                 ${P.after ? `<div class="mt-2 pt-2 border-t border-dashed border-indigo-200 flex items-baseline justify-between gap-2 text-[12.5px]"><span class="text-indigo-900 font-bold">🔁 ${P.kd ? P.kd.replace(/-/g, '.') + '부터 ' : ''}${escapeHtml(P.tgt)}로 바꾸면</span><span class="font-extrabold text-indigo-800">매달 ${W(P.after.total)}</span></div>` : ''}
-                ${P.wired > 0 ? `<div class="mt-2 pt-2 border-t border-dashed border-indigo-200 flex items-baseline justify-between gap-2 text-[12.5px]"><span class="text-teal-800 font-bold">🏠 인터넷 · TV ${W(P.wired)} 포함</span><span class="font-extrabold text-teal-800">집 전체 매달 약 ${W(P.total + (P.adds || []).reduce((t, a) => t + (Number(a.fee) || 0), 0) + P.wired)}</span></div>` : ''}
-                ${P.wiredAfter && P.wiredAfter.fee ? `<div class="mt-1 flex items-baseline justify-between gap-2 text-[12px]"><span class="text-teal-800">🔁 ${P.wiredAfter.date.replace(/-/g, '.')}부터 ${escapeHtml(P.wiredAfter.names || '변경 상품')}(으)로 바꾸면</span><span class="font-bold text-teal-800 whitespace-nowrap">집 전체 약 ${W(P.total + (P.adds || []).reduce((t, a) => t + (Number(a.fee) || 0), 0) + P.wiredAfter.fee)}</span></div>` : ''}
+                ${P.wired > 0 ? `<div class="mt-2 pt-2 border-t border-dashed border-indigo-200 flex items-baseline justify-between gap-2 text-[12.5px]"><span class="text-teal-800 font-bold">🏠 인터넷 · TV ${W(P.wired)} 포함</span><span class="font-extrabold text-teal-800">집 전체 매달 약 ${W(P.total + P.wired)}</span></div>` : ''}
+                ${P.wiredAfter && P.wiredAfter.fee ? `<div class="mt-1 flex items-baseline justify-between gap-2 text-[12px]"><span class="text-teal-800">🔁 ${P.wiredAfter.date.replace(/-/g, '.')}부터 ${escapeHtml(P.wiredAfter.names || '변경 상품')}(으)로 바꾸면</span><span class="font-bold text-teal-800 whitespace-nowrap">집 전체 약 ${W(P.total + P.wiredAfter.fee)}</span></div>` : ''}
                 ${P.cid ? `<button type="button" data-pay-sms="${escapeHtml(P.cid)}" class="mt-2 w-full h-9 rounded-lg border border-indigo-300 bg-white text-[12.5px] font-bold text-indigo-800">💬 이 금액 문자로 보내기</button>` : ''}
                 <div class="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-gray-500">${P.src === 'guide' ? `<span>📝 구매 안내서 ${String(P.date || '').slice(5).replace('-', '.')} 기준</span><button type="button" data-gd-copen="${escapeHtml(P.gid)}" class="font-bold text-indigo-700 underline">안내서 보기</button>` : `<span>${P.rpBad ? `⚠️ 실납부금 칸(${arWon(P.rpBad)}원)이 할부금보다 적어서 계산값으로 보여요 · [수정]에서 확인 · ` : ''}${P.rpUsed ? `고객카드에 직접 넣은 실납부금${P.etc > 0 ? ' · 기타 할인 = 실납부금에 들어간 나머지 할인 (결합 · 복지 금액을 [수정]에 넣으면 이름으로 보여요)' : (P.etc < 0 ? ' · 계산보다 많아요 (실납부금을 넣은 뒤 할인 · 할부가 바뀌었는지 확인)' : '')}` : `고객카드 값으로 계산 · 기기 할부(고정) + 요금 − 선약${P.comb ? ' − 결합' : ''}${P.wel ? ' − 복지' : ''}${P.card ? ` − 카드 (전월 ${P.cardReq ? cardReqTxt(P.cardReq) + ' ' : ''}실적 채울 때)` : ''}${P.comb ? '' : ' · 결합 할인 전 ([수정]에서 결합 할인 금액을 넣으면 빠져요)'} · 대략`}</span>`}</div>
             </div>`;
@@ -12064,10 +12077,10 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             L.push(`· 요금 ${W(P.planNet)}${d.length ? ` (월정액 ${W(P.pfee)}에서 ${d.join(', ')})` : ''}`);
             const addSum = (P.adds || []).reduce((t, a) => t + (Number(a.fee) || 0), 0);
             (P.adds || []).forEach(a => L.push(`· ${a.kind} ${a.name} ${W(a.fee)}${a.until ? ` (${a.until.replace(/-/g, '.')}까지)` : ''}`));
-            L.push(`= 매달 약 ${W(P.total)}${addSum ? ` + 부가 · 보험 ${W(addSum)}` : ''}`);
+            L.push(`= 매달 약 ${W(P.total)}${addSum ? ` (부가 · 보험 ${W(addSum)} 포함)` : ''}`);
             if (P.card) L.push(`※ 제휴카드 할인은 ${P.cardReq ? `전월 ${cardReqTxt(P.cardReq)} 이상 쓰실 때` : '전월 실적을 채우실 때'} 적용돼요.`);
             if (P.after && P.after.total) L.push(`🔁 ${P.kd ? P.kd.replace(/-/g, '.') + '부터 ' : ''}${P.tgt || '바꿀 요금제'}로 바꾸시면 매달 약 ${W(P.after.total)}`);
-            if (P.wired > 0) L.push(`🏠 인터넷 · TV ${W(P.wired)} 포함하면 집 전체 매달 약 ${W(P.total + addSum + P.wired)}`);   // 🏠 V430
+            if (P.wired > 0) L.push(`🏠 인터넷 · TV ${W(P.wired)} 포함하면 집 전체 매달 약 ${W(P.total + P.wired)}`);   // 🏠 V430
             if (P.wiredAfter && P.wiredAfter.fee) L.push(`🔁 ${P.wiredAfter.date.replace(/-/g, '.')}부터 인터넷 · TV를 ${P.wiredAfter.names || '변경 상품'}(으)로 바꾸시면 인터넷 · TV 매달 약 ${W(P.wiredAfter.fee)}`);   // 🏠 V435
             const head = L.splice(0, 2), body = L.join('\n');   // 💬 V430 인사 · 끝맺음은 설정 문구 ({금액내역}에 내역)
             const tpl = String(smsSetting('smsTplPay') || '').trim();
@@ -22199,7 +22212,7 @@ familyStr + `\n` +
                     <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-1.5 items-center">
                         <select data-ari="${i}" data-f="code" aria-label="유지 조건" class="${cls} font-bold">${arKeepOpts(it.code, false)}</select>
                         <input data-ari="${i}" data-f="date" type="date" value="${escapeHtml(it.date || '')}" aria-label="유지일" class="${cls}">
-                    </div></div>`;
+                    </div>${it.kind === '부가' || it.kind === '보험' ? `<div class="flex items-center gap-1.5"><span class="flex-shrink-0 text-[12px] font-bold text-gray-600 w-[52px]">월 요금</span><input data-ari="${i}" data-f="fee" inputmode="numeric" value="${Number(it.fee) > 0 ? arWon(it.fee) : ''}" placeholder="예) 9,900 · 모르면 비워 두기" aria-label="월 요금" class="${cls}"><span class="flex-shrink-0 text-[12px] text-gray-500">원</span></div>` : ''}</div>`;   // 📦 V485 고객카드 '매달 내실 금액'에 유지일까지 더해요
             }).join('') : `<p class="text-xs text-gray-500 leading-relaxed">부가·보험이 있으면 아래 [+ 부가] [+ 보험]으로 넣어요. 정책 금액은 아래 💰 정책 · 정산에서 넣어요.${dealerList().length ? ' 거래처를 고르면 그 거래처 조건으로 자동으로 생겨요.' : ''}</p>`;
             box.querySelectorAll('[data-ari]').forEach(el => {
                 const i = +el.dataset.ari, f = el.dataset.f;
@@ -22215,6 +22228,8 @@ familyStr + `\n` +
                         const de = box.querySelector(`[data-ari="${i}"][data-f="date"]`); if (de) de.value = it.date || '';
                     }
                     else if (f === 'date') { it.date = el.value; it.autoDate = false; }
+                    else if (f === 'fee') { const n = Math.min(1000000, Number(String(el.value).replace(/[^\d]/g, '')) || 0); it.fee = n; el.value = n ? arWon(n) : ''; }   // 📦 V485
+                    else if (f === 'kind') { it.kind = el.value; renderArItems(); arRecalc(); return; }   // 📦 V485 부가 · 보험이면 월 요금 칸이 생겨요
                     else it[f] = el.value;
                     if (f === 'name' || f === 'kind') renderArPolLines();   // ② 정책 줄 이름도 같이
                     arRecalc();
@@ -22282,7 +22297,7 @@ familyStr + `\n` +
                 const id = b.dataset.arp;
                 const p = id === '__blank' ? { kind: '부가', name: '', amount: 0, days: 0 } : arPresets().find(x => x.id === id);
                 if (!p) return;
-                arItems.push({ kind: p.kind || '부가', name: p.name || '', amount: Number(p.amount) || 0, days: Number(p.days) || 0, code: p.code || (Number(p.days) > 0 ? 'D' + Number(p.days) : ''), autoDate: true, touched: true });
+                arItems.push({ kind: p.kind || '부가', name: p.name || '', amount: Number(p.amount) || 0, days: Number(p.days) || 0, code: p.code || (Number(p.days) > 0 ? 'D' + Number(p.days) : ''), autoDate: true, touched: true, fee: p.name ? cmpAddFeeOf(p.name) : 0 });
                 arPickerOpen = false;
                 renderArItems(); arRecalc();
                 if (id === '__blank') { const ins = document.querySelectorAll('#arItemsBox [data-f="name"]'); if (ins.length) ins[ins.length - 1].focus(); }
@@ -22505,8 +22520,8 @@ familyStr + `\n` +
                 const car = document.getElementById('ar-carrier');
                 if (arDealer.carrier && car && (picked || !car.value) && car.value !== arDealer.carrier) { car.value = arDealer.carrier; arPrevFill(); renderArPicker(); arSyncVis(); }   // 거래처를 직접 고르면 그 거래처 통신사로
                 const amtOk = canSeeSettle();   /* 💰 V211 줄마다 정책 ± 금액 */
-                arDealer.addons.filter(a => a.code || (amtOk && a.amount && a.name)).forEach(a => arItems.push({ kind: '부가', name: a.name, amount: amtOk ? a.amount || 0 : 0, code: a.code, days: 0, autoDate: true, fromDealer: true }));
-                if (arDealer.ins.code || (amtOk && arDealer.ins.amount && arDealer.ins.name)) arItems.push({ kind: '보험', name: arDealer.ins.name, amount: amtOk ? arDealer.ins.amount || 0 : 0, code: arDealer.ins.code, days: 0, autoDate: true, fromDealer: true });
+                arDealer.addons.filter(a => a.code || (amtOk && a.amount && a.name)).forEach(a => arItems.push({ kind: '부가', name: a.name, amount: amtOk ? a.amount || 0 : 0, code: a.code, days: 0, autoDate: true, fromDealer: true, fee: cmpAddFeeOf(a.name) }));
+                if (arDealer.ins.code || (amtOk && arDealer.ins.amount && arDealer.ins.name)) arItems.push({ kind: '보험', name: arDealer.ins.name, amount: amtOk ? arDealer.ins.amount || 0 : 0, code: arDealer.ins.code, days: 0, autoDate: true, fromDealer: true, fee: cmpAddFeeOf(arDealer.ins.name) });
             }
             if (arPlanSrc !== 'user') arSetPlanKeep(arDefaultPlanCode());
             const note = document.getElementById('ar-dealer-note'), badge = document.getElementById('ar-dealer-badge');
@@ -23211,7 +23226,8 @@ familyStr + `\n` +
                   else if (isMvno(arVal('ar-carrier')) && cur && !cur.promPlanChk && /^자동: 요금제 유지 끝/.test(String(cur.promPlanMemo || '')) && !ks.includes('Plan')) Object.assign(upd, { promPlanDate: '', promPlanMemo: '' }); }
                 arKeepPlan().forEach(k => { const done = !!(cur && cur[`prom${k.key}Chk`] && cur[`prom${k.key}Date`] === k.date && cur[`prom${k.key}Memo`] === k.memo); Object.assign(upd, { [`prom${k.key}Date`]: k.date, [`prom${k.key}Memo`]: k.memo, [`prom${k.key}Chk`]: done }); });
                 { const up = arUsedPhone(); if (up) upd.usedPhone = { ...up, date: d }; }   // 📱 중고폰 (V191)
-                upd.policyItems = arItems.filter(it => it.name || it.amount || it.days || it.code).map(it => ({ kind: it.kind, name: it.name, amount: Number(it.amount) || 0, days: Number(it.days) || 0, code: arItemCode(it), date: it.date || '', ...(it.auto ? { auto: it.auto } : {}) }));
+                upd.policyItems = arItems.filter(it => it.name || it.amount || it.days || it.code).map(it => ({ kind: it.kind, name: it.name, amount: Number(it.amount) || 0, days: Number(it.days) || 0, code: arItemCode(it), date: it.date || '', ...(it.auto ? { auto: it.auto } : {}), ...(Number(it.fee) > 0 && (it.kind === '부가' || it.kind === '보험') ? { fee: Math.min(1000000, Math.round(Number(it.fee))) } : {}) }));   // 📦 V485 부가 · 보험 월 요금
+                upd.policyItems.forEach(it => { if (it.fee) cmpAddFeeKeep(it.name, it.fee); });
                 if (upd.policyItems.length) actRec.policyItems = upd.policyItems;
                 // 👤 V197: 다른 사람이 개통한 기록의 개통자를 바꾸려면 한 번 더 확인 ([취소] → 원래 개통자 그대로)
                 if (sameAct && sameAct.staff && actRec.staff && !sameStaff(sameAct.staff, actRec.staff)
@@ -27255,7 +27271,7 @@ familyStr + `\n` +
             const key = (k, n) => `${k}|${stockKey(n)}`, wantKeys = new Set(want.map(p => key(p.kind, p.name)));
             arItems = arItems.filter(it => !(it.fromDealer && !it.touched) || wantKeys.has(key(it.kind, it.name)));
             const have = new Set(arItems.map(it => key(it.kind, it.name)));
-            want.forEach(p => { const k = key(p.kind, p.name); if (have.has(k)) { const it = arItems.find(x => key(x.kind, x.name) === k); if (it && p.code) it.code = p.code; return; } arItems.push({ kind: p.kind, name: String(p.name || '').trim(), amount: 0, code: p.code || '', days: 0, autoDate: true, touched: true }); });
+            want.forEach(p => { const k = key(p.kind, p.name), pf = gdNum(p.fee); if (have.has(k)) { const it = arItems.find(x => key(x.kind, x.name) === k); if (it && p.code) it.code = p.code; if (it && pf) it.fee = pf; return; } arItems.push({ kind: p.kind, name: String(p.name || '').trim(), amount: 0, code: p.code || '', days: 0, autoDate: true, touched: true, ...(pf ? { fee: pf } : {}) }); });   // 📦 V485 안내서 월 요금도
             const extra = [g.gift ? `사은품: ${g.gift}` : '', ...(g.promises || []).filter(p => (p.kind === '부가' || p.kind === '보험') && gdNum(p.fee)).map(p => `${p.kind} ${String(p.name || '').trim() || ''} 월 ${arWon(gdNum(p.fee))}원`), ...(g.promises || []).filter(p => p.kind === '기타' && String(p.name || '').trim()).map(p => `약속: ${p.name}${p.code ? ` (${keepLabel(p.code)})` : ''}`)].filter(Boolean).join(' · ');
             const memo = document.getElementById('ar-memo'); if (memo && extra && !memo.value.includes(extra)) memo.value = [memo.value.trim(), `📝 안내서 · ${extra}`].filter(Boolean).join('\n');
             {   // 💸 V378 안내서의 고객송금 · 매장대납 · 매장 추가할인 = 매장이 내는 돈 → 정산 '고객 할인금액'으로 (판매마진에서 빠짐 · 이미 적어 둔 금액은 그대로)
@@ -31251,7 +31267,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V484';
+        const APP_VER = 'V485';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -31259,6 +31275,10 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V485', d: '2026-11-30', items: [
+                '📦 고객카드 매달 내실 금액에 부가서비스 · 보험 월 요금도 더해요 (유지일까지만 · 청구서처럼) — 「부가 · 보험 +9,090원」으로 따로 보여요',
+                '📝 개통 등록 부가 · 보험 줄에 「월 요금」 칸이 생겼어요 (안내서에 넣은 월 요금은 자동으로 들어와요)'
+            ] },
             { v: 'V484', d: '2026-11-30', items: [
                 ['🛠 예전 안내서를 [복사]해서 만든 새 안내서도 금액 끝자리가 고객카드 · 개통등록과 같게 (V473 반올림 · 복사본만 10원 다를 수 있었어요)', 'a'],
                 ['🛠 본인 담당 고객만 보기가 켜진 매장에서 직원 이름을 아직 안 정한 새 폰은 "직원 이름이 없어서 고객이 안 보여요 · 설정 → 내 정보 · 계정에서 이름을 정해 주세요" 안내 (예전엔 이유 없이 0명)', 'a'],
