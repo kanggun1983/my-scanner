@@ -22,7 +22,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V496">
+    <link rel="stylesheet" href="crm.css?v=V497">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -6411,6 +6411,8 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
         function canAllShops() { return isSuperAdmin || can('seeAllShops'); }
         let curShopSel = (() => { try { return localStorage.getItem('curShop') || 'all'; } catch (e) { return 'all'; } })();
         function curShop() { if (!multiShop()) return 'all'; if (!canAllShops()) return myShop(); return curShopSel !== 'all' && shopList().some(v => v.id === curShopSel) ? curShopSel : 'all'; }
+        // 🏪 V497 등록점 이름: 매장이 여럿이면 지금 넣는 매장(대표는 위에서 고른 매장 · 직원은 본인 매장) · 첫 매장이거나 매장 하나면 예전처럼 설정의 매장 이름
+        function regStoreName() { if (!multiShop()) return msgStoreName(); const sh = saveShopFor(); return sh === shopDefId() ? msgStoreName() : (shopName(sh) || msgStoreName()); }
         function saveShopFor() { const sh = curShop(); return sh === 'all' ? myShop() : sh; }   // 새로 넣는 고객 · 개통 기록의 매장
         function custShops(c) { const L = Array.isArray(c && c.shops) ? c.shops.filter(Boolean) : []; return L.length ? L : [shopDefId()]; }
         function inShop(c, sh = curShop()) { return sh === 'all' || custShops(c).includes(sh); }
@@ -6663,7 +6665,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
 
         // 🏪 스캔 화면 등록점 기본값 = 설정의 매장 이름 (매장 이름 상수가 준비된 뒤에 · 스캔 탭 열 때 비어 있으면 다시)
         let regStoreAuto = true;   // 직원이 직접 고치기 전까지는 설정의 매장 이름을 따라감
-        function fillRegStoreDefault() { const el = document.getElementById('val-reg-store'); if (el && (regStoreAuto || !el.value.trim())) { el.value = msgStoreName(); regStoreAuto = true; } }
+        function fillRegStoreDefault() { const el = document.getElementById('val-reg-store'); if (el && (regStoreAuto || !el.value.trim())) { el.value = regStoreName(); regStoreAuto = true; } }
         document.getElementById('val-reg-store').addEventListener('input', () => { regStoreAuto = false; });
         setTimeout(fillRegStoreDefault, 0);
 
@@ -6679,7 +6681,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             document.getElementById('val-date').value = getTodayStr();
             document.getElementById('val-carrier').value = '미정';
             { const mv = document.getElementById('val-mvno'); if (mv) mv.value = ''; const dl = document.getElementById('scMvnoList'); if (dl) dl.innerHTML = ''; }
-            document.getElementById('val-reg-store').value = msgStoreName(); regStoreAuto = true;
+            document.getElementById('val-reg-store').value = regStoreName(); regStoreAuto = true;
             clearScanBlanks(); sheetUsed = false;
             scanPicked.clear(); renderScanPurposes();
             
@@ -9589,7 +9591,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             customerDB.forEach(c => { custShops(c).forEach(id => { if (S[id]) S[id].cust++; }); actsOf(c).forEach(a => { if (a.canceled || String(a.date || '').slice(0, 7) !== ym) return; const id = a.shopId || custShops(c)[0], o = S[id]; if (!o) return; if (a.kind === '유선') o.home++; else o.mob++; if (a.settle && canSeeSettle()) { try { o.real += actSales(a).real || 0; } catch (e) { /* 무시 */ } } }); });
             try { collectTodos('all').forEach(t => { if (!t.overdue) return; custShops(t.c).forEach(id => { if (S[id]) S[id].late++; }); }); } catch (e) { /* 준비 전 */ }
             el.innerHTML = `<p class="text-[12px] font-bold text-teal-900 mb-1">🏬 매장별 ${Number(ym.slice(5))}월 · 눌러서 그 매장만 보기</p><div class="grid gap-1" style="grid-template-columns: repeat(${Math.min(L.length, 3)}, minmax(0, 1fr))">${L.map(x => { const o = S[x.id]; return `<button type="button" data-shop-sum="${escapeHtml(x.id)}" class="text-left rounded-lg bg-white border border-teal-100 px-2 py-1.5"><b class="block text-[13px] text-gray-900 truncate">${escapeHtml(x.name)}</b><span class="block text-[11px] text-gray-700 tabular-nums">무선 ${o.mob} · 홈 ${o.home}${canSeeSettle() ? ` · ${wonMan(o.real)}` : ''}</span><span class="block text-[11px] ${o.late ? 'text-red-700 font-bold' : 'text-gray-500'}">고객 ${o.cust}${o.late ? ` · 지연 ${o.late}` : ''}</span></button>`; }).join('')}</div>`;
-            if (!el.dataset.on) { el.dataset.on = '1'; el.addEventListener('click', (e) => { const b = e.target.closest('[data-shop-sum]'); if (!b) return; curShopSel = b.dataset.shopSum; try { localStorage.setItem('curShop', curShopSel); } catch (e2) { /* 무시 */ } currentPage = 1; renderDB(); try { renderTodoRow(); renderOpsRows(); } catch (e2) { /* 준비 전 */ } }); }
+            if (!el.dataset.on) { el.dataset.on = '1'; el.addEventListener('click', (e) => { const b = e.target.closest('[data-shop-sum]'); if (!b) return; curShopSel = b.dataset.shopSum; try { localStorage.setItem('curShop', curShopSel); } catch (e2) { /* 무시 */ } currentPage = 1; renderDB(); try { fillRegStoreDefault(); } catch (e3) { /* 준비 전 */ } try { renderTodoRow(); renderOpsRows(); } catch (e2) { /* 준비 전 */ } }); }
         }
         function renderShopFilter() {   // 🏬 V423 대표 · '다른 매장 보기' 권한이면 [전체 / 매장] 고르기
             const w = document.getElementById('shopFilterWrap'), sel = document.getElementById('shopFilter'); if (!w || !sel) return;
@@ -9600,7 +9602,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             const v = curShop(), html = `<option value="all">🏬 전체</option>${shopList().map(x => `<option value="${escapeHtml(x.id)}">🏬 ${escapeHtml(x.name)}</option>`).join('')}`;
             if (sel.dataset.h !== html) { sel.innerHTML = html; sel.dataset.h = html; }
             sel.value = v;
-            if (!sel.dataset.on) { sel.dataset.on = '1'; sel.addEventListener('change', () => { curShopSel = sel.value; try { localStorage.setItem('curShop', curShopSel); } catch (e) { /* 무시 */ } currentPage = 1; renderDB(); try { renderTodoRow(); renderOpsRows(); } catch (e) { /* 준비 전 */ } }); }
+            if (!sel.dataset.on) { sel.dataset.on = '1'; sel.addEventListener('change', () => { curShopSel = sel.value; try { localStorage.setItem('curShop', curShopSel); } catch (e) { /* 무시 */ } currentPage = 1; renderDB(); try { fillRegStoreDefault(); } catch (e3) { /* 준비 전 */ } try { renderTodoRow(); renderOpsRows(); } catch (e) { /* 준비 전 */ } }); }
         }
         function renderDB() {
             try { renderShopFilter(); renderShopSum(); } catch (e) { /* 준비 전 */ }
@@ -12832,7 +12834,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                     m = Object.assign(trashed, { deletedAt: '' }, famFields);
                 } else {
                     const owner = ownerOf(c) ? c.manager : staff;
-                    const data = { name: name || '', phone: formatPhone(digits), salesStatus: '가망고객', regStore: msgStoreName(), manager: owner, contactManager: staff, memo: `${msgName(c)} 고객 ${rel} (가족 등록)`, regDate: getTodayStr(), regBy: staff, __audit: '가족 등록', createdAt: now, ...famFields };
+                    const data = { name: name || '', phone: formatPhone(digits), salesStatus: '가망고객', regStore: regStoreName(), manager: owner, contactManager: staff, memo: `${msgName(c)} 고객 ${rel} (가족 등록)`, regDate: getTodayStr(), regBy: staff, __audit: '가족 등록', createdAt: now, ...famFields };
                     await waitAtMost(saveDoc(doc(db, 'smart_customers', digits), data, { merge: true }));
                     delete data.__audit;
                     m = { id: digits, ...data }; customerDB.push(m);
@@ -16306,7 +16308,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                     const cardId = newCardId();
                     const staff = getStaffName();
                     await waitAtMost(saveDoc(doc(db, 'smart_customers', digits), {
-                        name, phone, salesStatus: '미정', visitDate: getTodayStr(), visitPurpose: purpose, regStore: msgStoreName(), cardId, bizCardSentAt: getTodayStr(),
+                        name, phone, salesStatus: '미정', visitDate: getTodayStr(), visitPurpose: purpose, regStore: regStoreName(), cardId, bizCardSentAt: getTodayStr(),
                         manager: staff, contactManager: staff, memo: memoStamp ? `${memoStamp}\n명함 보내기로 등록` : '명함 보내기로 등록', regDate: getTodayStr(), regBy: staff, __audit: '명함 보내기',
                         createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
                     }, { merge: true }));
@@ -16428,7 +16430,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                 if (save) {
                     const cardId = newCardId();
                     await waitAtMost(saveDoc(doc(db, 'smart_customers', digits), {
-                        name, phone: formatPhone(digits), salesStatus: '미정', visitDate: getTodayStr(), visitPurpose: purpose, regStore: msgStoreName(), cardId, bizCardSentAt: getTodayStr(),
+                        name, phone: formatPhone(digits), salesStatus: '미정', visitDate: getTodayStr(), visitPurpose: purpose, regStore: regStoreName(), cardId, bizCardSentAt: getTodayStr(),
                         manager: getStaffName(), contactManager: getStaffName(), memo: memoStamp ? `${memoStamp}\n명함 QR로 등록` : '명함 QR로 등록', regDate: getTodayStr(), regBy: getStaffName(),
                         contactHistory: stamp, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
                     }, { merge: true }));
@@ -18493,7 +18495,7 @@ familyStr + `\n` +
                             visitDate: getTodayStr(),
                             manager: getStaffName() || document.getElementById('val-manager').value || '',
                             carrier: document.getElementById('rep-carrier').value || '미정',
-                            regStore: msgStoreName(),   // 🏪 개통보고로 새로 등록 → 등록점 = 설정의 매장 이름
+                            regStore: regStoreName(),   // 🏪 개통보고로 새로 등록 → 등록점 = 설정의 매장 이름
                             regDate: getTodayStr(), regBy: getStaffName() || document.getElementById('val-manager').value || ''
                         };
                     }
@@ -19176,7 +19178,7 @@ familyStr + `\n` +
                     await txCustomerUpdate(digits, (cur) => {
                         if (cur && (cur.phone || cur.name)) { created = false; return {}; }   // 그 사이에 누가 만들었으면 손대지 않음
                         created = true;
-                        return { name, phone: formatPhone(digits), salesStatus: '미정', visitDate: today, regStore: msgStoreName(), cardId: cid, manager: mgr, contactManager: mgr,
+                        return { name, phone: formatPhone(digits), salesStatus: '미정', visitDate: today, regStore: regStoreName(), cardId: cid, manager: mgr, contactManager: mgr,
                             memo: '📇 매장 QR로 고객이 직접 등록', regDate: today, regBy: mgr || 'QR 등록', contactHistory: stamp, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
                     });
                     await saveUpdate(reqRef, created ? { regDone: 'Y', regCustomerId: digits, done: 'Y', doneAt: new Date().toISOString(), doneBy: '자동 (QR 등록)' }
@@ -19343,7 +19345,7 @@ familyStr + `\n` +
                 try {
                     await txCustomerUpdate(digits, (cur) => {
                         if (cur && (cur.phone || cur.name)) return cur.deletedAt ? { deletedAt: '', deletedBy: '' } : {};   // 휴지통에 있던 번호면 되살림
-                        return { name, phone: formatPhone(digits), salesStatus: '미정', visitDate: '', regStore: msgStoreName(), manager: mgr, contactManager: mgr,
+                        return { name, phone: formatPhone(digits), salesStatus: '미정', visitDate: '', regStore: regStoreName(), manager: mgr, contactManager: mgr,
                             memo: `📇 명함 방문 예약으로 등록${ref && ref.c ? ` · 🤝 ${ref.c.name || '고객'} 소개` : ''}`, regDate: today, regBy: staff || '명함 예약', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
                     });
                 } catch (e) { return customAlert(koreanError(e, '등록')); }
@@ -21839,7 +21841,7 @@ familyStr + `\n` +
                     name: pcStr(first['고객명']) || '이름 없음',
                     phone: formatPhone(item.digits),
                     manager: pcStr(first['직원']) || getStaffName() || '',
-                    regStore: pcStr(first['매장']) || msgStoreName(),
+                    regStore: pcStr(first['매장']) || regStoreName(),
                     regDate: /^\d{4}-\d{2}-\d{2}$/.test(first['등록일']) ? first['등록일'] : first['개통일'],
                     regBy: pcStr(first['직원']) || getStaffName() || '',
                     visitDate: first['개통일'],
@@ -23326,7 +23328,7 @@ familyStr + `\n` +
                 Object.assign(upd, shopAddPatch(cur));   // 🏬 V423 다른 매장 고객 → 우리 매장에도
                 if (cur.name && cur.name !== upd.name && !(await customConfirm(`기존 이름 '${cur.name}'을(를) '${upd.name}'(으)로 바꿀까요?`))) upd.name = cur.name;
             } else {
-                Object.assign(upd, { manager: (isM ? arVal('ar-manager') : arVal('hr-manager')) || getStaffName() || '', regStore: msgStoreName(), regDate: today, regBy: getStaffName() || '', visitDate: today, createdAt: now });
+                Object.assign(upd, { manager: (isM ? arVal('ar-manager') : arVal('hr-manager')) || getStaffName() || '', regStore: regStoreName(), regDate: today, regBy: getStaffName() || '', visitDate: today, createdAt: now });
             }
             upd.contactHistory = appendLine(cur && cur.contactHistory, `[${today.replace(/-/g, '.')} ${nowHHMM()}] 📱 ${note} (담당: ${getStaffName() || '직원'})`);   // 🛠 V391 개통 기록은 일반 메모가 아니라 연락 기록에
             upd.__audit = isM ? '개통등록' : '홈상품 등록';
@@ -27038,7 +27040,7 @@ familyStr + `\n` +
             if (c) return c.id;
             const t = trashDB.find(x => x.id === d || phoneDigits(x.phone) === d);
             if (t) { await saveDoc(doc(db, 'smart_customers', t.id), { deletedAt: '', deletedBy: '', ...keepRegFields(t), updatedAt: now, __audit: '구매 안내서' }, { merge: true }); return t.id; }
-            await saveDoc(doc(db, 'smart_customers', d), { name: g.name || '', phone: formatPhone(d), salesStatus: '판매성공', salesStatusAt: getTodayStr(), visitDate: getTodayStr(), regStore: msgStoreName(), manager: me, contactManager: me, contactHistory: `[${getTodayStr().replace(/-/g, '.')} ${nowHHMM()}] 📝 구매 안내서로 등록 (담당: ${me || '직원'})`, regDate: getTodayStr(), regBy: me, createdAt: now, updatedAt: now, __audit: '구매 안내서' }, { merge: true });
+            await saveDoc(doc(db, 'smart_customers', d), { name: g.name || '', phone: formatPhone(d), salesStatus: '판매성공', salesStatusAt: getTodayStr(), visitDate: getTodayStr(), regStore: regStoreName(), manager: me, contactManager: me, contactHistory: `[${getTodayStr().replace(/-/g, '.')} ${nowHHMM()}] 📝 구매 안내서로 등록 (담당: ${me || '직원'})`, regDate: getTodayStr(), regBy: me, createdAt: now, updatedAt: now, __audit: '구매 안내서' }, { merge: true });
             return d;
         }
         async function gdFinishSign(btn) {
@@ -29453,7 +29455,7 @@ familyStr + `\n` +
             const field = 'w-full h-11 px-3 border border-gray-300 rounded-xl text-[14px] text-gray-900 bg-white disabled:bg-gray-50';
             box.innerHTML = `<p class="text-[13px] font-bold text-gray-800">🎙 녹음 백업 <span class="text-xs font-bold text-indigo-700">(V231 · 서류 백업과 따로)</span></p>
                 ${radio('off', '끄기', '콜매니저가 녹음을 올리지 않아요 (7일 보관했다가 켜면 올려요)')}
-                ${radio('admin', '대표님 구글 드라이브', "'강CRM 녹음/월/고객' 폴더에 모아요 · 서류가 각자 드라이브여도 녹음은 여기로")}
+                ${radio('admin', '대표님 구글 드라이브', (multiShop() ? "'강CRM 녹음/매장/월/고객' 폴더에 모아요 (창구 v6 · 전화 앱 v6.2부터)" : "'강CRM 녹음/월/고객' 폴더에 모아요") + ' · 서류가 각자 드라이브여도 녹음은 여기로')}
                 ${mode !== 'admin' ? '' : (docAdmin ? `<p class="text-xs leading-relaxed ${url ? 'text-emerald-700' : 'text-red-700'}">${url ? '✅ 서류 백업(관리자 드라이브)과 같은 업로드 창구로 올려요' : '⚠️ 아래 서류 클라우드 백업에 업로드 주소를 넣어 주세요'}</p>`
                     : `<label class="block text-xs font-bold text-gray-600">업로드 주소 (앱스 스크립트 · 서류 관리자 방식과 같은 창구)<input id="recScriptUrl" ${locked ? 'disabled' : ''} value="${escapeHtml(url)}" placeholder="https://script.google.com/macros/s/…/exec" class="mt-1 ${field}"></label>
                     <label class="block text-xs font-bold text-gray-600">업로드 비밀번호<input id="recSecret" ${locked ? 'disabled' : ''} value="${escapeHtml(isSuperAdmin ? (appSettings.driveSecret || '') : (appSettings.driveSecret ? '••••••' : ''))}" placeholder="앱스 스크립트에 넣은 SECRET과 같게" class="mt-1 ${field}"></label>
@@ -29462,7 +29464,7 @@ familyStr + `\n` +
             const su = document.getElementById('recScriptUrl'); if (su) su.onchange = () => saveRecSetting({ driveScriptUrl: su.value.trim() });
             const sc = document.getElementById('recSecret'); if (sc && isSuperAdmin) sc.onchange = () => saveRecSetting({ driveSecret: sc.value.trim() });
             const tb = document.getElementById('recTestBtn'); if (tb) tb.onclick = async () => {
-                try { const r = await fetch(String(appSettings.driveScriptUrl || '').trim()); const d = await r.json(); customAlert(d.ready ? (Number(d.version) >= 3 ? `✅ 업로드 창구가 정상이에요. (v${Number(d.version)})\n🎙 통화 녹음을 올릴 수 있어요.${Number(d.version) >= 4 ? '\n🗑 서류 지울 때 드라이브 파일도 휴지통으로 (관리자 드라이브 방식일 때)' : ''}` : '⚠️ 업로드 창구가 예전 버전이에요. kangcrm-drive-upload.gs를 새로 배포해 주세요 (v3부터 녹음).') : '⚠️ 업로드 창구가 응답했지만 준비가 안 됐어요. 앱스 스크립트의 SECRET을 확인해 주세요.'); }
+                try { const r = await fetch(String(appSettings.driveScriptUrl || '').trim()); const d = await r.json(); customAlert(d.ready ? (Number(d.version) >= 3 ? `✅ 업로드 창구가 정상이에요. (v${Number(d.version)})\n🎙 통화 녹음을 올릴 수 있어요.${Number(d.version) >= 4 ? '\n🗑 서류 지울 때 드라이브 파일도 휴지통으로 (관리자 드라이브 방식일 때)' : ''}${multiShop() ? (Number(d.version) >= 6 ? '\n🏪 녹음도 매장별 폴더로 (전화 앱 v6.2부터)' : '\n🏪 녹음을 매장별 폴더로 나누려면 창구를 v6으로 바꿔 주세요 (새 kangcrm-drive-upload.gs → 새 버전 배포)') : ''}` : '⚠️ 업로드 창구가 예전 버전이에요. kangcrm-drive-upload.gs를 새로 배포해 주세요 (v3부터 녹음).') : '⚠️ 업로드 창구가 응답했지만 준비가 안 됐어요. 앱스 스크립트의 SECRET을 확인해 주세요.'); }
                 catch (e) { customAlert('업로드 주소에 연결하지 못했어요. 주소와 배포 설정(액세스: 모든 사용자)을 확인해 주세요.'); }
             };
         }
@@ -30133,7 +30135,7 @@ familyStr + `\n` +
             const sc = document.getElementById('driveSecret'); if (sc && isSuperAdmin) sc.onchange = () => saveDriveSetting({ driveSecret: sc.value.trim() });
             const cb = document.getElementById('driveConnectBtn'); if (cb) cb.onclick = async () => { try { gisToken = null; await getDriveToken(true); customAlert('이 폰을 구글 드라이브에 연결했어요.'); renderDriveSettings(); } catch (e) { customAlert(e.message); } };
             const tb = document.getElementById('driveTestBtn'); if (tb) tb.onclick = async () => {
-                try { const r = await fetch(String(appSettings.driveScriptUrl || '').trim()); const d = await r.json(); const v5 = Number(d.version) >= 5; customAlert((d.ready && v5 ? '✅ 업로드 창구가 정상이에요. (v5 · 👀 서류 보기 · 📑 합치기 · 🎙 통화 녹음 · 🗑 휴지통 · 🏪 매장별 폴더)' : d.ready ? `✅ 업로드 창구가 정상이에요.${Number(d.version) >= 4 ? ' (v4 · 👀 서류 보기 · 📑 합치기 · 🎙 통화 녹음 · 🗑 서류 지우면 드라이브 파일도 휴지통으로)' : Number(d.version) >= 3 ? ' (v3 · 👀 앱 안에서 서류 보기 · 📑 예전 서류 합치기 · 🎙 통화 녹음 돼요)\n🗑 서류를 지울 때 드라이브 파일도 같이 지우려면 창구를 v4로 바꿔 주세요 (새 kangcrm-drive-upload.gs → 새 버전 배포).' : (Number(d.version) >= 2 ? ' (v2 · 👀 서류 보기 · 📑 합치기 돼요)\n🎙 통화 녹음을 \'강CRM 녹음\' 폴더에 모으고 들으려면 창구를 v3로 바꿔 주세요 (새 kangcrm-drive-upload.gs → 새 버전 배포).' : '\n👀 앱 안에서 서류 보기 · 📑 예전 서류 합치기 · 🎙 통화 녹음을 쓰려면 창구를 v3로 바꿔 주세요 (새 kangcrm-drive-upload.gs → 새 버전 배포).')}` : '창구는 열렸는데 SECRET이 설정되지 않았어요. 앱스 스크립트의 스크립트 속성에 SECRET을 넣어주세요.') + (d.ready && !v5 && multiShop() ? '\n🏪 서류를 매장별 폴더로 나누려면 창구를 v5로 바꿔 주세요 (새 kangcrm-drive-upload.gs → 새 버전 배포). 바꾸기 전에는 예전처럼 월 폴더에 올라가요.' : '')); }
+                try { const r = await fetch(String(appSettings.driveScriptUrl || '').trim()); const d = await r.json(); const v5 = Number(d.version) >= 5; customAlert((d.ready && v5 ? `✅ 업로드 창구가 정상이에요. (v${Number(d.version)} · 👀 서류 보기 · 📑 합치기 · 🎙 통화 녹음 · 🗑 휴지통 · 🏪 서류${Number(d.version) >= 6 ? ' · 녹음' : ''} 매장별 폴더)` : d.ready ? `✅ 업로드 창구가 정상이에요.${Number(d.version) >= 4 ? ' (v4 · 👀 서류 보기 · 📑 합치기 · 🎙 통화 녹음 · 🗑 서류 지우면 드라이브 파일도 휴지통으로)' : Number(d.version) >= 3 ? ' (v3 · 👀 앱 안에서 서류 보기 · 📑 예전 서류 합치기 · 🎙 통화 녹음 돼요)\n🗑 서류를 지울 때 드라이브 파일도 같이 지우려면 창구를 v4로 바꿔 주세요 (새 kangcrm-drive-upload.gs → 새 버전 배포).' : (Number(d.version) >= 2 ? ' (v2 · 👀 서류 보기 · 📑 합치기 돼요)\n🎙 통화 녹음을 \'강CRM 녹음\' 폴더에 모으고 들으려면 창구를 v3로 바꿔 주세요 (새 kangcrm-drive-upload.gs → 새 버전 배포).' : '\n👀 앱 안에서 서류 보기 · 📑 예전 서류 합치기 · 🎙 통화 녹음을 쓰려면 창구를 v3로 바꿔 주세요 (새 kangcrm-drive-upload.gs → 새 버전 배포).')}` : '창구는 열렸는데 SECRET이 설정되지 않았어요. 앱스 스크립트의 스크립트 속성에 SECRET을 넣어주세요.') + (d.ready && !v5 && multiShop() ? '\n🏪 서류를 매장별 폴더로 나누려면 창구를 v5로 바꿔 주세요 (새 kangcrm-drive-upload.gs → 새 버전 배포). 바꾸기 전에는 예전처럼 월 폴더에 올라가요.' : '') + (d.ready && v5 && Number(d.version) < 6 && multiShop() ? '\n🎙 통화 녹음도 매장별 폴더로 나누려면 창구를 v6으로 바꿔 주세요 (새 kangcrm-drive-upload.gs → 새 버전 배포 · 전화 앱 v6.2).' : '')); }
                 catch (e) { customAlert('업로드 주소에 연결하지 못했어요. 주소와 배포 설정(액세스: 모든 사용자)을 확인해 주세요.'); }
             };
         }
@@ -31369,7 +31371,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V496';
+        const APP_VER = 'V497';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -31377,6 +31379,10 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V497', d: '2026-12-01', items: [
+                ['🏪 등록점이 고객 매장을 따라가요: 매장이 2개 이상이면 새로 넣는 고객의 등록점 = 지금 매장 (대표는 맨 위에서 고른 매장 · 직원은 본인 매장 · 첫 매장은 예전 이름 그대로)', 'a'],
+                ['🎙 통화 녹음도 매장이 2개 이상이면 매장별 폴더로: 강CRM 녹음 → 매장 → 월 → 고객 (업로드 창구 v6 + 전화 앱 v6.2 · 예전 녹음은 그 자리 그대로)', 'a']
+            ] },
             { v: 'V496', d: '2026-12-01', items: [
                 ['📁 매장이 2개 이상이면 서류를 매장별 폴더로 나눠 올려요: 강CRM 서류 → 매장 → 월 → 고객 (고객의 매장 기준 · 예전 서류는 그 자리 그대로)', 'a'],
                 ['🏪 대표님 드라이브로 모으는 방식은 업로드 창구를 v5로 바꿔야 매장 폴더가 생겨요 (바꾸기 전엔 예전처럼 월 폴더에)', 'a']
@@ -33496,7 +33502,7 @@ familyStr + `\n` +
             const exists = customerDB.find(x => x.id === digits) || trashDB.find(x => x.id === digits);
             if (exists) return exists.deletedAt ? null : exists;
             await waitAtMost(saveDoc(doc(db, 'smart_customers', digits), {
-                name: name || '', phone: formatPhone(digits), salesStatus: '미정', regStore: msgStoreName(), cardId,
+                name: name || '', phone: formatPhone(digits), salesStatus: '미정', regStore: regStoreName(), cardId,
                 manager: staff, contactManager: staff, memo: `[${today.slice(5).replace('-', '/')} ${staff || '직원'}] 명함 견적요청으로 견적 보내며 등록`, regDate: today, regBy: staff,
                 createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
             }, { merge: true }));
