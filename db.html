@@ -22,7 +22,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V495">
+    <link rel="stylesheet" href="crm.css?v=V496">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -29023,11 +29023,11 @@ familyStr + `\n` +
         const fileToB64 = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(f); });
 
         // ① 관리자 드라이브로 모으기: 대표님 계정에 설치한 업로드 창구(앱스 스크립트)로 보냄
-        async function uploadViaScript(file, name, month, custFolder) {
+        async function uploadViaScript(file, name, month, custFolder, shop = '') {
             const url = String(appSettings.driveScriptUrl || '').trim();
             if (!url) throw new Error('관리자 드라이브 업로드 주소가 설정되지 않았어요.');
             const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                body: JSON.stringify({ secret: appSettings.driveSecret || '', data: await fileToB64(file), mime: file.type || 'application/octet-stream', name, month, customer: custFolder, uploader: myEmail() }) });
+                body: JSON.stringify({ secret: appSettings.driveSecret || '', data: await fileToB64(file), mime: file.type || 'application/octet-stream', name, month, customer: custFolder, ...(shop ? { shop } : {}), uploader: myEmail() }) });   // 🏪 V496 매장 폴더 (창구 v5부터 · 예전 창구는 무시하고 예전 자리에)
             const data = await res.json().catch(() => ({}));
             if (!data.ok) throw new Error(data.error === 'secret' ? '업로드 비밀번호가 맞지 않아요. 설정을 확인해 주세요.' : ('업로드 실패: ' + (data.error || res.status)));
             return { id: data.id, url: data.url, owner: 'admin' };
@@ -29071,19 +29071,19 @@ familyStr + `\n` +
             try { localStorage.setItem(key, id); } catch (e) {}
             return id;
         }
-        async function uploadViaGis(file, name, month, custFolder, retried) {
-            try { return await uploadViaGisOnce(file, name, month, custFolder); }
+        async function uploadViaGis(file, name, month, custFolder, retried, shop = '') {
+            try { return await uploadViaGisOnce(file, name, month, custFolder, shop); }
             catch (e) {
                 // 드라이브에서 폴더를 지웠으면 기억해둔 폴더 번호가 틀려짐 → 지우고 한 번 더
                 if (retried || !/404|not found|찾을 수/i.test(String(e.message))) throw e;
                 Object.keys(localStorage).filter(k => k.startsWith('kcrmDF:')).forEach(k => localStorage.removeItem(k));
-                return uploadViaGis(file, name, month, custFolder, true);
+                return uploadViaGis(file, name, month, custFolder, true, shop);
             }
         }
-        async function uploadViaGisOnce(file, name, month, custFolder) {
+        async function uploadViaGisOnce(file, name, month, custFolder, shop = '') {
             await getDriveToken(false);
             const root = await driveFolder(DRIVE_ROOT, null);
-            const mf = await driveFolder(month, root);
+            const mf = await driveFolder(month, shop ? await driveFolder(shop, root) : root);   // 🏪 V496 매장 여러 개면 '강CRM 서류/매장/월/고객'
             const cf = await driveFolder(custFolder, mf);
             const form = new FormData();
             form.append('metadata', new Blob([JSON.stringify({ name, parents: [cf] })], { type: 'application/json' }));
@@ -29100,6 +29100,12 @@ familyStr + `\n` +
         /* 📑 V216 서류 PDF 한 묶음 — 사진은 A4 한 쪽씩(가로 사진은 가로 쪽) · PDF는 pdf-lib로 그대로 이어 붙임 (못 불러오면 PDF만 따로)
            · 설정 docBundle(기본 켜짐): 2개 이상 올리면 묶어서 한 파일 · 이미 올린 서류도 [PDF 한 묶음으로 합치기] (원본 기록은 bundledIn으로 접힘) */
         function docBundleOn() { return appSettings.docBundle !== false; }
+        // 🏪 V496 서류 매장 폴더 이름: 매장이 여러 개일 때만 (고객의 첫 매장 · 없어진 매장이면 기본 매장) · 하나면 '' (예전처럼)
+        function docShopFolder(cust) {
+            if (!multiShop()) return '';
+            const nm = shopName(custShops(cust)[0]) || shopName(shopDefId()) || '';
+            return String(nm).replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
+        }
         function docCustFolder(cust) { return `${(cust.name || '고객').replace(/[\\/:*?"<>|]/g, '')}_${String(cust.phone || cust.id || '').replace(/\D/g, '').slice(-4)}`; }
         const docIsPdf = (f) => /pdf/i.test(f.type || '') || /\.pdf$/i.test(f.name || '');
         async function docJpegOf(blob) {
@@ -29190,10 +29196,11 @@ familyStr + `\n` +
             const name = `${today}_${(cust.name || '고객')}_${extra.kind === 'wired' && !/^유선_/.test(f.name) ? '유선_' : ''}${f.name}`.slice(0, 150);   // 🏠 V449 유선 서류는 이름 앞에 '유선_' (같은 고객 폴더)
             const month = /^\d{4}-\d{2}$/.test(String(extra.__month || '')) ? extra.__month : today.slice(0, 7);   // 📁 V266 고객 폴더가 있는 달 (나중에 올린 서류도 같은 폴더로)
             extra = { ...extra }; delete extra.__month;
-            const r = mode === 'admin' ? await uploadViaScript(f, name, month, custFolder) : await uploadViaGis(f, name, month, custFolder);
+            const shop = docShopFolder(cust);
+            const r = mode === 'admin' ? await uploadViaScript(f, name, month, custFolder, shop) : await uploadViaGis(f, name, month, custFolder, false, shop);
             const rid = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
             saveDoc(doc(db, 'smart_customers', cust.id), { docCount: increment(1), docAt: new Date().toISOString() }, { merge: true }).catch(e => console.error('서류 개수 저장 실패', e));
-            await saveDoc(doc(db, 'doc_files', rid), { customerId: cust.id, customerName: cust.name || '', name: f.name, size: f.size, mime: f.type || '', fileId: r.id, url: r.url || '', mode, driveOwner: r.owner, uploader: myEmail(), uploaderName: getStaffName() || '', at: new Date().toISOString(), month, ...extra });
+            await saveDoc(doc(db, 'doc_files', rid), { customerId: cust.id, customerName: cust.name || '', name: f.name, size: f.size, mime: f.type || '', fileId: r.id, url: r.url || '', mode, driveOwner: r.owner, uploader: myEmail(), uploaderName: getStaffName() || '', at: new Date().toISOString(), month, ...(shop ? { shopFolder: shop } : {}), ...extra });
             return rid;
         }
         // 📁 V266 이 고객 서류 폴더가 있는 달: 최근에 올린 서류의 달 → 없으면 개통일(무선 · 유선 중 최근) → 없으면 '' (오늘 달)
@@ -30126,7 +30133,7 @@ familyStr + `\n` +
             const sc = document.getElementById('driveSecret'); if (sc && isSuperAdmin) sc.onchange = () => saveDriveSetting({ driveSecret: sc.value.trim() });
             const cb = document.getElementById('driveConnectBtn'); if (cb) cb.onclick = async () => { try { gisToken = null; await getDriveToken(true); customAlert('이 폰을 구글 드라이브에 연결했어요.'); renderDriveSettings(); } catch (e) { customAlert(e.message); } };
             const tb = document.getElementById('driveTestBtn'); if (tb) tb.onclick = async () => {
-                try { const r = await fetch(String(appSettings.driveScriptUrl || '').trim()); const d = await r.json(); customAlert(d.ready ? `✅ 업로드 창구가 정상이에요.${Number(d.version) >= 4 ? ' (v4 · 👀 서류 보기 · 📑 합치기 · 🎙 통화 녹음 · 🗑 서류 지우면 드라이브 파일도 휴지통으로)' : Number(d.version) >= 3 ? ' (v3 · 👀 앱 안에서 서류 보기 · 📑 예전 서류 합치기 · 🎙 통화 녹음 돼요)\n🗑 서류를 지울 때 드라이브 파일도 같이 지우려면 창구를 v4로 바꿔 주세요 (새 kangcrm-drive-upload.gs → 새 버전 배포).' : (Number(d.version) >= 2 ? ' (v2 · 👀 서류 보기 · 📑 합치기 돼요)\n🎙 통화 녹음을 \'강CRM 녹음\' 폴더에 모으고 들으려면 창구를 v3로 바꿔 주세요 (새 kangcrm-drive-upload.gs → 새 버전 배포).' : '\n👀 앱 안에서 서류 보기 · 📑 예전 서류 합치기 · 🎙 통화 녹음을 쓰려면 창구를 v3로 바꿔 주세요 (새 kangcrm-drive-upload.gs → 새 버전 배포).')}` : '창구는 열렸는데 SECRET이 설정되지 않았어요. 앱스 스크립트의 스크립트 속성에 SECRET을 넣어주세요.'); }
+                try { const r = await fetch(String(appSettings.driveScriptUrl || '').trim()); const d = await r.json(); const v5 = Number(d.version) >= 5; customAlert((d.ready && v5 ? '✅ 업로드 창구가 정상이에요. (v5 · 👀 서류 보기 · 📑 합치기 · 🎙 통화 녹음 · 🗑 휴지통 · 🏪 매장별 폴더)' : d.ready ? `✅ 업로드 창구가 정상이에요.${Number(d.version) >= 4 ? ' (v4 · 👀 서류 보기 · 📑 합치기 · 🎙 통화 녹음 · 🗑 서류 지우면 드라이브 파일도 휴지통으로)' : Number(d.version) >= 3 ? ' (v3 · 👀 앱 안에서 서류 보기 · 📑 예전 서류 합치기 · 🎙 통화 녹음 돼요)\n🗑 서류를 지울 때 드라이브 파일도 같이 지우려면 창구를 v4로 바꿔 주세요 (새 kangcrm-drive-upload.gs → 새 버전 배포).' : (Number(d.version) >= 2 ? ' (v2 · 👀 서류 보기 · 📑 합치기 돼요)\n🎙 통화 녹음을 \'강CRM 녹음\' 폴더에 모으고 들으려면 창구를 v3로 바꿔 주세요 (새 kangcrm-drive-upload.gs → 새 버전 배포).' : '\n👀 앱 안에서 서류 보기 · 📑 예전 서류 합치기 · 🎙 통화 녹음을 쓰려면 창구를 v3로 바꿔 주세요 (새 kangcrm-drive-upload.gs → 새 버전 배포).')}` : '창구는 열렸는데 SECRET이 설정되지 않았어요. 앱스 스크립트의 스크립트 속성에 SECRET을 넣어주세요.') + (d.ready && !v5 && multiShop() ? '\n🏪 서류를 매장별 폴더로 나누려면 창구를 v5로 바꿔 주세요 (새 kangcrm-drive-upload.gs → 새 버전 배포). 바꾸기 전에는 예전처럼 월 폴더에 올라가요.' : '')); }
                 catch (e) { customAlert('업로드 주소에 연결하지 못했어요. 주소와 배포 설정(액세스: 모든 사용자)을 확인해 주세요.'); }
             };
         }
@@ -31362,7 +31369,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V495';
+        const APP_VER = 'V496';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -31370,6 +31377,10 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V496', d: '2026-12-01', items: [
+                ['📁 매장이 2개 이상이면 서류를 매장별 폴더로 나눠 올려요: 강CRM 서류 → 매장 → 월 → 고객 (고객의 매장 기준 · 예전 서류는 그 자리 그대로)', 'a'],
+                ['🏪 대표님 드라이브로 모으는 방식은 업로드 창구를 v5로 바꿔야 매장 폴더가 생겨요 (바꾸기 전엔 예전처럼 월 폴더에)', 'a']
+            ] },
             { v: 'V495', d: '2026-12-01', items: [
                 ['🏬 매장 고르기를 맨 위 「고객 ○명」 앞으로 옮겼어요 (매장이 2개 이상일 때 · 대표 · 다른 매장 보기 권한)', 'a']
             ] },
