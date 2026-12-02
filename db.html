@@ -22,7 +22,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V498">
+    <link rel="stylesheet" href="crm.css?v=V499">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -6402,6 +6402,8 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
         /* 🏬 V423 다매장 — smart_global/settings: shops [{ id, name }] · staffShop { 이메일: 매장 id }
              · 고객 c.shops = [매장 id, …] (타점 고객도 우리 매장에 등록 가능 → 두 매장 다 보여요) · 칸이 없으면 첫 매장 고객
              · 개통 기록 a.shopId (a.shop은 예전부터 개통점 이름) · 매장이 하나면 아무것도 안 바뀌어요 (예전과 똑같이) */
+        // 💳 V499 선불 요금제 고객 (요금제 이름에 '선불') → 고객 목록 · 고객 정보 위에 [선불] 표시
+        function isPrepaid(c) { return /선불/.test(String((c && c.plan) || '')); }
         function shopList() { const L = Array.isArray(appSettings.shops) ? appSettings.shops.filter(x => x && x.id && String(x.name || '').trim()) : []; return L.length ? L : [{ id: 'main', name: msgStoreName() || '본점' }]; }
         function shopDefId() { return shopList()[0].id; }
         function shopName(id) { const x = shopList().find(v => v.id === id); return x ? x.name : ''; }
@@ -10229,6 +10231,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                             <span class="flex items-center gap-1.5 flex-wrap">
                                 <span class="text-[16.5px] font-bold ${refused ? 'text-gray-500' : 'text-gray-900'}">${escapeHtml(nm || '이름 없음')}</span>${isFav(c) ? '<i class="fa-solid fa-star text-[13px]" style="color:#f59e0b" aria-label="즐겨찾기"></i>' : ''}
                                 ${carrier ? `<span class="dz-bd">${escapeHtml(carrier)}</span>` : ''}
+                                ${isPrepaid(c) ? `<span class="dz-bd amber">선불</span>` : ''}
                                 ${isMinor ? `<span class="dz-bd orange">미성년</span>` : ''}
                                 ${isSenior ? `<span class="dz-bd teal">시니어</span>` : ''}
                                 ${c.marketingDeny ? `<span class="dz-bd red">마케팅 거부</span>` : ''}
@@ -11769,6 +11772,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             const chipsHtml = [
                 chipP(ssT, c.salesStatus === '판매성공' ? 'dark' : (c.salesStatus === '고객거부' ? 'red' : (c.salesStatus === '방문약속' ? 'purple' : 'blue'))),
                 chipP(c.carrier && c.carrier !== '미정' ? e(carrierLabel(c.carrier, c.mvnoBrand)) : '', isMvno(c.carrier) ? 'amber' : ''),
+                chipP(isPrepaid(c) ? '선불' : '', 'amber'),   // 💳 V499
                 chipP(hasAct ? `개통 D+${act.days}${act.months ? ` · ${act.months}개월` : ''}` : '', ''),
                 chipP(discountBase ? e(discountBase + (discountTerm ? ` ${discountTerm}` : '')) : '', ''),
                 chipP(c.manager ? `담당 ${e(c.manager)}` : '', ''),
@@ -31423,7 +31427,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V498';
+        const APP_VER = 'V499';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -31431,6 +31435,9 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V499', d: '2026-12-02', items: [
+                ['💳 선불 요금제 고객(요금제 이름에 \'선불\')은 고객 목록 · 고객 정보 위에 [선불] 표시', 'a']
+            ] },
             { v: 'V498', d: '2026-12-02', items: [
                 ['🛰 스카이라이프 인터넷 · TV 고객은 위약금 계산기 대신 조회 금액으로: 상품 이름에 sky · 스카이가 있거나 [스카이]를 고르면 KT 기준 추정 금액(실제보다 훨씬 적게 나옴)을 안 보여요', 'a'],
                 ['📞 통신사 조회 금액을 넣으면 \'지금 바꾸면\' 큰 금액이 조회 금액으로 (조회 날짜 표시 · 30일 지나면 다시 조회 알림 · 안내 문구 복사도 조회 금액으로)', 'a'],
