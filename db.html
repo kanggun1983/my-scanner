@@ -22,7 +22,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V497">
+    <link rel="stylesheet" href="crm.css?v=V498">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -12382,7 +12382,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
         }
         let wiredScAt = '';
         function wnCarOf(c) {
-            if (wnCarPick[c.id]) return { ck: wnCarPick[c.id], how: 'pick' };
+            if (wnCarPick[c.id] && wnCarPick[c.id] !== 'SKY') return { ck: wnCarPick[c.id], how: 'pick' };   // 🛰 V498 '스카이'는 계산기 통신사가 아님 (약정 날짜만 계산)
             if (['SK', 'KT', 'LG'].includes(c.wiredCk)) return { ck: c.wiredCk, how: 'pick' };   // 🏠 V443 [SKT · KT · LG U+]로 고른 건 고객에 저장
             const map = (t) => { t = String(t || ''); return /LG|U\+|유플/i.test(t) ? 'LG' : (/SK|B\s*tv|브로드밴드/i.test(t) ? 'SK' : (/KT|케이티|올레|olleh|지니/i.test(t) ? 'KT' : '')); };
             const mapProd = (t) => { t = String(t || ''); return /프리미엄\s*안심|안심\s*보상|와이파이\s*기본|스마트\s*기가|참\s*쉬운|투게더|한방에|가족\s*무한/i.test(t) ? 'LG' : (/온가족|요즘\s*가족|T\s*끼리|B\s*tv\s*(스탠다드|이코노미)/i.test(t) ? 'SK' : (/총액\s*결합|뭉치면|싱글\s*결합|패밀리\s*결합|에센스/i.test(t) ? 'KT' : '')); };   // 🏠 V443 그 통신사에만 있는 상품 · 결합 이름
@@ -12433,22 +12433,70 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             else { q.set('carrier', wnCarOf(c).ck); if (/^\d{4}-\d{2}-\d{2}$/.test(String(c.wiredDate || ''))) q.set('start', c.wiredDate); if (/^\d{4}-\d{2}-\d{2}$/.test(String(c.wiredTvDate || ''))) q.set('ts', c.wiredTvDate); }
             return u.href;
         }
+        /* 🛰 V498 스카이라이프 인터넷 · TV: 위약금 계산기에 없는 회사 → KT로 추정하면 실제보다 훨씬 적게 나와요 (예: 계산 33만 · 실제 113만)
+             · 상품 · 셋톱 · 개통처 이름에 'sky · 스카이'가 있거나 [스카이]를 고르면 → 계산기 금액은 안 보이고 통신사 조회 금액으로 */
+        function wnIsSky(c) {
+            if (!c) return false;
+            if ((wnCarPick[c.id] || c.wiredCk) === 'SKY') return true;
+            const d = c.wiredOpenStore ? dealerByName(c.wiredOpenStore) : null;
+            return /스카이|sky/i.test([c.internetProd, c.tvProd, c.combination, c.wiredOpenStore, c.wiredStb, c.wiredStb2, d && d.carrier].filter(Boolean).join(' '));
+        }
+        // 📞 V498 통신사 조회 금액 (있으면 '지금 바꾸면' 큰 금액은 이걸로)
+        function wnChkOf(c) { const k = c && c.wiredPenChk; return k && k.amt > 0 && /^\d{4}-\d{2}-\d{2}$/.test(String(k.date || '')) ? k : null; }
+        function wnChkAge(k) { return Math.max(0, Math.round((Date.parse(getTodayStr()) - Date.parse(k.date)) / 864e5)); }
+        /* 📞 V498 SKT · KT · LG U+: 조회 금액을 오늘 기준으로 맞춤 = 조회 금액 × (오늘 계산기 ÷ 조회한 날 계산기) · 스카이라이프 · 상품 변경 고객 · 이상한 비율이면 그대로 */
+        function wnChkNow(c, I, K) {
+            if (!K || !I || !I.r || I.chg || wnIsSky(c) || !window.WiredCalc) return { amt: K ? K.amt : 0, adj: false };
+            const today = getTodayStr(); if (K.date >= today) return { amt: K.amt, adj: false };
+            let then = null; try { then = WiredCalc.estimate({ ...I.g, start: c.wiredDate, tvStart: c.wiredTvDate || '', end: K.date }); } catch (e) { then = null; }
+            const t0 = then && then.total, t1 = I.r.total;
+            if (!(t0 > 0) || !(t1 >= 0) || t1 / t0 > 2) return { amt: K.amt, adj: false };
+            return { amt: Math.max(0, Math.round(K.amt * t1 / t0 / 10) * 10), adj: true };
+        }
+        function wnChkParts(k) { return k && k.parts ? WN_PARTS.filter(([p]) => k.parts[p] > 0).map(([p, lab]) => `${lab} ${arWon(k.parts[p])}원`) : []; }
         function wnText(c, I) {
-            const r = I.r, P = r.p, W = (n) => `${arWon(n)}원`;
-            return [`[${msgStoreName()}] ${c.name ? `${c.name}님 ` : ''}인터넷 · TV 약정 안내`, `· ${r.carrierName} · ${gdDot(c.wiredDate)} 가입 · 3년 약정 ${gdDot(r.contractEnd)} 끝`,
-                r.remainM > 0 && r.total > 0 ? `· 지금 해지하면 대략 ${W(r.total)} (인터넷 ${W(P.internet)} · TV ${W(P.tv)}${P.bundle ? ` · 결합 ${W(P.bundle)}` : ''}${P.equip ? ` · 장비 ${W(P.equip)}` : ''})` : '· 약정이 끝나서 위약금 없이 바꿀 수 있어요',
-                '※ 대략값이에요. 정확한 금액은 통신사 조회 기준이에요.'].join('\n');
+            const r = I.r, P = r.p, W = (n) => `${arWon(n)}원`, K = wnChkOf(c), sky = wnIsSky(c);
+            const done = r.remainM <= 0 || r.days >= 1095 || (!K && !sky && r.total <= 0), N = wnChkNow(c, I, K), pt = N.adj ? [] : wnChkParts(K);
+            return [`[${msgStoreName()}] ${c.name ? `${c.name}님 ` : ''}인터넷 · TV 약정 안내`, `· ${sky ? 'KT스카이라이프' : r.carrierName} · ${gdDot(c.wiredDate)} 가입 · 3년 약정 ${gdDot(r.contractEnd)} 끝`,
+                done ? '· 약정이 끝나서 위약금 없이 바꿀 수 있어요'
+                    : K ? `· 지금 해지하면 약 ${W(N.amt)}${N.adj ? ` (${gdDot(K.date)} 통신사 조회 ${W(K.amt)} → 오늘 기준)` : (pt.length ? ` (${pt.join(' · ')})` : '')}`
+                    : sky ? '· 위약금은 스카이라이프에서 조회한 금액으로 따로 안내드릴게요'
+                    : `· 지금 해지하면 대략 ${W(r.total)} (인터넷 ${W(P.internet)} · TV ${W(P.tv)}${P.bundle ? ` · 결합 ${W(P.bundle)}` : ''}${P.equip ? ` · 장비 ${W(P.equip)}` : ''})`,
+                !done && K ? `※ ${gdDot(K.date)} 통신사에서 조회한 금액이에요. 날짜가 지나면 조금 달라지고, 장비 반납 · 이번 달 요금은 따로예요.` : '※ 대략값이에요. 정확한 금액은 통신사 조회 기준이에요.'].join('\n');
+        }
+        // 🛰 V498 스카이라이프 고객 상자 (약정 날짜는 계산 · 위약금은 조회 금액만)
+        function wnSkyHtml(c, I, K) {
+            const r = I.r, done = r.remainM <= 0 || r.days >= 1095, left = getWiredDaysLeft(c.wiredDate);
+            const verdict = done ? '✅ 약정이 끝나서 위약금 없이 바꿀 수 있어요' : (left !== null && left <= WIRED_TARGET_DAYS ? `⏳ 약정 ${r.remainM}개월 남음 · ${gdDot(r.contractEnd)}부터 위약금 없이` : `약정 ${r.remainM}개월 남음 · 지금 해지하면 위약금이 있어요`);
+            const row = (l, v) => `<div class="flex items-start justify-between gap-3 py-0.5 text-[13px]"><span class="text-gray-600 flex-shrink-0">${l}</span><span class="text-right text-gray-900 leading-snug">${v}</span></div>`;
+            let h = `<p class="text-[13px] font-bold text-gray-900 mb-1">${verdict}</p>` + row('약정', `3년 · ${gdDot(r.contractEnd)} 끝 ${done ? '<b class="text-emerald-700">(끝났어요)</b>' : `(<b>${r.remainM}개월</b> 남음)`}`);
+            if (done) return h;
+            if (K) {
+                h += WN_PARTS.filter(([p]) => K.parts && K.parts[p] > 0).map(([p, lab]) => row(lab, `<b>${arWon(K.parts[p])}원</b>`)).join('');
+                const age = wnChkAge(K);
+                h += `<p class="mt-1 pt-1.5 border-t border-sky-100 text-[13px] text-gray-900">지금 바꾸면 <b class="text-[15px]">${arWon(K.amt)}원</b> <span class="text-[11px] text-gray-500">(${gdDot(K.date)} 통신사 조회${K.by ? ' · ' + escapeHtml(K.by) : ''})</span></p>`
+                    + (age > 30 ? `<p class="text-[11px] font-bold text-amber-700 leading-snug">⚠ 조회한 지 ${age}일 지났어요 · 해지 전에 한 번 더 조회해 주세요</p>` : '<p class="text-[11px] text-gray-500 leading-snug">통신사 조회 금액이라 날짜가 지나면 조금 달라져요 · 장비 반납 · 이번 달 요금은 따로예요</p>');
+            } else {
+                h += `<p class="mt-1.5 rounded-lg bg-amber-50 border border-amber-200 px-2.5 py-2 text-[12px] text-amber-900 leading-relaxed">⚠️ <b>스카이라이프는 위약금 계산기에 없는 회사예요.</b> KT 기준으로 계산하면 실제보다 훨씬 적게 나와서 금액을 안 보여드려요.<br>스카이라이프 앱 → <b>예상 할인 반환금 조회</b> (또는 고객센터) 금액을 아래에 넣어 주세요.</p>`;
+            }
+            return h;
         }
         function wiredNowHtml(c) {
             if (!window.WiredCalc && wnLoad !== 'fail') { wnLoadCore(); return '<p class="mt-3 text-xs text-gray-500" data-wired-now>🏠 위약금 계산기를 불러오는 중…</p>'; }
             const car = wnCarOf(c), btns = (I) => `<div class="mt-2 grid grid-cols-2 gap-1.5"><button type="button" data-wn-calc class="h-10 rounded-lg bg-indigo-600 text-white text-[13px] font-bold">🧮 계산기에서 자세히</button><button type="button" data-wn-copy ${I ? '' : 'disabled'} class="h-10 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-[13px] font-bold disabled:opacity-50">📋 안내 문구 복사</button></div>`;
-            const chips = `<span class="flex gap-1">${[['SK', 'SKT'], ['KT', 'KT'], ['LG', 'LG U+']].map(([k, l]) => `<button type="button" data-wn-car="${k}" class="h-7 px-2 rounded-full border text-[11px] font-bold ${car.ck === k ? 'bg-sky-700 border-sky-700 text-white' : 'bg-white border-sky-200 text-sky-800'}">${l}</button>`).join('')}</span>`;
-            const head = (sub) => `<div class="flex items-center justify-between gap-2 mb-1"><p class="text-[14px] font-extrabold text-sky-900">🏠 지금 바꾸면 <span class="text-[12px] font-bold">(인터넷 · TV)</span></p>${chips}</div>${sub ? `<p class="text-[11px] text-sky-700 -mt-0.5 mb-1">${sub}</p>` : ''}`;
+            const sky = wnIsSky(c), K = wnChkOf(c);   // 🛰 V498
+            const chips = `<span class="flex gap-1 flex-wrap justify-end">${[['SK', 'SKT'], ['KT', 'KT'], ['LG', 'LG U+'], ['SKY', '스카이']].map(([k, l]) => `<button type="button" data-wn-car="${k}" class="h-7 px-2 rounded-full border text-[11px] font-bold ${(sky ? k === 'SKY' : car.ck === k) ? 'bg-sky-700 border-sky-700 text-white' : 'bg-white border-sky-200 text-sky-800'}">${l}</button>`).join('')}</span>`;
+            const head = (sub) => `<div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-1"><p class="text-[14px] font-extrabold text-sky-900 whitespace-nowrap">🏠 지금 바꾸면 <span class="text-[12px] font-bold">(인터넷 · TV)</span></p>${chips}</div>${sub ? `<p class="text-[11px] text-sky-700 -mt-0.5 mb-1">${sub}</p>` : ''}`;
             const box = (inner) => `<div class="mt-3 rounded-xl border border-sky-200 bg-sky-50/60 px-3 py-2.5" data-wired-now>${inner}</div>`;
             if (wnLoad === 'fail') return box(head('') + '<p class="text-[13px] text-gray-700">위약금 계산기를 못 불러왔어요 (인터넷 확인). [계산기에서 자세히]로 열어 보세요.</p>' + btns(null));
             const I = wnInfo(c);
             const carHow = { pick: '', dealer: '유선 거래처 기준', text: '상품 이름으로 추정', mobile: '모바일 통신사로 추정 · 다르면 위에서 골라요', none: '통신사를 몰라요 · 위에서 골라요' }[car.how];
             if (!I) return box(head(carHow) + '<p class="text-[13px] text-gray-700">유선 가입(재약정)일을 넣으면 위약금이 계산돼요. <span class="text-gray-500">[수정] → 결합 · 가족 · 유선</span></p>' + btns(null));
+            if (sky) {   // 🛰 V498 스카이라이프: 계산기 금액 대신 조회 금액
+                const skyDone = I.r.remainM <= 0 || I.r.days >= 1095;
+                return box(head(`KT스카이라이프 · ${I.r.usedM}개월째 사용 · 위약금 계산기에 없는 회사`) + wnSkyHtml(c, I, K) + (!skyDone ? wnChkHtml(c, I, true) : '')
+                    + `<div class="mt-2"><button type="button" data-wn-copy class="w-full h-10 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-[13px] font-bold">📋 안내 문구 복사</button></div>`);
+            }
             const { r, g } = I, P = r.p, amt = (n) => n ? `약 <b>${arWon(n)}원</b>` : '<span class="text-gray-500">없어요</span>';
             const done = r.remainM <= 0 || r.days >= 1095 || r.total <= 0;
             const left = getWiredDaysLeft(c.wiredDate);
@@ -12462,7 +12510,8 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             return box(head(`${escapeHtml(r.carrierName)} · ${r.usedM}개월째 사용${carHow ? ` · ${carHow}` : ''}`)
                 + `<p class="text-[13px] font-bold text-gray-900 mb-1">${verdict}</p>`
                 + rows.map(([l, v]) => `<div class="flex items-start justify-between gap-3 py-0.5 text-[13px]"><span class="text-gray-600 flex-shrink-0">${l}</span><span class="text-right text-gray-900 leading-snug">${v}</span></div>`).join('')
-                + (!done ? `<p class="mt-1 pt-1.5 border-t border-sky-100 text-[13px] text-gray-900">지금 바꾸면 대략 <b class="text-[15px]">${arWon(r.total)}원</b></p>` : '')
+                + (!done ? (K ? (() => { const N = wnChkNow(c, I, K); return N.adj ? `<p class="mt-1 pt-1.5 border-t border-sky-100 text-[13px] text-gray-900">지금 바꾸면 약 <b class="text-[15px]">${arWon(N.amt)}원</b> <span class="text-[11px] text-gray-500">(${gdDot(K.date)} 조회 ${arWon(K.amt)}원 → 오늘 기준으로 맞춤)</span></p>` : `<p class="mt-1 pt-1.5 border-t border-sky-100 text-[13px] text-gray-900">지금 바꾸면 <b class="text-[15px]">${arWon(K.amt)}원</b> <span class="text-[11px] text-gray-500">(${gdDot(K.date)} 통신사 조회)</span></p>`; })() + `<p class="text-[11px] ${wnChkAge(K) > 30 ? 'font-bold text-amber-700' : 'text-gray-500'} leading-snug">계산기로는 오늘 대략 ${arWon(r.total)}원 · 위 항목은 계산기 기준${wnChkAge(K) > 30 ? ` · ⚠ 조회한 지 ${wnChkAge(K)}일 지났어요 (다시 조회 권장)` : ''}</p>`   /* 📞 V498 조회 금액이 있으면 그게 큰 금액 */
+                    : `<p class="mt-1 pt-1.5 border-t border-sky-100 text-[13px] text-gray-900">지금 바꾸면 대략 <b class="text-[15px]">${arWon(r.total)}원</b></p>`) : '')
                 + `<p class="text-[11px] text-gray-500 leading-snug mt-0.5">계산기 상품으로 계산: ${prod}${miss.length ? ` · <b class="text-amber-700">⚠ ${miss.join(' · ')} 이름을 못 찾아 기본 상품으로</b>` : ''} · 위약금${r.ptype} 기준 · 정확한 금액은 통신사 조회</p>`
                 + (!done ? wnChkHtml(c, I) : '')
                 + btns(I));
@@ -12486,6 +12535,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             const G = new Map();
             customerDB.forEach(c => {
                 const ch = c.wiredPenChk; if (!ch || !ch.parts || !(ch.parts.int > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(String(ch.date || ''))) return;
+                if (wnIsSky(c)) return;   // 🛰 V498 스카이라이프는 계산기 상품표 비교에서 빼요 (다른 회사라 KT 표가 틀어져요)
                 let I = null; try { I = wnInfo(c); } catch (e) { return; } if (!I || !I.g || I.chg) return;   // 🏠 V434 상품을 바꾼 고객은 비교에서 빼요
                 const g = I.g, r = WiredCalc.estimate({ ...g, start: c.wiredDate, tvStart: c.wiredTvDate || '', end: ch.date }); if (!r) return;
                 const C = WiredCalc.CARRIER_DATA[g.carrier], io = ((C.internet || {})[g.tab] || []).find(x => x.id === g.intId); if (!io) return;
@@ -12495,10 +12545,11 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             });
             return [...G.values()];
         }
-        function wnChkHtml(c, I) {
+        function wnChkHtml(c, I, plain = false) {   // 🛰 V498 plain: 스카이라이프 (계산기와 비교 없이 넣기만)
             const chk = c.wiredPenChk && c.wiredPenChk.amt > 0 ? c.wiredPenChk : null, open = wnChkOpen[c.id];
             let h = '';
-            if (chk && chk.parts && WN_PARTS.some(([k]) => chk.parts[k] > 0)) {   // 📞 V422 항목별로 넣은 경우 → 항목마다 비교 · 무약정 제안은 인터넷 칸만으로
+            if (plain) { /* 비교 없음 */ }
+            else if (chk && chk.parts && WN_PARTS.some(([k]) => chk.parts[k] > 0)) {   // 📞 V422 항목별로 넣은 경우 → 항목마다 비교 · 무약정 제안은 인터넷 칸만으로
                 const st = { ...I, start: c.wiredDate, tvStart: c.wiredTvDate || '' }, g = st.g, r = WiredCalc.estimate({ ...g, start: st.start, tvStart: st.tvStart, end: chk.date });
                 const D = (n) => Math.abs(n) < 1000 ? '<b class="text-emerald-700">✅</b>' : `<b class="text-amber-700">${n > 0 ? '+' : '−'}${arWon(Math.abs(n))}</b>`;
                 const rows = WN_PARTS.filter(([k]) => chk.parts[k] > 0).map(([k, lab, , rk]) => { const mine = r ? r.p[rk] : 0, d = chk.parts[k] - mine; return `<tr class="border-t border-sky-50"><td class="py-1 pr-1">${lab}</td><td class="py-1 text-right tabular-nums">${arWon(chk.parts[k])}</td><td class="py-1 text-right tabular-nums text-gray-600">${r ? arWon(mine) : '-'}</td><td class="py-1 text-right tabular-nums">${r ? D(d) : ''}</td></tr>`; }).join('');
@@ -12519,11 +12570,12 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                     + `<br><span class="text-gray-500">항목별로 넣으면 어디가 다른지 정확히 보여요</span></div>`;
             }
             const pv = (k) => chk && chk.parts && chk.parts[k] > 0 ? arWon(chk.parts[k]) : '';
-            h += open ? `<div class="mt-2 rounded-lg border border-sky-200 bg-white p-2 space-y-1.5"><p class="text-[12px] font-bold text-sky-900">통신사 '오늘 해지할 경우 예상하는 할인 반환금'에서 항목별로</p>
-                    <div class="grid grid-cols-2 gap-1.5">${WN_PARTS.map(([k, lab, ph]) => `<label class="block"><span class="block text-[11px] font-bold text-gray-700">${lab} <span class="font-normal text-gray-500">${ph}</span></span><input data-wn-part="${k}" inputmode="numeric" value="${pv(k)}" placeholder="0" class="w-full h-10 px-2 border border-sky-300 rounded-lg text-[15px] text-right bg-white"></label>`).join('')}</div>
-                    <div class="flex gap-1.5 items-end"><label class="flex-1 min-w-0"><span class="block text-[11px] font-bold text-gray-700">또는 합계만 <span class="font-normal text-gray-500">(항목을 넣으면 자동으로 더해요)</span></span><input id="wnChkIn" inputmode="numeric" placeholder="통신사 조회 위약금 (원)" value="${chk && !(chk.parts) ? arWon(chk.amt) : ''}" class="w-full h-10 px-3 border border-sky-300 rounded-lg text-[15px] text-right bg-white"></label><button type="button" data-wn-chksave class="flex-shrink-0 h-10 px-3 rounded-lg bg-sky-700 text-white text-[13px] font-bold">오늘 조회로 저장</button></div>
+            const SKY_PH = { int: '인터넷 상품 할인 반환금', tv: 'TV 상품 할인 반환금', bund: '결합 할인 반환금', eq: '인터넷 + TV 임대료 할인 반환금 (더해서)' };
+            h += open ? `<div class="mt-2 rounded-lg border border-sky-200 bg-white p-2 space-y-1.5"><p class="text-[12px] font-bold text-sky-900">${plain ? "스카이라이프 앱 '예상 할인 반환금 조회'에서 항목별로" : "통신사 '오늘 해지할 경우 예상하는 할인 반환금'에서 항목별로"}</p>
+                    <div class="grid grid-cols-2 gap-1.5">${WN_PARTS.map(([k, lab, ph0]) => { const ph = plain ? SKY_PH[k] : ph0; return  `<label class="block"><span class="block text-[11px] font-bold text-gray-700">${lab} <span class="font-normal text-gray-500">${ph}</span></span><input data-wn-part="${k}" inputmode="numeric" value="${pv(k)}" placeholder="0" class="w-full h-10 px-2 border border-sky-300 rounded-lg text-[15px] text-right bg-white"></label>`; }).join('')}</div>
+                    <div class="flex gap-1.5 items-end"><label class="flex-1 min-w-0"><span class="block text-[11px] font-bold text-gray-700">또는 합계만 <span class="font-normal text-gray-500">(항목을 넣으면 자동으로 더해요)</span></span><input id="wnChkIn" inputmode="numeric" placeholder="${plain ? '스카이라이프 조회 위약금 (원)' : '통신사 조회 위약금 (원)'}" value="${chk && !(chk.parts) ? arWon(chk.amt) : ''}" class="w-full h-10 px-3 border border-sky-300 rounded-lg text-[15px] text-right bg-white"></label><button type="button" data-wn-chksave class="flex-shrink-0 h-10 px-3 rounded-lg bg-sky-700 text-white text-[13px] font-bold">오늘 조회로 저장</button></div>
                     <p class="text-[11px] text-gray-600 leading-relaxed"><b>분실파손비용(셋톱 · 모뎀) · 리모컨 손실보상금 · Wi-Fi AP 임대배상금</b>은 빼고 넣으세요 (장비를 돌려주면 안 내요)</p></div>`
-                : `<button type="button" data-wn-chk class="mt-2 w-full h-9 rounded-lg border border-sky-300 bg-white text-[12px] font-bold text-sky-800">📞 통신사 조회 금액 ${chk ? '다시 ' : ''}넣기 (계산기와 비교)</button>`;
+                : `<button type="button" data-wn-chk class="mt-2 w-full h-9 rounded-lg border border-sky-300 bg-white text-[12px] font-bold text-sky-800">📞 ${plain ? '스카이라이프' : '통신사'} 조회 금액 ${chk ? '다시 ' : ''}넣기${plain ? '' : ' (계산기와 비교)'}</button>`;
             return h;
         }
         profileModal.addEventListener('click', async (ev) => {   // 💬 V429 매달 내실 금액 → 문자
@@ -31371,7 +31423,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V497';
+        const APP_VER = 'V498';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -31379,6 +31431,11 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V498', d: '2026-12-02', items: [
+                ['🛰 스카이라이프 인터넷 · TV 고객은 위약금 계산기 대신 조회 금액으로: 상품 이름에 sky · 스카이가 있거나 [스카이]를 고르면 KT 기준 추정 금액(실제보다 훨씬 적게 나옴)을 안 보여요', 'a'],
+                ['📞 통신사 조회 금액을 넣으면 \'지금 바꾸면\' 큰 금액이 조회 금액으로 (조회 날짜 표시 · 30일 지나면 다시 조회 알림 · 안내 문구 복사도 조회 금액으로)', 'a'],
+                ['🧮 SKT · KT · LG U+는 조회한 뒤 날짜가 지나면 계산기 공식만큼 오늘 기준으로 맞춰서 보여줘요 (스카이라이프는 공식이 없어서 조회 금액 그대로 · 다시 조회 알림)', 'a']
+            ] },
             { v: 'V497', d: '2026-12-01', items: [
                 ['🏪 등록점이 고객 매장을 따라가요: 매장이 2개 이상이면 새로 넣는 고객의 등록점 = 지금 매장 (대표는 맨 위에서 고른 매장 · 직원은 본인 매장 · 첫 매장은 예전 이름 그대로)', 'a'],
                 ['🎙 통화 녹음도 매장이 2개 이상이면 매장별 폴더로: 강CRM 녹음 → 매장 → 월 → 고객 (업로드 창구 v6 + 전화 앱 v6.2 · 예전 녹음은 그 자리 그대로)', 'a']
