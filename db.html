@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V506">
+    <link rel="stylesheet" href="crm.css?v=V507">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -23845,7 +23845,7 @@ familyStr + `\n` +
         /* 🗒 V408 스티커 메모 (아래 메뉴 '메모') — smart_global/memos { items: [{ id, text, color, scope('shop'|'me'), by, byEmail, at, pinned, done, doneAt, custId, custName, remind }] }
            · 매장 같이 보기 = 직원 모두 · 나만 보기 = 쓴 사람만 (앱 화면에서 가림) · 📌 고정은 맨 앞 · ⏰ 알림 날짜가 되면 맨 앞에 '오늘' 표시 + 고객 탭 '오늘 할 일' 줄에 개수
            · 문서 하나라 읽기 1번 · 저장은 트랜잭션 (두 사람이 같이 고쳐도 안 날아가게) · 최대 300개 (끝난 것부터 정리) */
-        let memoData = { items: [] }, memoLoaded = false, memoUnsub = null, memoFilter = 'all', memoShowDone = false;
+        let memoData = { items: [] }, memoLoaded = false, memoUnsub = null, memoFilter = 'all', memoShowDone = false, memoStaff = '';   // 👤 V507 쓴 직원 고르기
         const MEMO_COLORS = { y: '#fef3c7', p: '#fce7f3', b: '#dbeafe', g: '#dcfce7' };
         function memoMe() { let e = ''; try { e = String((auth && auth.currentUser && auth.currentUser.email) || '').toLowerCase(); } catch (x) { /* 준비 전 */ } return { name: getStaffName() || '', email: e }; }
         function memoMine(m) { const me = memoMe(); return m.byEmail && me.email ? m.byEmail === me.email : !!(m.by && me.name && m.by === me.name); }   // 이메일로 · 없으면 이름으로
@@ -23862,7 +23862,12 @@ familyStr + `\n` +
         function memoWhen(iso) { const d = new Date(iso); return isNaN(d) ? '' : `${d.getMonth() + 1}/${d.getDate()}`; }
         function renderMemo() {
             const box = document.getElementById('memoView'); if (!box) return;
-            const all = memoItems(), shop = all.filter(m => m.scope !== 'me'), mine = all.filter(m => m.scope === 'me');
+            const all0 = memoItems(), staffs = [...new Set(all0.map(m => managerKey(m.by || '') || '').filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));   // 👤 V507 직원별
+            if (memoStaff && !staffs.includes(memoStaff)) memoStaff = '';
+            const all = memoStaff ? all0.filter(m => (managerKey(m.by || '') || '') === memoStaff) : all0, shop = all.filter(m => m.scope !== 'me'), mine = all.filter(m => m.scope === 'me');
+            const shopOn = multiShop() && canAllShops(), selCls = 'appearance-none w-full h-10 pl-2.5 pr-6 rounded-full border-2 text-[14px] font-bold truncate';
+            const pick = (id, cls, opts, v, lab) => `<div class="relative min-w-0 flex-1 max-w-[180px]"><select id="${id}" aria-label="${lab}" class="${selCls} ${cls}">${opts.map(([k, l]) => `<option value="${escapeHtml(k)}"${k === v ? ' selected' : ''}>${escapeHtml(l)}</option>`).join('')}</select><i class="fa-solid fa-chevron-down pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10px]" aria-hidden="true"></i></div>`;
+            const staffOn = staffs.length > 1 || !!memoStaff, pickRow = shopOn || staffOn ? `<div class="flex gap-2">${shopOn ? pick('memoShopSel', 'border-teal-300 bg-teal-50 text-teal-900', [['all', '🏬 전체'], ...shopList().map(x => [x.id, '🏬 ' + x.name])], curShop(), '메모 매장 고르기') : ''}${staffOn ? pick('memoStaffSel', 'border-gray-300 bg-white text-gray-800', [['', '👤 모든 직원'], ...staffs.map(n => [n, '👤 ' + n])], memoStaff, '메모 쓴 직원 고르기') : ''}</div>` : '';
             let L = memoFilter === 'shop' ? shop : (memoFilter === 'me' ? mine : all);
             const doneN = L.filter(m => m.done).length;
             if (!memoShowDone) L = L.filter(m => !m.done);
@@ -23876,11 +23881,12 @@ familyStr + `\n` +
                     <button type="button" data-memo-edit="${escapeHtml(m.id)}" class="memo-txt">${escapeHtml(m.text || '')}</button>
                     ${due ? `<span class="memo-due">${m.remind === getTodayStr() ? '오늘' : '지난 알림 ' + escapeHtml(String(m.remind).slice(5).replace('-', '/'))}</span>` : (m.remind && !m.done ? `<span class="memo-rem"><i class="fa-regular fa-bell"></i> ${escapeHtml(String(m.remind).slice(5).replace('-', '/'))}</span>` : '')}
                     ${m.custId ? `<button type="button" data-memo-cust="${escapeHtml(m.custId)}" class="memo-cust"><i class="fa-regular fa-user"></i> ${escapeHtml((cust && cust.name) || m.custName || '고객')}</button>` : ''}
-                    <div class="memo-meta"><span>${escapeHtml(managerKey(m.by || '') || '')} · ${m.scope === 'me' ? '나만' : '매장'}</span><span>${escapeHtml(memoWhen(m.at))}</span></div>
+                    <div class="memo-meta"><span>${escapeHtml(managerKey(m.by || '') || '')} · ${m.scope === 'me' ? '나만' : (multiShop() && curShop() === 'all' ? escapeHtml(shopName(m.shopId || shopDefId())) : '매장')}</span><span>${escapeHtml(memoWhen(m.at))}</span></div>
                 </div>`;
             };
             box.innerHTML = `
                 <div class="flex items-center justify-between gap-2 pt-1"><h2 class="text-[22px] font-bold text-gray-900">메모</h2><button type="button" data-memo-new class="h-11 px-4 rounded-xl bg-gray-900 text-white text-[15px] font-bold">＋ 새 메모</button></div>
+                ${pickRow}
                 <div class="memo-segs">${tab('all', '전체', all.filter(m => !m.done).length)}${tab('shop', '매장 같이', shop.filter(m => !m.done).length)}${tab('me', '나만', mine.filter(m => !m.done).length)}</div>
                 ${!memoLoaded ? '<p class="text-sm text-gray-500 text-center py-10">메모를 불러오는 중이에요</p>' : (L.length ? `<div class="memo-grid">${L.map(card).join('')}</div>` : `<div class="text-center py-12 text-gray-500"><p class="text-[15px] font-bold text-gray-700">메모가 없어요</p><p class="text-sm mt-1">[＋ 새 메모]로 매장 공지 · 할 일을 붙여 두세요</p></div>`)}
                 ${doneN ? `<button type="button" data-memo-showdone class="w-full h-11 mt-3 rounded-xl border border-gray-200 bg-white text-[14px] font-bold text-gray-700">${memoShowDone ? '끝난 메모 숨기기' : `끝난 메모 ${doneN}개 보기`}</button>` : ''}`;
@@ -23901,7 +23907,7 @@ familyStr + `\n` +
         function openMemoEdit(id) {
             const old = id ? memoItems().find(m => m.id === id) : null;
             if (old && old.scope === 'me' && !memoMine(old)) return;
-            const st = { text: old ? old.text || '' : '', color: (old && old.color) || 'y', scope: (old && old.scope) || 'shop', pinned: !!(old && old.pinned), custId: (old && old.custId) || '', custName: (old && old.custName) || '', remind: (old && old.remind) || '' };
+            const st = { text: old ? old.text || '' : '', color: (old && old.color) || 'y', scope: (old && old.scope) || 'shop', pinned: !!(old && old.pinned), custId: (old && old.custId) || '', custName: (old && old.custName) || '', remind: (old && old.remind) || '', shopId: (old && old.shopId) || (curShop() !== 'all' ? curShop() : myShop()) };   // 🏬 V507 어느 매장 메모
             const ov = document.createElement('div');
             ov.className = 'fixed inset-0 z-[80] bg-black/40 flex items-end sm:items-center justify-center'; ov.id = 'memoEditOv';
             const paint = () => {
@@ -23909,7 +23915,7 @@ familyStr + `\n` +
                     <div class="flex items-center justify-between"><b class="text-[17px]">${old ? '메모 고치기' : '새 메모'}</b><button type="button" data-mx class="w-10 h-10 text-gray-500 text-xl" aria-label="닫기">✕</button></div>
                     <textarea id="memoTa" rows="4" maxlength="500" placeholder="예) 금요일까지 유심 주문 · 화요일 정책 바뀜" class="memo-ta" style="background:${MEMO_COLORS[st.color]}">${escapeHtml(st.text)}</textarea>
                     <p class="memo-lab">색깔</p><div class="flex gap-2">${Object.keys(MEMO_COLORS).map(k => `<button type="button" data-mc="${k}" class="memo-dot${st.color === k ? ' on' : ''}" style="background:${MEMO_COLORS[k]}" aria-label="색 ${k}" aria-pressed="${st.color === k}"></button>`).join('')}</div>
-                    <p class="memo-lab">누가 볼까요</p><div class="flex gap-2">${[['shop', '매장 같이 보기'], ['me', '나만 보기']].map(([k, l]) => `<button type="button" data-ms="${k}" class="memo-opt${st.scope === k ? ' on' : ''}">${l}</button>`).join('')}</div>
+                    <p class="memo-lab">누가 볼까요</p><div class="flex gap-2">${[['shop', '매장 같이 보기'], ['me', '나만 보기']].map(([k, l]) => `<button type="button" data-ms="${k}" class="memo-opt${st.scope === k ? ' on' : ''}">${l}</button>`).join('')}</div>${multiShop() && st.scope !== 'me' ? `<p class="memo-lab">어느 매장</p><div class="flex flex-wrap gap-2">${shopList().map(x => `<button type="button" data-msh="${escapeHtml(x.id)}" class="memo-opt${st.shopId === x.id ? ' on' : ''}">🏬 ${escapeHtml(x.name)}</button>`).join('')}</div>` : ''}
                     <p class="memo-lab">더 하기 (선택)</p>
                     <div class="flex flex-wrap gap-2"><button type="button" data-mp class="memo-opt${st.pinned ? ' on' : ''}"><i class="fa-solid fa-thumbtack"></i> 맨 위에 고정</button>
                         <label class="memo-opt" style="gap:6px"><i class="fa-regular fa-bell"></i> 알림 날짜 <input type="date" id="memoRem" value="${escapeHtml(st.remind)}" class="bg-transparent text-[13px] w-[128px]"></label></div>
@@ -23927,6 +23933,7 @@ familyStr + `\n` +
                 if (t === ov || t.closest('[data-mx]')) { ov.remove(); return; }
                 const mc = t.closest('[data-mc]'); if (mc) { st.color = mc.dataset.mc; paint(); return; }
                 const ms = t.closest('[data-ms]'); if (ms) { st.scope = ms.dataset.ms; paint(); return; }
+                const msh = t.closest('[data-msh]'); if (msh) { st.shopId = msh.dataset.msh; paint(); return; }
                 if (t.closest('[data-mp]')) { st.pinned = !st.pinned; paint(); return; }
                 if (t.closest('[data-mcx]')) { st.custId = ''; st.custName = ''; paint(); return; }
                 const mcp = t.closest('[data-mcp]'); if (mcp) { const c = customerDB.find(x => x.id === mcp.dataset.mcp); if (c) { st.custId = c.id; st.custName = c.name || ''; } paint(); return; }
@@ -23935,7 +23942,7 @@ familyStr + `\n` +
                     const text = String(st.text || '').trim().slice(0, 500);
                     if (!text) return customAlert('메모 내용을 적어 주세요.');
                     const me = memoMe(), now = new Date().toISOString();
-                    const rec = { text, color: st.color, scope: st.scope, ...(st.scope === 'me' ? {} : { shopId: (old && old.shopId) || saveShopFor() }), pinned: st.pinned, custId: st.custId || '', custName: st.custId ? (st.custName || '') : '', remind: /^\d{4}-\d{2}-\d{2}$/.test(st.remind) ? st.remind : '' };
+                    const rec = { text, color: st.color, scope: st.scope, ...(st.scope === 'me' ? {} : { shopId: st.shopId || saveShopFor() }), pinned: st.pinned, custId: st.custId || '', custName: st.custId ? (st.custName || '') : '', remind: /^\d{4}-\d{2}-\d{2}$/.test(st.remind) ? st.remind : '' };
                     try {
                         if (old) await memoSave(items => items.map(m => m.id === old.id ? { ...m, ...rec, editedAt: now, editedBy: me.name } : m));
                         else await memoSave(items => [{ id: `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, ...rec, by: me.name, byEmail: me.email, at: now, done: false }, ...items]);
@@ -23946,6 +23953,10 @@ familyStr + `\n` +
             document.body.appendChild(ov);
             setTimeout(() => { const ta = ov.querySelector('#memoTa'); if (ta && !old) ta.focus(); }, 50);
         }
+        document.getElementById('memoView').addEventListener('change', (e) => {   // 🏬 👤 V507 매장 · 직원 고르기
+            if (e.target.id === 'memoShopSel') { curShopSel = e.target.value; try { localStorage.setItem('curShop', curShopSel); } catch (e2) { /* 무시 */ } renderMemo(); try { renderShopFilter(); currentPage = 1; renderDB(); renderTodoRow(); renderOpsRows(); } catch (e3) { /* 준비 전 */ } }
+            else if (e.target.id === 'memoStaffSel') { memoStaff = e.target.value; renderMemo(); }
+        });
         document.getElementById('memoView').addEventListener('click', async (e) => {
             const t = e.target;
             const f = t.closest('[data-memo-f]'); if (f) { memoFilter = f.dataset.memoF; renderMemo(); return; }
@@ -31848,7 +31859,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V506';
+        const APP_VER = 'V507';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -31856,6 +31867,10 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V507', d: '2026-12-05', items: [
+                ['🗒 메모도 매장별 · 직원별: 메모 화면 위 [🏬 전체 ▾]로 매장 고르기 (고객 · 재고 화면과 같이 바뀜) · [👤 모든 직원 ▾]로 쓴 사람 메모만 · 전체로 보면 메모마다 매장 이름', 'a'],
+                ['🗒 새 메모에 \'어느 매장\' 고르기 (매장 같이 보기일 때)', 'a'],
+            ] },
             { v: 'V506', d: '2026-12-05', items: [
                 ['📦 재고 직접 넣기: 이미 개통된 단말이 섞여 있으면 [확인] 한 번에 개통된 건 빼고 나머지만 넣어요 (창에 고객 · 모델 · 전체 일련번호) · 반품 단말은 [개통됨]에서 [↩ 재고로]', 'a'],
             ] },
