@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V504">
+    <link rel="stylesheet" href="crm.css?v=V505">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -725,7 +725,7 @@
 
         <!-- 📦 재고 (V189) -->
         <div id="stockView" class="hidden max-w-2xl w-full mx-auto px-1 lg:px-0 space-y-3 pb-4">
-            <div class="flex items-end justify-between gap-2"><h2 class="text-[22px] font-bold text-gray-900 tracking-tight">재고</h2><p id="stockSheetInfo" class="text-xs font-medium text-gray-500 text-right pb-1"></p></div>
+            <div class="flex items-end justify-between gap-2"><div class="flex items-center gap-2 min-w-0"><h2 class="text-[22px] font-bold text-gray-900 tracking-tight flex-shrink-0">재고</h2><div id="stockShopBar" class="hidden relative flex-shrink-0 min-w-0"><select id="stockShopSel" aria-label="재고 매장 고르기" class="appearance-none max-w-[150px] h-10 pl-2.5 pr-6 rounded-full border-2 border-teal-300 bg-teal-50 text-[14px] font-bold text-teal-900 truncate"></select><i class="fa-solid fa-chevron-down pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-teal-700" aria-hidden="true"></i></div></div><p id="stockSheetInfo" class="text-xs font-medium text-gray-500 text-right pb-1"></p></div>
             <div id="stockSummary" class="grid grid-cols-3 gap-2"></div>
             <div class="grid grid-cols-3 gap-2">
                 <label class="min-h-[76px] rounded-2xl border border-indigo-200 bg-indigo-50 flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer px-1 focus-within:ring-2 focus-within:ring-indigo-300"><input type="file" id="stockScanIn" accept="image/*" class="sr-only"><i class="fa-solid fa-camera text-xl text-indigo-600" aria-hidden="true"></i><b class="text-[14px] text-indigo-900">재고표 사진</b><span class="text-[11px] text-indigo-700">AI가 읽어요</span></label>
@@ -24056,6 +24056,7 @@ familyStr + `\n` +
                         if (!o) { t = x.st === '개통' ? 'sold' : 'in'; r = x.st === '개통' ? `${x.to || ''} (입고 누락)`.trim() : ''; } else if ((o.st || '재고') !== (x.st || '재고')) { t = x.st === '개통' ? 'sold' : (x.st === '정리' ? 'out' : 'back'); r = t === 'sold' ? (x.to || '') : (t === 'out' ? ((STOCK_REASON[x.reason] || '') + (x.to ? ' ' + x.to : '')).trim() : ''); }
                         else if (x.kind === '유심' && Number(o.qty) !== Number(x.qty)) { t = 'qty'; r = `${Number(o.qty) || 0}→${Number(x.qty) || 0}`; }
                         else if (['dealer', 'model', 'color', 'serial', 'memo'].some(k => String(o[k] || '') !== String(x[k] || ''))) t = 'edit';
+                        else if (stockShopOf(o) !== stockShopOf(x)) { t = 'edit'; r = `🏬 ${shopName(stockShopOf(o))} → ${shopName(stockShopOf(x))}`; }
                         if (!t) return x;
                         const lg = (Array.isArray(x.log) ? x.log : (o && Array.isArray(o.log) ? o.log : [])).slice(-(STOCK_LOG_MAX - 1));
                         return { ...x, log: [...lg, { t, at, by: who, ...(r ? { r } : {}) }] }; });
@@ -24208,6 +24209,7 @@ familyStr + `\n` +
         });
         function renderStock() {
             { const rb = document.getElementById('stockResetBtn'); if (rb) { rb.classList.toggle('hidden', !isSuperAdmin); rb.classList.toggle('flex', !!isSuperAdmin); } }   // V198 (V201: 도구 줄은 재고 확인 · 받기 두 칸 + 대표는 초기화 한 줄)
+            { const bar = document.getElementById('stockShopBar'), on = multiShop() && canAllShops(); if (bar) { bar.classList.toggle('hidden', !on); if (on) { const sel = document.getElementById('stockShopSel'), html = `<option value="all">🏬 전체</option>${shopList().map(x => `<option value="${escapeHtml(x.id)}">🏬 ${escapeHtml(x.name)}</option>`).join('')}`; if (sel.dataset.h !== html) { sel.innerHTML = html; sel.dataset.h = html; } sel.value = curShop(); } } }   // 🏬 V505 재고도 매장 고르기 (고객 화면처럼 펼쳐서 고르기 · 고객 화면 매장과 같이 바뀜)
             const all = stockItems(), live = all.filter(x => stockSt(x) === '재고');
             const devs = live.filter(stockIsDev), usims = live.filter(x => !stockIsDev(x));
             const month = getTodayStr().slice(0, 7);
@@ -24265,16 +24267,17 @@ familyStr + `\n` +
                 return;
             }
             const oldOnly = stockFilter === '__old', lowOnly = stockFilter === '__usimlow';
-            const groups = (stockFilter && !oldOnly && !lowOnly ? dealers.filter(n => stockKey(n) === stockKey(stockFilter)) : dealers).map(n => {
-                const mine = live.filter(x => stockKey(x.dealer) === stockKey(n) && hit(x) && (!oldOnly || (stockIsDev(x) && ageOf(x) >= stockOldDays())) && (!lowOnly || (!stockIsDev(x) && SA.lowKeys.has(stockUsimKey(x))))).sort((a, b) => oldOnly ? ageOf(b) - ageOf(a) : (a.o || 0) - (b.o || 0));
-                return { n, dev: mine.filter(stockIsDev), usim: mine.filter(x => !stockIsDev(x)) };
-            }).filter(g => g.dev.length || g.usim.length || (!q && stockNotesOf(g.n).length));
+            const shopSplit = multiShop() && curShop() === 'all', dealerSel = stockFilter && !oldOnly && !lowOnly ? dealers.filter(n => stockKey(n) === stockKey(stockFilter)) : dealers;   // 🏬 V505 '전체'면 매장별로 나눠서
+            const groups = (shopSplit ? shopList().flatMap(sv => dealerSel.map(n => ({ n, sh: sv.id }))) : dealerSel.map(n => ({ n, sh: '' }))).map(({ n, sh }) => {
+                const mine = live.filter(x => stockKey(x.dealer) === stockKey(n) && (!sh || stockShopOf(x) === sh) && hit(x) && (!oldOnly || (stockIsDev(x) && ageOf(x) >= stockOldDays())) && (!lowOnly || (!stockIsDev(x) && SA.lowKeys.has(stockUsimKey(x))))).sort((a, b) => oldOnly ? ageOf(b) - ageOf(a) : (a.o || 0) - (b.o || 0));
+                return { n, sh, dev: mine.filter(stockIsDev), usim: mine.filter(x => !stockIsDev(x)) };
+            }).filter(g => g.dev.length || g.usim.length || (!q && !g.sh && stockNotesOf(g.n).length));
             const alertBar = oldOnly || lowOnly ? `<div class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-900 flex items-center gap-2"><span class="flex-1 min-w-0">${oldOnly ? `⏳ <b>${stockOldDays()}일</b> 넘게 있는 단말 · 거래처 반납 챙기기` : `💳 <b>${stockUsimLow()}개 이하</b>로 남은 유심 · 주문 챙기기`}</span>${oldOnly ? '<button type="button" data-stk-retlist class="flex-shrink-0 h-8 px-2.5 rounded-lg border border-amber-300 bg-white text-[12px] font-bold text-amber-900">📋 반납 목록</button>' : ''}${isSuperAdmin ? '<button type="button" data-stk-alertset class="flex-shrink-0 h-8 px-2.5 rounded-lg border border-amber-300 bg-white text-[12px] font-bold text-amber-900">👑 기준</button>' : ''}</div>` : '';
             listEl.innerHTML = alertBar + (groups.length ? groups.map(g => {
                 const car = stockCarrierOf(g.n), models = [];
                 g.dev.forEach(x => { const m = models.find(y => stockKey(y.m) === stockKey(x.model)); if (m) m.list.push(x); else models.push({ m: x.model, list: [x] }); });
                 return `<section class="bg-white rounded-2xl border border-gray-200 overflow-hidden">
-                    <div class="flex items-center justify-between gap-2 px-3 py-2.5 bg-gray-50 border-b border-gray-200"><h3 class="text-[16px] font-extrabold text-gray-900 truncate">${escapeHtml(g.n)}${car ? ` <span class="ml-1 align-middle text-[11px] font-bold border rounded-full px-2 py-0.5 ${STOCK_CAR_TONE[car] || 'bg-gray-50 text-gray-600 border-gray-200'}">${escapeHtml(car)}</span>` : ''}</h3><span class="flex-shrink-0 text-[13px] font-bold text-gray-600">${g.dev.length}대${g.usim.length ? ` · 유심 ${g.usim.reduce((t, u) => t + (Number(u.qty) || 0), 0)}` : ''}</span></div>
+                    <div class="flex items-center justify-between gap-2 px-3 py-2.5 bg-gray-50 border-b border-gray-200"><h3 class="text-[16px] font-extrabold text-gray-900 truncate">${g.sh ? `<span class="mr-1 align-middle text-[11px] font-bold rounded-full border border-teal-200 bg-teal-50 text-teal-800 px-2 py-0.5">🏬 ${escapeHtml(shopName(g.sh))}</span>` : ''}${escapeHtml(g.n)}${car ? ` <span class="ml-1 align-middle text-[11px] font-bold border rounded-full px-2 py-0.5 ${STOCK_CAR_TONE[car] || 'bg-gray-50 text-gray-600 border-gray-200'}">${escapeHtml(car)}</span>` : ''}</h3><span class="flex-shrink-0 text-[13px] font-bold text-gray-600">${g.dev.length}대${g.usim.length ? ` · 유심 ${g.usim.reduce((t, u) => t + (Number(u.qty) || 0), 0)}` : ''}</span></div>
                     ${models.map(m => `<div class="border-b border-gray-100 last:border-b-0"><div class="flex items-center justify-between px-3 pt-2.5 pb-0.5"><span class="text-[15px] font-extrabold text-gray-900">${escapeHtml(m.m || '모델 없음')}${stockModelName(m.m) ? ` <span class="text-[13px] font-bold text-indigo-700">${escapeHtml(stockModelName(m.m))}</span>` : (m.m && can('editPolicy') ? ` <button type="button" data-stk-mname="${escapeHtml(m.m)}" class="ml-1 h-7 px-2 rounded-lg border border-dashed border-indigo-300 text-[12px] font-bold text-indigo-700 align-middle">✏️ 이름 붙이기</button>` : '')}</span><span class="text-xs font-bold text-gray-500">${m.list.length}대</span></div>
                         ${m.list.map(x => `<button type="button" data-stk="${escapeHtml(x.id)}" class="w-full flex items-center gap-2 pl-5 pr-3 min-h-[44px] text-left hover:bg-gray-50"><span class="w-[72px] flex-shrink-0 text-[14px] text-gray-700 truncate">${escapeHtml(x.color || '-')}</span><span class="flex-1 min-w-0 font-mono text-[15px] font-bold text-gray-900 truncate">${escapeHtml(x.serial || '(일련번호 없음)')}</span>${ageOf(x) >= stockOldDays() ? `<span class="flex-shrink-0 text-[11px] font-bold text-orange-800 bg-orange-50 border border-orange-200 rounded px-1.5 py-0.5" title="들어온 지 ${ageOf(x)}일">⏳${ageOf(x)}일</span>` : ''}${x.memo ? `<span class="flex-shrink-0 max-w-[96px] truncate text-[11px] font-bold text-red-700 bg-red-50 border border-red-100 rounded px-1.5 py-0.5">${escapeHtml(x.memo)}</span>` : ''}<i class="fa-solid fa-chevron-right text-gray-300 text-xs" aria-hidden="true"></i></button>`).join('')}</div>`).join('')}
                     ${g.usim.length ? `<div class="px-3 py-2.5 bg-gray-50/70 border-t border-gray-100"><p class="text-xs font-bold text-gray-500 mb-1.5">💳 유심</p><div class="flex flex-wrap gap-1.5">${g.usim.map(u => `<button type="button" data-stk="${escapeHtml(u.id)}" class="min-h-[36px] px-3 rounded-full border border-gray-300 bg-white text-[13px] font-bold text-gray-800">${escapeHtml(u.model || '유심')} <span class="text-indigo-700">${Number(u.qty) || 0}개</span>${(u.serials || []).length ? `<span class="text-teal-700 text-[11px]"> · 번호 ${u.serials.length}</span>` : ''}${u.memo ? ` <span class="font-medium text-gray-500">· ${escapeHtml(u.memo)}</span>` : ''}</button>`).join('')}</div></div>` : ''}
@@ -24618,6 +24621,12 @@ familyStr + `\n` +
         }
 
         document.getElementById('stockSearch').addEventListener('input', (e) => { stockQuery = e.target.value; renderStock(); });
+        document.getElementById('stockShopSel').addEventListener('change', (e) => { curShopSel = e.target.value; try { localStorage.setItem('curShop', curShopSel); } catch (e2) { /* 무시 */ } stockFilter = ''; renderStock(); try { renderShopFilter(); currentPage = 1; renderDB(); renderTodoRow(); renderOpsRows(); } catch (e3) { /* 준비 전 */ } });   // 🏬 V505
+        document.addEventListener('click', (e) => {   // 🏬 V505 '전체'를 보는 중엔 어느 매장 재고인지 몰라서 넣기 전에 매장부터
+            if (!(multiShop() && curShop() === 'all')) return;
+            const t = e.target.closest && e.target.closest('#stockAddBtn, label'); if (!t || (t.tagName === 'LABEL' && !t.querySelector('#stockScanIn, #stockXlsIn'))) return;
+            e.preventDefault(); e.stopPropagation(); customAlert('🏬 어느 매장 재고인지 먼저 골라 주세요.\n재고 화면 위 [🏬 전체 ▾]에서 매장(진천점 · 다른 매장)을 고른 다음 넣으면 그 매장 재고로 들어가요.'.replace('진천점 · 다른 매장', shopList().map(x => x.name).join(' · ')));
+        }, true);
         document.getElementById('stockChips').addEventListener('click', (e) => { if (e.target.closest('[data-stk-merge]')) { openStockMerge(''); return; } const b = e.target.closest('[data-stk-f]'); if (!b) return; stockFilter = b.dataset.stkF; renderStock(); });
         document.getElementById('stockAddBtn').addEventListener('click', () => openStockEdit(''));
         document.getElementById('stockDealerHint').addEventListener('click', (e) => {
@@ -24742,7 +24751,7 @@ familyStr + `\n` +
                     <div class="grid grid-cols-2 gap-2">
                         ${stockSt(it) === '재고' ? `<button type="button" id="stClean" class="h-11 rounded-xl border border-gray-300 bg-white text-sm font-bold text-gray-700">🧹 재고에서 빼기 ▾</button>` : `<button type="button" id="stBack" class="h-11 rounded-xl border border-indigo-300 bg-indigo-50 text-sm font-bold text-indigo-800">↩ 재고로 되돌리기</button>`}
                         <button type="button" id="stDel" class="h-11 rounded-xl border border-red-200 bg-red-50 text-sm font-bold text-red-700">🗑 지우기</button>
-                    </div>${it.reason ? `<p class="text-[13px] font-bold text-gray-700">${STOCK_REASON[it.reason]}${it.to ? ' · ' + escapeHtml(it.to) : ''}</p>` : ''}${(it.log || []).length ? `<div class="pt-1 border-t border-gray-100"><p class="text-xs font-bold text-gray-500 mb-1">📜 변동 기록</p>${it.log.slice().reverse().map(l => `<p class="text-[12px] text-gray-700"><span class="font-mono text-gray-500">${escapeHtml(String(l.at || '').slice(5))}</span> · <b>${STOCK_LOG_LAB[l.t] || escapeHtml(l.t)}</b>${l.r ? ' · ' + escapeHtml(l.r) : ''}${l.by ? ' · ' + escapeHtml(l.by) : ''}</p>`).join('')}</div>` : ''}</section>` : `<p class="text-xs text-gray-500 px-1 leading-relaxed">일련번호는 재고표처럼 끝 6~7자리만 적어도 돼요. 개통등록에서 그 끝자리를 치면 이 재고를 찾아서 거래처가 자동으로 골라져요.</p>`}`;
+                    </div>${multiShop() ? `<div class="flex flex-wrap items-center gap-1.5"><span class="text-[13px] font-bold text-gray-700">🏬 매장</span>${shopList().map(x => `<button type="button" data-st-shop="${escapeHtml(x.id)}" class="h-9 px-3 rounded-full border-2 text-[13px] font-bold ${stockShopOf(it) === x.id ? 'bg-teal-600 border-transparent text-white' : 'bg-white border-teal-200 text-teal-900'}">${escapeHtml(x.name)}</button>`).join('')}<span class="text-[11px] text-gray-500">누르면 그 매장으로 옮겨요</span></div>` : ''}${it.reason ? `<p class="text-[13px] font-bold text-gray-700">${STOCK_REASON[it.reason]}${it.to ? ' · ' + escapeHtml(it.to) : ''}</p>` : ''}${(it.log || []).length ? `<div class="pt-1 border-t border-gray-100"><p class="text-xs font-bold text-gray-500 mb-1">📜 변동 기록</p>${it.log.slice().reverse().map(l => `<p class="text-[12px] text-gray-700"><span class="font-mono text-gray-500">${escapeHtml(String(l.at || '').slice(5))}</span> · <b>${STOCK_LOG_LAB[l.t] || escapeHtml(l.t)}</b>${l.r ? ' · ' + escapeHtml(l.r) : ''}${l.by ? ' · ' + escapeHtml(l.by) : ''}</p>`).join('')}</div>` : ''}</section>` : `<p class="text-xs text-gray-500 px-1 leading-relaxed">일련번호는 재고표처럼 끝 6~7자리만 적어도 돼요. 개통등록에서 그 끝자리를 치면 이 재고를 찾아서 거래처가 자동으로 골라져요.</p>`}`;
             const syncKind = () => { const k = (stBody.querySelector('input[name="st-kind"]:checked') || {}).value; stBody.querySelectorAll('[data-st-dev]').forEach(x => x.classList.toggle('hidden', k === '유심')); stBody.querySelectorAll('[data-st-usim]').forEach(x => x.classList.toggle('hidden', k !== '유심')); };
             stBody.querySelectorAll('input[name="st-kind"]').forEach(r => r.addEventListener('change', syncKind)); syncKind();
             { const sm = document.getElementById('stScanMulti'); if (sm) sm.onclick = () => bcStockMulti(); }   // 📷 V201
@@ -24768,6 +24777,7 @@ familyStr + `\n` +
                     act({ st: '정리', sd: getTodayStr(), to, reason: r }, `${STOCK_REASON[r]} · 재고에서 뺐어요 (정리됨에 남아요)`); });
             };
             if (bb) bb.onclick = () => act({ st: '재고', sd: '', to: '', tp: '', sb: '' }, '↩ 재고로 넣었어요');
+            stBody.querySelectorAll('[data-st-shop]').forEach(b => b.onclick = () => { const id = b.dataset.stShop; if (!it || stockShopOf(it) === id) return; act({ shopId: id }, `🏬 ${shopName(id)}(으)로 옮겼어요`); });   // 🏬 V505
             if (bd) bd.onclick = () => act('del', '🗑 지웠어요', `${it.model || ''} ${it.serial || ''}\n완전히 지울까요?`);
             openStockModal('edit');
             if (!it) setTimeout(() => { const m = document.getElementById('st-model'); if (m && dealers.length) m.focus(); }, 50);
@@ -24795,7 +24805,7 @@ familyStr + `\n` +
                 let added = 0, dup = [];
                 if (kind === '유심') {
                     let snAdd = 0, snDup = [];
-                    await stockTx(cur => { const items = cur.items.slice(); const ex = items.find(x => !stockIsDev(x) && stockSt(x) === '재고' && stockKey(x.dealer) === stockKey(dealer) && stockKey(x.model) === stockKey(base.model) && stockKey(x.memo) === stockKey(base.memo));
+                    await stockTx(cur => { const items = cur.items.slice(); const ex = items.find(x => !stockIsDev(x) && stockSt(x) === '재고' && stockShopOf(x) === saveShopFor() && stockKey(x.dealer) === stockKey(dealer) && stockKey(x.model) === stockKey(base.model) && stockKey(x.memo) === stockKey(base.memo));
                         const have = new Set(items.filter(x => !stockIsDev(x)).flatMap(x => x.serials || [])), add = snL.filter(x => !have.has(x)); snDup = snL.filter(x => have.has(x)); snAdd = add.length;
                         if (snL.length) {   // ✍️ V294 번호를 적었으면 적은 만큼 수량 +
                             if (ex) { const i = items.indexOf(ex); items[i] = { ...ex, qty: (Number(ex.qty) || 0) + Math.max(add.length, base.qty || 0), serials: [...(ex.serials || []), ...add] }; }
@@ -24996,14 +25006,14 @@ familyStr + `\n` +
                     const items = cur.items.slice(); nNew = 0; nBack = 0; nUsim = 0;
                     rows.forEach(r => {
                         if (r.kind === '유심') {
-                            const ex = items.find(x => !stockIsDev(x) && stockSt(x) === '재고' && stockKey(x.dealer) === stockKey(r.dealer) && stockKey(x.model) === stockKey(r.model) && stockKey(x.memo) === stockKey(r.memo));   // 같은 유심이라도 메모(사용중·고품)가 다르면 따로
+                            const ex = items.find(x => !stockIsDev(x) && stockSt(x) === '재고' && stockShopOf(x) === saveShopFor() && stockKey(x.dealer) === stockKey(r.dealer) && stockKey(x.model) === stockKey(r.model) && stockKey(x.memo) === stockKey(r.memo));   // 같은 유심이라도 메모(사용중·고품)가 다르면 따로 · 🏬 V505 다른 매장 유심은 안 건드림
                             if (ex) Object.assign(ex, { qty: r.qty, o: r.o || 0 }); else items.push({ dealer: r.dealer, kind: '유심', model: r.model, qty: r.qty, memo: r.memo || '', at: today, o: r.o || 0 });
                             nUsim++; return;
                         }
                         const ex = r.serial ? items.find(x => stockIsDev(x) && stockSerialMatch(x.serial, r.serial) && stockSt(x) !== '정리') || items.find(x => stockIsDev(x) && stockSerialMatch(x.serial, r.serial)) : null;
                         if (ex) {
                             if (stockSt(ex) !== '재고') { Object.assign(ex, { st: '재고', sd: '', to: '', tp: '', sb: '' }); nBack++; }
-                            Object.assign(ex, { dealer: r.dealer, model: r.model || ex.model, color: r.color || ex.color, memo: r.memo || '', o: r.o || 0 });
+                            Object.assign(ex, { dealer: r.dealer, model: r.model || ex.model, color: r.color || ex.color, memo: r.memo || '', o: r.o || 0, ...(multiShop() ? { shopId: saveShopFor() } : {}) });   // 🏬 V505 이 매장 재고표에 있으면 이 매장으로
                         } else { items.push({ dealer: r.dealer, kind: '단말', model: r.model, color: r.color, serial: r.serial, memo: r.memo || '', at: today, o: r.o || 0 }); nNew++; }
                     });
                     items.forEach(x => { if (missIds.includes(x.id) && stockSt(x) === '재고') Object.assign(x, { st: '정리', sd: today, to: '표에 없음' }); });
@@ -31835,7 +31845,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V504';
+        const APP_VER = 'V505';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -31843,6 +31853,11 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V505', d: '2026-12-05', items: [
+                ['🏬 재고 화면에도 매장 고르기: [🏬 전체 ▾] 고르기 (고객 화면처럼) → 단말 · 유심 수와 목록이 그 매장 것만 (고객 화면 매장과 같이 바뀜) · 전체로 보면 매장 이름표를 붙여 매장별로 나눠서 보여 줘요', 'a'],
+                ['🏬 재고 넣기(사진 · 엑셀 · 직접)는 매장을 고른 다음에: 전체를 보는 중이면 먼저 매장을 고르라고 알려 줘요 · 단말을 누르면 [매장] 버튼으로 다른 매장으로 옮기기 (변동 기록에 남아요)', 'a'],
+                ['🩹 두 매장이 같은 거래처 · 같은 유심을 쓰면 한 매장 재고표를 올릴 때 다른 매장 유심 수량을 덮어쓰던 것 고침', 'm'],
+            ] },
             { v: 'V504', d: '2026-12-05', items: [
                 ['🤝 U+투게더 청소년 할인 버튼 (기존 가입자용): 만 18세 이하 회선 월 10,000원 · 2026.12.1부터 신규 가입은 종료돼서 누르면 알려 줘요', 'a'],
                 ['🤝 U+투게더 대상 요금제에 새 이름(○○플러스플랜105 · 115 · 130)도 넣었어요', 'm'],
