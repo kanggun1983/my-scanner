@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V505">
+    <link rel="stylesheet" href="crm.css?v=V506">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -24015,13 +24015,15 @@ familyStr + `\n` +
         function stockModelName(m) { try { const k = siseKey(m), n = String(k.name || '').trim(); return n && stockKey(n) !== stockKey(m) && !/^[A-Z]{1,2}\d{3}/.test(n) ? n : ''; } catch (e) { return ''; } }   // 🏷 V288 S948 → 갤럭시 S26 울트라
         function stockSoldTo(sn) {   // 🚫 V288 이미 개통된 단말 (고객카드 · 개통 기록의 일련번호)
             const v = stockNorm(sn); if (v.length < 7) return null;
-            for (const c of customerDB) { if (stockSerialMatch(c.deviceSerial, v)) return { c, date: c.activationDate || '' }; const a = actsOf(c).find(a => !a.canceled && a.serial && stockSerialMatch(a.serial, v)); if (a) return { c, date: a.date }; }
+            for (const c of customerDB) { if (stockSerialMatch(c.deviceSerial, v)) return { c, date: c.activationDate || '', serial: c.deviceSerial, model: c.repDevice || c.device || c.model || '' }; const a = actsOf(c).find(a => !a.canceled && a.serial && stockSerialMatch(a.serial, v)); if (a) return { c, date: a.date, serial: a.serial, model: a.model || a.device || '' }; }
             return null;
         }
         async function stockSoldGate(serials) {
             const hits = serials.map(sn => ({ sn, h: stockSoldTo(sn) })).filter(x => x.h);
-            if (!hits.length) return true;
-            return customConfirm(`⚠️ 이미 개통된 단말이 있어요\n\n${hits.slice(0, 6).map(x => `· ${x.sn} → ${x.h.c.name || formatPhone(x.h.c.id)} ${x.h.date ? stockMD(x.h.date) : ''}`).join('\n')}${hits.length > 6 ? `\n… 외 ${hits.length - 6}대` : ''}\n\n개통 취소 · 반품으로 다시 들어온 거면 [확인], 아니면 [취소] 후 번호를 확인해 주세요.`);
+            if (!hits.length) return serials;
+            const keep = serials.filter(sn => !hits.some(x => x.sn === sn));   // 🚫 V506 [확인] = 개통된 단말은 빼고 나머지만
+            const ok = await customConfirm(`⚠️ 이미 개통된 단말 ${hits.length}대는 빼고 넣을게요\n\n${hits.slice(0, 6).map(x => `· ${x.sn} → ${x.h.c.name || formatPhone(x.h.c.id)} ${x.h.date ? stockMD(x.h.date) : ''}${x.h.model || x.h.serial ? `\n   (${[x.h.model, x.h.serial && stockNorm(x.h.serial) !== stockNorm(x.sn) ? x.h.serial : ''].filter(Boolean).join(' · ')})` : ''}`).join('\n')}${hits.length > 6 ? `\n… 외 ${hits.length - 6}대` : ''}\n\n${keep.length ? `[확인] 나머지 ${keep.length}대만 넣기` : '[확인] 넣을 단말이 없어요 (모두 개통됨)'}\n개통 취소 · 반품으로 돌아온 단말은 재고 화면 [개통됨]에서 [↩ 재고로]를 눌러 주세요.`);
+            return ok ? keep : null;
         }
         function stockClean(x) {
             const o = { id: String(x.id || stockNewId()), dealer: String(x.dealer || '').trim().slice(0, 30), kind: x.kind === '유심' ? '유심' : '단말', model: String(x.model || '').trim().slice(0, 40), color: String(x.color || '').trim().slice(0, 20),
@@ -24802,7 +24804,7 @@ familyStr + `\n` +
                     closeStockModal(); renderStock(); stockToast('저장했어요');
                     return;
                 }
-                let added = 0, dup = [];
+                let added = 0, dup = [], soldSkip = 0;
                 if (kind === '유심') {
                     let snAdd = 0, snDup = [];
                     await stockTx(cur => { const items = cur.items.slice(); const ex = items.find(x => !stockIsDev(x) && stockSt(x) === '재고' && stockShopOf(x) === saveShopFor() && stockKey(x.dealer) === stockKey(dealer) && stockKey(x.model) === stockKey(base.model) && stockKey(x.memo) === stockKey(base.memo));
@@ -24814,9 +24816,10 @@ familyStr + `\n` +
                         added = 1; return { ...cur, items }; });
                     if (snL.length) { closeStockModal(); renderStock(); if (snDup.length) customAlert(`💳 유심 ${snAdd}장 넣었어요.\n이미 재고에 있는 번호는 뺐어요: ${snDup.slice(0, 5).join(', ')}`); else stockToast(`💳 유심 ${snAdd}장 넣었어요 (번호 ${snAdd}개)`); return; }
                 } else {
-                    const serials = v('st-serials').split(/[\n,]+/).map(x => x.trim()).filter(Boolean);
-                    if (!serials.length) return customAlert('일련번호를 넣어주세요.\n(같은 모델 여러 대면 한 줄에 하나씩)');
-                    if (!(await stockSoldGate(serials))) return;   // 🚫 V288 이미 개통된 단말
+                    const serials0 = v('st-serials').split(/[\n,]+/).map(x => x.trim()).filter(Boolean);
+                    if (!serials0.length) return customAlert('일련번호를 넣어주세요.\n(같은 모델 여러 대면 한 줄에 하나씩)');
+                    const serials = await stockSoldGate(serials0); if (!serials) return;   // 🚫 V288 이미 개통된 단말 · V506 빼고 나머지만
+                    soldSkip = serials0.length - serials.length; if (!serials.length) { closeStockModal(); renderStock(); stockToast(`개통된 단말 ${soldSkip}대는 뺐어요 · 넣은 단말 없음`); return; }
                     await stockTx(cur => {
                         const items = cur.items.slice(); added = 0; dup = [];
                         serials.forEach((sn, i) => {
@@ -24827,7 +24830,7 @@ familyStr + `\n` +
                     });
                 }
                 closeStockModal(); stockFilter = ''; renderStock();
-                if (dup.length) customAlert(`${added}대 넣었어요.\n이미 재고에 있는 일련번호는 뺐어요: ${dup.join(', ')}`); else stockToast(`📦 ${kind === '유심' ? '유심' : added + '대'} 넣었어요`);
+                if (dup.length) customAlert(`${added}대 넣었어요.\n이미 재고에 있는 일련번호는 뺐어요: ${dup.join(', ')}${soldSkip ? `\n개통된 단말 ${soldSkip}대도 뺐어요` : ''}`); else stockToast(`📦 ${kind === '유심' ? '유심' : added + '대'} 넣었어요${soldSkip ? ` · 개통된 ${soldSkip}대 뺌` : ''}`);
             } catch (err) { customAlert(koreanError(err, '저장')); }
         }
 
@@ -31845,7 +31848,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V505';
+        const APP_VER = 'V506';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -31853,6 +31856,9 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V506', d: '2026-12-05', items: [
+                ['📦 재고 직접 넣기: 이미 개통된 단말이 섞여 있으면 [확인] 한 번에 개통된 건 빼고 나머지만 넣어요 (창에 고객 · 모델 · 전체 일련번호) · 반품 단말은 [개통됨]에서 [↩ 재고로]', 'a'],
+            ] },
             { v: 'V505', d: '2026-12-05', items: [
                 ['🏬 재고 화면에도 매장 고르기: [🏬 전체 ▾] 고르기 (고객 화면처럼) → 단말 · 유심 수와 목록이 그 매장 것만 (고객 화면 매장과 같이 바뀜) · 전체로 보면 매장 이름표를 붙여 매장별로 나눠서 보여 줘요', 'a'],
                 ['🏬 재고 넣기(사진 · 엑셀 · 직접)는 매장을 고른 다음에: 전체를 보는 중이면 먼저 매장을 고르라고 알려 줘요 · 단말을 누르면 [매장] 버튼으로 다른 매장으로 옮기기 (변동 기록에 남아요)', 'a'],
