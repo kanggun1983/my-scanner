@@ -16,13 +16,14 @@
     <!-- 📲 앱 설치 정보: 실제 파일로 둬야 크롬이 '진짜 앱'으로 설치함
          (예전엔 화면 안에서 임시로 만든 설치 정보라 '바로가기'로만 설치돼서, 열 때마다 'URL 복사하기' 알림이 떴음) -->
     <link rel="manifest" href="manifest.webmanifest">
+    <script>try { if (/[?&]app=policy\b/.test(location.search)) { document.querySelector('link[rel="manifest"]').href = 'policy.webmanifest'; var at = document.querySelector('link[rel="apple-touch-icon"]'); if (at) at.href = 'policy-apple-touch.png'; document.title = '폰플레이스 정책'; } } catch (e) { /* 📱 V500 정책 앱 아이콘 · 이름 */ }</script>
     <!-- 🔒 V403 상담 기록지 QR을 강CRM 앱이 아닌 인터넷 창으로 열면: 로그인 화면 · 강CRM 아무것도 안 보이고 안내만 -->
     <style>html.qr-block body > *:not(#qrBlock) { display: none !important; } #qrBlock { position: fixed; inset: 0; z-index: 2147483647; background: #fafafa; color: #09090b; display: flex; align-items: center; justify-content: center; padding: 24px; font-family: 'Pretendard', -apple-system, system-ui, sans-serif; } #qrBlock .bx { max-width: 360px; width: 100%; background: #fff; border: 1px solid #e4e4e7; border-radius: 18px; padding: 24px 20px; text-align: center; } #qrBlock h1 { font-size: 20px; margin: 8px 0 10px; } #qrBlock p { font-size: 15px; line-height: 1.6; color: #3f3f46; margin: 0 0 10px; } #qrBlock ol { list-style: decimal; text-align: left; font-size: 15px; line-height: 1.8; margin: 8px 0 0; padding-left: 22px; } #qrBlock small { display: block; margin-top: 14px; font-size: 12.5px; color: #71717a; }</style>
     <script>(function () { try { if (!String(location.hash).startsWith('#sheet=')) return; var app = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: fullscreen)').matches); if (app) return; document.documentElement.classList.add('qr-block'); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} document.addEventListener('DOMContentLoaded', function () { var d = document.createElement('div'); d.id = 'qrBlock'; d.innerHTML = '<div class="bx"><div style="font-size:40px">🔒</div><h1>직원 전용</h1><p>매장 직원만 사용할 수 있어요.</p></div>'; document.body.appendChild(d); document.title = '직원 전용'; }); } catch (e) {} })();</script>
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V499">
+    <link rel="stylesheet" href="crm.css?v=V500">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -5026,6 +5027,7 @@ window.kQRCanvas=function(text,px,lv){var m=window.kQR(text,lv),quiet=4,size=m.n
                 try { applyCallLogs(); } catch (e) { /* 준비 전 */ }   // 📞 V221 전화 앱 통화 기록 → 연락 기록
                 try { runMissRecall(); } catch (e) { console.warn(e); }   // ⏰ V228 부재 재연락 재통화 알림
                 try { openCustFromUrl(); } catch (e) { console.warn(e); }
+                try { polFromUrl(); } catch (e) { console.warn(e); }   // 📱 V500 ?app=policy → 정책 앱
                 try { scanInCheck(); } catch (e) { console.warn(e); }   // 🪪 V269 신분증 스캐너에서 넘어온 사본   // 🔗 V224 전화 앱 [강CRM 카드]
                 if (currentProfileId) renderProfileCard(); // 카드에서 전화/문자 누르면 연락 이력이 바로 갱신됨
                 try { dmRefreshTabs(); } catch (e) { /* 준비 전 */ }   // 🗂 V242 수정 화면 개통 기록 · 안내서 탭
@@ -18888,6 +18890,11 @@ familyStr + `\n` +
             if (document.getElementById('pinPad')) { pushAppState({ reArm: true }); return; }   // 🔒 V208 잠금 화면은 뒤로로 안 닫힘
             if (window.__bcBack && window.__bcBack()) return;   // 📷 V201
             if (window.__sheetBack && window.__sheetBack()) return;   // ↩️ V207 작은 창 (정산 · 할 일 · 목표 · 재고 합치기 …)
+            if (document.getElementById('polApp')) {   // 📱 V500 정책 앱: 위에 뜬 작은 창부터 닫고, 없으면 앱을 닫고 강CRM으로
+                const sub = [...document.querySelectorAll('body > div.fixed.inset-0')].filter(x => x.style.zIndex === '76').pop();
+                if (sub) { sub.remove(); pushAppState({ polApp: true }); return; }
+                polClose(); return;
+            }
             if (familyPickerSheet.style.display === 'flex') return closeFamilyPicker(true);
             if (callResultSheet.style.display === 'flex') return closeCallResultSheet(true);
             if (aiSmsSheet.style.display === 'flex') return closeAiSmsSheet(true);
@@ -20706,14 +20713,167 @@ familyStr + `\n` +
             siseLoading = true;
             try { const snap = await getDocsM(collection(db, 'sise_policy')); siseCache = {}; snap.forEach(d => { siseCache[d.id] = d.data(); }); }
             catch (e) { console.warn('정책표 불러오기 실패', e); siseCache = siseCache || {}; }
-            finally { siseLoading = false; siseRender(); try { renderQuickLinks(); } catch (e) { /* 무시 */ } }
+            finally { siseLoading = false; siseRender(); try { renderQuickLinks(); } catch (e) { /* 무시 */ } try { polRender(); } catch (e) { /* 📱 V500 정책 앱이 열려 있으면 */ } }
+        }
+        /* 📱 V500 폰플레이스 정책 앱 (1단계) — 강CRM 안에서 따로 쓰는 정책 화면 (같은 로그인 · 같은 정책표 · 같은 계산)
+           · 주소 db.html?app=policy (홈 화면 아이콘 '폰플레이스 정책') · 강CRM 설정 → 거래처 정책표 [📱 정책 앱으로]
+           · 오늘 현황 · 어제보다 바뀐 것(▲▼) · 원본 보관/보기 · 정책표 확인할 때 원본 사진과 나란히 보고 칸 고치기
+           · 바뀐 것: 정책표를 저장할 때 바로 전 정책표와 비교해 sise_policy/{거래처}.chg 에 같이 보관 · 원본: 업로드 창구로 '강CRM 서류/정책지/날짜 거래처' */
+        const SISE_F_LAB = { nP: '신규 · 공시', nS: '신규 · 선약', mP: '번호이동 · 공시', mS: '번호이동 · 선약', cP: '기기변경 · 공시', cS: '기기변경 · 선약' };
+        function siseDiff(A, B) {
+            if (!A || !Array.isArray(A.rows) || !A.rows.length || !B) return null;
+            const tn = (P, id) => mvnoNorm(siseFixName(String(((P.tiers || []).find(t => t.id === id) || {}).name || id)));
+            const mapOf = (P) => { const m = new Map(); (P.rows || []).forEach(r => { const k = mvnoNorm(r.model); if (k && !m.has(k)) m.set(k, r); }); return m; };
+            const a = mapOf(A), b = mapOf(B), list = [], added = [], removed = [];
+            b.forEach((r, k) => {
+                const o = a.get(k); if (!o) { added.push(r.model); return; }
+                (B.tiers || []).forEach(t => {
+                    const nm = tn(B, t.id), ta = (A.tiers || []).find(x => tn(A, x.id) === nm) || ((A.tiers || []).length === 1 && (B.tiers || []).length === 1 ? A.tiers[0] : null); if (!ta) return;
+                    const x1 = siseV(A, o, ta.id), x2 = siseV(B, r, t.id);
+                    Object.keys(SISE_F_LAB).forEach(f => { const v1 = x1[f], v2 = x2[f]; if (typeof v1 === 'number' && typeof v2 === 'number' && Math.abs(v2 - v1) >= 0.5) list.push({ m: r.model, t: siseFixName(String(t.name || t.id)).slice(0, 30), f, a: v1, b: v2 }); });
+                });
+            });
+            a.forEach((r, k) => { if (!b.has(k)) removed.push(r.model); });
+            list.sort((x, y) => Math.abs(y.b - y.a) - Math.abs(x.b - x.a));
+            return { at: A.at || '', by: A.by || '', n: list.length, list: list.slice(0, 150), added: added.slice(0, 30), removed: removed.slice(0, 30) };
+        }
+        // 원본 보관: 사진은 줄여서 · 엑셀은 그대로 → 업로드 창구(관리자) 또는 이 폰 구글 드라이브(각자) · 실패해도 정책표 저장은 계속
+        async function siseOrigUpload(d, file, kind) {
+            const mode = driveMode(); if (!file || mode === 'off') return null;
+            try {
+                const f = kind === 'photo' ? await prepUploadFile(file) : file, day = getTodayStr();
+                const nm = `정책지_${day}_${String(d.name || '').replace(/[\\/:*?"<>|\s]/g, '')}_${String(f.name || '').slice(-40) || (kind === 'photo' ? 'photo.jpg' : 'policy.xlsx')}`.slice(0, 140);
+                const folder = `${day} ${String(d.name || '거래처').replace(/[\\/:*?"<>|]/g, '')}`.slice(0, 60);
+                const r = mode === 'admin' ? await uploadViaScript(f, nm, '정책지', folder) : await uploadViaGis(f, nm, '정책지', folder);
+                return r && r.id ? { fileId: r.id, mode, mime: f.type || '', name: String(f.name || '').slice(0, 80), kind } : null;
+            } catch (e) { console.warn('정책지 원본 보관 실패', e); return null; }
+        }
+        async function siseOrigView(o) {
+            if (!o || !o.fileId) return customAlert('원본이 보관되지 않았어요. (서류 클라우드 백업이 켜져 있어야 보관돼요)');
+            showUploadToast('🖼 원본 불러오는 중…');
+            try {
+                const b = await docFetchBlob({ fileId: o.fileId, mode: o.mode, mime: o.mime }); hideUploadToast();
+                if (!/^image\//.test(b.type || o.mime || '')) { const u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = o.name || 'policy.xlsx'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000); return; }
+                const u = URL.createObjectURL(b); let zoom = false;
+                const S = siseSheet('🖼 정책지 원본', '두 번 누르면 크게 · 손가락으로 밀어서 보기', () => `<div class="overflow-auto rounded-xl border border-gray-200 bg-gray-50" style="max-height:72vh"><img src="${u}" alt="정책지 원본" data-sz class="block ${zoom ? '' : 'w-full'}" style="${zoom ? 'width:220%;max-width:none' : ''}"></div>`, '');
+                S.sh.addEventListener('click', (e) => { if (e.target.closest('[data-ss="close"]') || e.target === S.sh) { URL.revokeObjectURL(u); return S.close(); } });
+                S.sh.addEventListener('dblclick', (e) => { if (e.target.closest('[data-sz]')) { zoom = !zoom; S.draw(); } });
+            } catch (e) { hideUploadToast(); customAlert(e.code === 'OLD_SCRIPT' ? '업로드 창구가 예전 버전이라 원본을 못 받아요. 설정에서 창구를 새 버전으로 바꿔 주세요.' : `원본을 못 불러왔어요.\n${e.message || ''}`); }
+        }
+
+        // ── 📱 앱 화면 ─────────────────────────────────────────
+        let polTab = 'today', polCar = 'all';
+        const POL_CAR = { SKT: { l: 'SKT', c: '#e11d48' }, KT: { l: 'KT', c: '#111827' }, LGU: { l: 'LG U+', c: '#c026d3' } };
+        function polCan() { return isSuperAdmin || can('editPolicy'); }
+        function polDay(iso) { const s = String(iso || ''); if (!s) return ''; const d = new Date(s); if (isNaN(d)) return ''; const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; return day; }
+        function polWhen(iso) {
+            const s = String(iso || ''), d = new Date(s); if (!s || isNaN(d)) return '';
+            const day = polDay(s), hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, today = getTodayStr();
+            return day === today ? hm : (day === addDaysStr(today, -1) ? `어제 ${hm}` : `${Number(day.slice(5, 7))}/${Number(day.slice(8, 10))} ${hm}`);
+        }
+        function polOpen() {
+            if (!polCan()) return customAlert('정책 앱은 대표님이나 \'정책 · 지원금표 · 거래처\' 권한이 있는 직원만 볼 수 있어요.');
+            let el = document.getElementById('polApp');
+            if (!el) {
+                el = document.createElement('div'); el.id = 'polApp'; el.className = 'fixed inset-0 bg-gray-100 flex flex-col'; el.style.zIndex = 70;
+                el.addEventListener('click', polClick); document.body.appendChild(el);
+                try { pushAppState({ polApp: true }); } catch (e) { /* 무시 */ }
+            }
+            if (!siseCache) siseLoad();
+            polRender();
+        }
+        function polClose() { const el = document.getElementById('polApp'); if (el) el.remove(); }
+        function polDot(ck) { const c = POL_CAR[ck]; return `<span class="inline-block w-2 h-2 rounded-full mr-1.5 align-middle" style="background:${c ? c.c : '#9ca3af'}"></span>`; }
+        function polSeg(withAll) { return `<div class="flex bg-gray-200 rounded-xl p-1 gap-1">${[...(withAll ? [['all', '전체']] : []), ['SKT', 'SKT'], ['KT', 'KT'], ['LGU', 'LG U+']].map(([k, l]) => `<button type="button" data-pol-car="${k}" class="flex-1 h-9 rounded-lg text-[13px] font-bold ${polCar === k ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'}">${l}</button>`).join('')}</div>`; }
+        function polRender() {
+            const el = document.getElementById('polApp'); if (!el) return;
+            const tabs = [['today', '📋', '오늘'], ['chg', '📈', '바뀐 것'], ['orig', '🗂', '원본'], ['talk', '💬', '상담'], ['set', '⚙️', '설정']];
+            const head = { today: ['오늘 정책지', `📱 폰플레이스 정책 · ${escapeHtml(getStaffName() || '')}`], chg: ['어제보다 바뀐 것', '오른 곳 <b class="text-red-600">▲</b> · 내린 곳 <b class="text-blue-600">▼</b> 만 쏙 (판매점 정책 금액 · 만원)'], orig: ['대리점별 원본', '받은 사진 그대로 다시 보기 · AI가 정리한 표'], talk: ['손님 앞에서 바로 상담', '오늘 정책 기준'], set: ['설정', '마진 · 세금 · 거래처 조건'] }[polTab];
+            let body = '';
+            if (!siseCache) body = '<p class="text-sm text-gray-500 py-6 text-center">불러오는 중…</p>';
+            else if (polTab === 'today') body = polTodayHtml();
+            else if (polTab === 'chg') body = polChgHtml();
+            else if (polTab === 'orig') body = polOrigHtml();
+            else if (polTab === 'talk') body = `<div class="rounded-2xl bg-white border border-gray-200 p-4 space-y-3"><p class="text-[15px] font-bold text-gray-900">💬 상담 화면은 다음 단계에서 열려요</p><p class="text-[13px] text-gray-600 leading-relaxed">통신사별 기기값 · 월 할부금 비교 · 조건 바꾸기(보험 빼기) · 대리점 추천이 들어가요. 지금은 강CRM 폰값계산으로 볼 수 있어요.</p><button type="button" data-pol="pcal" class="w-full h-12 rounded-2xl bg-gray-900 text-white text-[15px] font-bold">🧮 폰값계산 열기</button></div>`;
+            else body = `<div class="rounded-2xl bg-white border border-gray-200 p-4 space-y-3"><p class="text-[15px] font-bold text-gray-900">⚙️ 마진 · 세금 설정은 3단계에서 이 화면으로 와요</p><p class="text-[13px] text-gray-600 leading-relaxed">지금은 강CRM 설정 → 거래처 정책표의 <b>💰 마진 · 시세 계산</b>에서 순마진 · 구두 · 추가정책을 정해요. 여기서 정한 값이 정책 앱에도 그대로 써요.</p><button type="button" data-pol="crm" class="w-full h-12 rounded-2xl bg-indigo-600 text-white text-[15px] font-bold">강CRM으로 가기</button></div>`;
+            el.innerHTML = `<header class="bg-white border-b border-gray-200 px-4 pt-3 pb-2.5 flex items-start justify-between gap-2" style="padding-top:max(12px,env(safe-area-inset-top))"><div class="min-w-0"><p class="text-[20px] font-extrabold text-gray-900 tracking-tight">${head[0]}${polTab === 'today' ? ` <span class="text-[12px] font-bold text-indigo-700 bg-indigo-50 rounded-full px-2 py-0.5 align-middle">${Number(getTodayStr().slice(5, 7))}/${Number(getTodayStr().slice(8, 10))}</span>` : ''}</p><p class="text-[12px] text-gray-500 mt-0.5">${head[1]}</p></div><button type="button" data-pol="close" class="flex-shrink-0 h-9 px-3 rounded-xl border border-gray-200 text-[12px] font-bold text-gray-700">강CRM</button></header>
+                <main class="flex-1 overflow-y-auto px-3.5 py-3.5 space-y-3">${body}</main>
+                <nav class="bg-white border-t border-gray-200 flex" style="padding-bottom:env(safe-area-inset-bottom)">${tabs.map(([k, ic, l]) => `<button type="button" data-pol-tab="${k}" class="flex-1 pt-2 pb-2 text-[11px] font-bold ${polTab === k ? 'text-indigo-600' : 'text-gray-400'}"><span class="block text-[20px] leading-none mb-1">${ic}</span>${l}</button>`).join('')}</nav>`;
+        }
+        function polTodayHtml() {
+            const L = siseDealers(), today = getTodayStr(), isToday = (d) => polDay((siseCache[d.id] || {}).at) === today;
+            const got = L.filter(isToday).length, by = {}; L.forEach(d => { const k = carrierKeepKey(d.carrier || ''); (by[k] = by[k] || { n: 0, ok: 0, miss: [] }); by[k].n++; if (isToday(d)) by[k].ok++; else by[k].miss.push(d.name); });
+            if (!L.length) return '<div class="rounded-2xl bg-white border border-gray-200 p-4 text-[13px] text-gray-600">거래처가 없어요. 강CRM 설정 → 유지 조건 · 거래처에서 먼저 넣어 주세요.</div>';
+            return `<div class="rounded-2xl bg-white border border-gray-200 p-4"><div class="flex items-center justify-between gap-2"><div><p class="text-[12px] text-gray-500">오늘 들어온 정책지</p><p class="text-[30px] font-black text-gray-900 leading-tight">${got} <span class="text-[18px] text-gray-400">/ ${L.length}곳</span></p></div>${got < L.length ? `<span class="text-[11px] font-bold rounded-full px-2 py-1 bg-red-50 text-red-700">${L.length - got}곳 아직</span>` : '<span class="text-[11px] font-bold rounded-full px-2 py-1 bg-emerald-50 text-emerald-700">다 왔어요 ✅</span>'}</div>
+                <div class="h-2 rounded-full bg-gray-200 overflow-hidden mt-2"><i class="block h-full bg-indigo-600 rounded-full" style="width:${Math.round(got / L.length * 100)}%"></i></div>
+                <div class="grid grid-cols-3 gap-2 mt-3">${['SKT', 'KT', 'LGU'].filter(k => by[k]).map(k => { const b = by[k], all = b.ok === b.n; return `<div class="rounded-xl p-2.5 border ${all ? 'border-emerald-200 bg-emerald-50' : 'border-amber-200 bg-amber-50'}"><p class="text-[13px] font-bold text-gray-900">${polDot(k)}${POL_CAR[k].l}</p><p class="text-[11.5px] text-gray-600 mt-0.5">${b.ok}/${b.n}${all ? ' ✅' : ` · ${escapeHtml(b.miss.join(', ')).slice(0, 30)}`}</p></div>`; }).join('')}</div></div>
+                <button type="button" data-pol="up" class="w-full h-[52px] rounded-2xl bg-indigo-600 text-white text-[16px] font-bold">📷 정책지 사진 · 엑셀 올리기</button>
+                <button type="button" data-pol-tab="talk" class="w-full h-[52px] rounded-2xl bg-gray-900 text-white text-[16px] font-bold">💬 손님 상담 시작</button>
+                <div class="rounded-2xl bg-white border border-gray-200 p-4"><div class="flex items-center justify-between mb-1"><p class="text-[15px] font-bold text-gray-900">거래처별</p><p class="text-[12px] text-gray-500">올린 시각</p></div>
+                ${L.map(d => { const P = siseCache[d.id], ok = isToday(d), ck = carrierKeepKey(d.carrier || ''), ch = P && P.chg; return `<div class="flex items-center gap-2 py-2.5 border-t border-gray-100 first:border-t-0"><span>${polDot(ck)}</span><b class="flex-1 min-w-0 text-[14px] text-gray-900 truncate">${escapeHtml(d.name)}</b>${ok && ch && ch.n ? `<button type="button" data-pol-tab="chg" class="text-[11px] font-bold text-indigo-700">바뀐 것 ${ch.n}</button>` : ''}<span class="text-[12px] text-gray-500 whitespace-nowrap">${P ? `${polWhen(P.at)}${ok && P.by ? ` · ${escapeHtml(P.by)}` : ''}` : '아직 없음'}</span><span class="text-[11px] font-bold rounded-full px-2 py-0.5 ${ok ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}">${ok ? '✓' : '아직'}</span></div>`; }).join('')}</div>`;
+        }
+        function polChgHtml() {
+            const L = siseDealers().filter(d => polCar === 'all' || carrierKeepKey(d.carrier || '') === polCar), today = getTodayStr();
+            const cards = L.map(d => {
+                const P = siseCache[d.id], ch = P && P.chg, ck = carrierKeepKey(d.carrier || '');
+                if (!P) return '';
+                const headL = `<div class="flex items-center justify-between gap-2 mb-1"><p class="text-[15px] font-bold text-gray-900">${polDot(ck)}${escapeHtml(d.name)}</p><p class="text-[11.5px] text-gray-500">${polWhen(P.at)}${ch && ch.at ? ` · ${polWhen(ch.at)}과 비교` : ''}</p></div>`;
+                if (!ch) return `<div class="rounded-2xl bg-white border border-gray-200 p-4">${headL}<p class="text-[12.5px] text-gray-500">비교할 지난 정책표가 없어요. 다음에 올리면 바뀐 것만 보여요.</p></div>`;
+                const items = ch.list.slice(0, 40).map(x => { const up = x.b > x.a, dv = Math.round(Math.abs(x.b - x.a) * 10) / 10; return `<div class="grid gap-x-2 py-2.5 border-t border-gray-100 first:border-t-0" style="grid-template-columns:1fr auto"><div class="min-w-0"><p class="text-[14px] font-bold text-gray-900 truncate">${escapeHtml(x.m)}</p><p class="text-[11.5px] text-gray-500">${SISE_F_LAB[x.f] || x.f} · ${escapeHtml(x.t)}</p></div><div class="text-right"><p class="text-[15px] font-black ${up ? 'text-red-600' : 'text-blue-600'}">${up ? '▲' : '▼'} ${dv}만</p><p class="text-[11px] text-gray-500 font-semibold">${x.a} → ${x.b}만</p></div></div>`; }).join('');
+                return `<div class="rounded-2xl bg-white border border-gray-200 p-4">${headL}${ch.n ? items : '<p class="text-[12.5px] text-emerald-700 font-bold">✅ 지난번과 금액이 같아요</p>'}${ch.n > 40 ? `<p class="text-[11.5px] text-gray-500 pt-2">그 밖에 ${ch.n - 40}칸 더 바뀌었어요 (변동이 큰 순서로 40칸)</p>` : ''}${ch.added.length || ch.removed.length ? `<p class="text-[11.5px] font-bold text-amber-800 bg-amber-50 rounded-lg px-2 py-1.5 mt-2">${ch.added.length ? `🆕 새 기종 ${ch.added.length}: ${escapeHtml(ch.added.slice(0, 5).join(', '))}${ch.added.length > 5 ? ' …' : ''}` : ''}${ch.added.length && ch.removed.length ? '<br>' : ''}${ch.removed.length ? `➖ 빠진 기종 ${ch.removed.length}: ${escapeHtml(ch.removed.slice(0, 5).join(', '))}${ch.removed.length > 5 ? ' …' : ''}` : ''}</p>` : ''}</div>`;
+            }).filter(Boolean);
+            const notYet = siseDealers().filter(d => polDay((siseCache[d.id] || {}).at) !== today).map(d => d.name);
+            return polSeg(true) + (cards.length ? cards.join('') : '<div class="rounded-2xl bg-white border border-gray-200 p-4 text-[13px] text-gray-600">아직 올린 정책표가 없어요.</div>') + (notYet.length ? `<p class="text-[12px] text-gray-500 px-1">오늘 아직 안 온 곳: ${escapeHtml(notYet.join(' · '))}</p>` : '');
+        }
+        function polOrigHtml() {
+            if (polCar === 'all') polCar = 'SKT';
+            const L = siseDealers().filter(d => carrierKeepKey(d.carrier || '') === polCar);
+            return polSeg(false) + (L.length ? L.map(d => {
+                const P = siseCache[d.id], H = (P && Array.isArray(P.hist) ? P.hist : []).slice(1, 8), o = P && Array.isArray(P.orig) ? P.orig : [];
+                return `<div class="rounded-2xl bg-white border border-gray-200 p-4 space-y-2"><div class="flex items-center justify-between gap-2"><p class="text-[15px] font-bold text-gray-900">${escapeHtml(d.name)}</p>${P ? `<span class="text-[11px] font-bold rounded-full px-2 py-0.5 ${polDay(P.at) === getTodayStr() ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-600'}">${polDay(P.at) === getTodayStr() ? '오늘' : polWhen(P.at)}</span>` : ''}</div>
+                    ${P ? `<p class="text-[12px] text-gray-500">${polWhen(P.at)}${P.by ? ` · ${escapeHtml(P.by)}` : ''} · ${escapeHtml(P.src || '')} · 기종 ${(P.rows || []).length} · 구간 ${(P.tiers || []).length}</p>
+                    <div class="grid grid-cols-2 gap-1.5"><button type="button" data-pol-orig="${escapeHtml(d.id)}" data-pol-i="0" ${o.length ? '' : 'disabled'} class="h-10 rounded-xl border border-gray-200 text-[12.5px] font-bold text-gray-800 disabled:opacity-40">🖼 원본 보기</button><button type="button" data-pol-table="${escapeHtml(d.id)}" class="h-10 rounded-xl border border-gray-200 text-[12.5px] font-bold text-gray-800">📊 정리된 표</button></div>
+                    ${o.length ? '' : '<p class="text-[11px] text-gray-500">원본은 V500부터 올린 정책지만 보관돼요 (서류 클라우드 백업이 켜져 있어야 해요)</p>'}
+                    ${H.length ? `<details class="pt-1"><summary class="text-[12.5px] font-bold text-gray-700 cursor-pointer">🗓 지난 정책지 ${H.length}</summary>${H.map((h, i) => `<div class="flex items-center gap-2 py-2 border-t border-gray-100 text-[12.5px]"><b class="flex-1 text-gray-800">${polWhen(h.at)}</b><span class="text-gray-500">${escapeHtml(h.by || '')}${h.n ? ` · 바뀐 칸 ${h.n}` : ''}</span>${h.orig && h.orig.length ? `<button type="button" data-pol-orig="${escapeHtml(d.id)}" data-pol-h="${i + 1}" class="text-indigo-700 font-bold">원본</button>` : ''}</div>`).join('')}</details>` : ''}` : '<p class="text-[12.5px] text-gray-500">아직 올린 정책표가 없어요.</p>'}</div>`;
+            }).join('') : '<div class="rounded-2xl bg-white border border-gray-200 p-4 text-[13px] text-gray-600">이 통신사 거래처가 없어요.</div>');
+        }
+        function polPickDealer(fn) {
+            const L = siseDealers();
+            const S = siseSheet('📷 어느 거래처 정책지예요?', '고른 다음 사진이나 엑셀을 올려요', () => `<div class="grid grid-cols-2 gap-2">${L.map(d => `<button type="button" data-pold="${escapeHtml(d.id)}" class="h-12 rounded-xl border border-gray-200 bg-white text-[14px] font-bold text-gray-900 text-left px-3">${polDot(carrierKeepKey(d.carrier || ''))}${escapeHtml(d.name)}</button>`).join('')}</div>`, '');
+            S.sh.addEventListener('click', (e) => { if (e.target.closest('[data-ss="close"]')) return S.close(); const b = e.target.closest('[data-pold]'); if (!b) return; const d = L.find(x => x.id === b.dataset.pold); S.close(); if (d) fn(d); });
+        }
+        function polUpload() {
+            if (!can('editPolicy') && !isSuperAdmin) return noPerm('정책 · 지원금표 · 거래처');
+            if (!geminiApiKey) return customAlert('정책표 읽기는 AI 키가 필요해요. 강CRM 설정 → 연결 관리 → AI 키를 먼저 넣어주세요.');
+            polPickDealer((d) => {
+                const S = siseSheet(`📷 ${escapeHtml(d.name)} 정책지`, '카톡 · 밴드 · 메일로 받은 사진이나 엑셀 그대로', () => `<div class="grid grid-cols-2 gap-2"><button type="button" data-polk="photo" class="h-14 rounded-2xl bg-indigo-600 text-white text-[15px] font-bold">🖼 사진</button><button type="button" data-polk="xlsx" class="h-14 rounded-2xl border border-gray-300 bg-white text-[15px] font-bold text-gray-900">📄 엑셀</button></div>`, '');
+                S.sh.addEventListener('click', (e) => { if (e.target.closest('[data-ss="close"]')) return S.close(); const b = e.target.closest('[data-polk]'); if (!b) return; S.close(); if (b.dataset.polk === 'photo') mvrPick('image/*', (f) => siseRead(d, f, 'photo')); else mvrPick('.xlsx,.xls,.csv', (f) => siseRead(d, f, 'xlsx')); });
+            });
+        }
+        function polClick(e) {
+            const t = e.target.closest('[data-pol-tab]'); if (t) { polTab = t.dataset.polTab; polRender(); const m = document.querySelector('#polApp main'); if (m) m.scrollTop = 0; return; }
+            const c = e.target.closest('[data-pol-car]'); if (c) { polCar = c.dataset.polCar; polRender(); return; }
+            const o = e.target.closest('[data-pol-orig]'); if (o) { const P = siseCache[o.dataset.polOrig] || {}; const src = o.dataset.polH ? ((P.hist || [])[Number(o.dataset.polH)] || {}).orig : P.orig; return siseOrigView((src || [])[0]); }
+            const tb = e.target.closest('[data-pol-table]'); if (tb) { const d = dealerList().find(x => x.id === tb.dataset.polTable); if (d) siseView(d, siseCache[d.id]); return; }
+            const a = (e.target.closest('[data-pol]') || {}).dataset; if (!a || !a.pol) return;
+            if (a.pol === 'close' || a.pol === 'crm') { polClose(); try { const u = new URL(location.href); if (u.searchParams.get('app')) { u.searchParams.delete('app'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); } } catch (er) { /* 무시 */ } return; }
+            if (a.pol === 'up') return polUpload();
+            if (a.pol === 'pcal') { polClose(); setTimeout(() => { try { document.getElementById('pcalOpenBtn').click(); } catch (er) { /* 무시 */ } }, 50); return; }
+        }
+        // 주소에 ?app=policy → 로그인 · 설정을 다 불러온 뒤 정책 앱으로 (홈 화면 아이콘 '폰플레이스 정책')
+        let polUrlDone = false;
+        function polFromUrl() {
+            if (polUrlDone) return;
+            let v = ''; try { v = new URLSearchParams(location.search).get('app') || ''; } catch (e) { v = ''; }
+            polUrlDone = true; if (v !== 'policy') return;
+            polOpen();
         }
         function siseRender() {
             const box = document.getElementById('siseBox'); if (!box) return;
             if (!siseCache) { box.innerHTML = '<p class="text-xs text-gray-500 py-2">불러오는 중…</p>'; siseLoad(); return; }
             const L = siseDealers(), lock = !can('editPolicy'), C = siseCfg();
             const mIn = (k, v, ph) => `<input type="number" inputmode="decimal" step="0.5" data-sc="${k}" value="${v === undefined || v === null || v === '' ? '' : v}" placeholder="${ph || '0'}" ${lock ? 'disabled' : ''} class="w-full h-10 px-2 border border-gray-300 rounded-lg text-[15px] text-right disabled:bg-gray-50">`;
-            box.innerHTML = scBoxHtml() + `<details class="rounded-2xl bg-white border border-amber-200 p-3" ${box.dataset.cfgOpen ? 'open' : ''} data-sise-cfg><summary class="cursor-pointer text-[15px] font-bold text-gray-900">💰 마진 · 시세 계산 <span class="text-[12px] font-medium text-amber-800">SK ${C.margin.SKT}만 · KT ${C.margin.KT}만 · LG ${C.margin.LGU}만 · 할부 +${C.installAdd}만</span></summary>
+            box.innerHTML = (polCan() ? '<button type="button" data-pol-open class="w-full h-12 rounded-2xl bg-indigo-600 text-white text-[15px] font-bold">📱 폰플레이스 정책 앱으로 보기 <span class="text-[12px] font-medium opacity-80">(오늘 현황 · 바뀐 것 · 원본)</span></button>' : '') + scBoxHtml() + `<details class="rounded-2xl bg-white border border-amber-200 p-3" ${box.dataset.cfgOpen ? 'open' : ''} data-sise-cfg><summary class="cursor-pointer text-[15px] font-bold text-gray-900">💰 마진 · 시세 계산 <span class="text-[12px] font-medium text-amber-800">SK ${C.margin.SKT}만 · KT ${C.margin.KT}만 · LG ${C.margin.LGU}만 · 할부 +${C.installAdd}만</span></summary>
                 <div class="mt-2 space-y-2.5">
                 <p class="text-[12px] text-gray-600 leading-relaxed"><b>현금가</b>(완납) = 출고가 − 공통지원금(공시일 때) − (정책표 + 그레이드 + 구두 + 부가·보험 추가 + 추가정책 − <b>순마진</b>) · <b>할부가</b> = 현금가 + 할부 추가 · 단위 만원</p>
                 <div class="grid grid-cols-3 gap-1.5 text-[12px] font-bold text-gray-600"><label>SK 순마진${mIn('m_SKT', C.margin.SKT)}</label><label>KT 순마진${mIn('m_KT', C.margin.KT)}</label><label>LG 순마진${mIn('m_LGU', C.margin.LGU)}</label></div>
@@ -20738,6 +20898,7 @@ familyStr + `\n` +
             <button type="button" data-sise-make ${Object.keys(siseCache).some(k => k !== 'config' && k !== 'pubsc') ? '' : 'disabled'} class="w-full h-12 rounded-2xl bg-gray-900 text-white text-[15px] font-bold disabled:opacity-40">🖼 시세표 이미지 만들기 · 📣 명함 알림으로 보내기</button>`;
             { const dt = box.querySelector('[data-sise-cfg]'); if (dt) dt.addEventListener('toggle', () => { box.dataset.cfgOpen = dt.open ? '1' : ''; }); }
             box.onclick = async (e) => {
+                if (e.target.closest('[data-pol-open]')) return polOpen();   // 📱 V500
                 if (e.target.closest('[data-sc-copy]')) { const t = scBookmarklet(); try { await navigator.clipboard.writeText(t); stockToast('📋 북마크 코드를 복사했어요'); } catch (err) { const ta = box.querySelector('[data-sc-code]'); if (ta) { ta.select(); document.execCommand('copy'); stockToast('📋 복사했어요'); } } return; }
                 if (e.target.closest('[data-sc-view]')) return scView();
                 if (e.target.closest('[data-sc-save]')) {
@@ -20785,7 +20946,7 @@ familyStr + `\n` +
                 hideUploadToast();
                 const j = JSON.parse(text);
                 if (!Array.isArray(j.rows) || !j.rows.length) return customAlert('정책표에서 모델을 읽지 못했어요. 표가 잘 보이게 다시 올려 주세요.');
-                siseReview(d, j, kind === 'photo' ? '📷 사진' : '📄 엑셀');
+                siseReview(d, j, kind === 'photo' ? '📷 사진' : '📄 엑셀', file, kind);
             } catch (err) { hideUploadToast(); console.error(err); customAlert(`정책표를 읽지 못했어요.\n${err.reason || err.message || ''}`); }
         }
         // 📊 V277 모델 줄에서 그 요금제 구간 값 찾기 — AI가 구간을 id 대신 이름 · 번호로 적어도 맞춰 줌 (예전엔 안 맞으면 전부 '-')
@@ -21099,11 +21260,12 @@ familyStr + `\n` +
                 v: (r.v || []).filter(x => x && (x.tier || x.tier === 0)).map((x, i) => { const o = { tier: fixT(r, x, i) }; ['nP', 'nS', 'mP', 'mS', 'cP', 'cS'].forEach(f => { const n = r1(siseNum(x[f])); if (n !== null) o[f] = n; }); return o; }) }));
             return { tiers, rows, notes: (j.notes || []).map(x => String(x).slice(0, 160)).slice(0, 15) };
         }
-        function siseTable(P, tierId, max) {
-            const t = tierId || ((P.tiers || [])[0] || {}).id, c = (v) => v === undefined || v === null ? '<span class="text-gray-300">·</span>' : `<span class="${v < 0 ? 'text-red-600' : ''}">${v}</span>`;
+        function siseTable(P, tierId, max, edit) {   // ✏️ V500 edit: 칸을 눌러 고치기 (정책표 확인)
+            const t = tierId || ((P.tiers || [])[0] || {}).id, c0 = (v) => v === undefined || v === null ? '<span class="text-gray-300">·</span>' : `<span class="${v < 0 ? 'text-red-600' : ''}">${v}</span>`;
+            let ri = -1; const c = (v, f) => edit ? `<button type="button" data-sed="${ri}|${f}" class="min-w-[28px] px-0.5 rounded border border-dashed border-indigo-200 bg-indigo-50/40">${c0(v)}</button>` : c0(v);
             const rows = (P.rows || []).slice(0, max || 999);
-            return `<div class="overflow-x-auto -mx-1"><table class="min-w-full text-[12px] text-right"><thead><tr class="text-gray-500"><th class="text-left px-1 py-1">모델</th><th class="px-1">출고가</th><th class="px-1">010 공/선</th><th class="px-1">MNP 공/선</th><th class="px-1">기변 공/선</th></tr></thead><tbody>${rows.map(r => { const x = siseV(P, r, t);
-                return `<tr class="border-t border-gray-100"><td class="text-left px-1 py-1 font-bold text-gray-900 whitespace-nowrap">${escapeHtml(r.model)}</td><td class="px-1 text-gray-600">${r.price ? arWon(Math.round(r.price / 1000) / 10) + '만' : ''}</td><td class="px-1">${c(x.nP)} / ${c(x.nS)}</td><td class="px-1 font-bold">${c(x.mP)} / ${c(x.mS)}</td><td class="px-1">${c(x.cP)} / ${c(x.cS)}</td></tr>`; }).join('')}</tbody></table></div>`;
+            return `<div class="overflow-x-auto -mx-1"><table class="min-w-full text-[12px] text-right"><thead><tr class="text-gray-500"><th class="text-left px-1 py-1">모델</th><th class="px-1">출고가</th><th class="px-1">010 공/선</th><th class="px-1">MNP 공/선</th><th class="px-1">기변 공/선</th></tr></thead><tbody>${rows.map(r => { const x = siseV(P, r, t); ri++;
+                return `<tr class="border-t border-gray-100"><td class="text-left px-1 py-1 font-bold text-gray-900 whitespace-nowrap">${escapeHtml(r.model)}</td><td class="px-1 text-gray-600">${r.price ? arWon(Math.round(r.price / 1000) / 10) + '만' : ''}</td><td class="px-1">${c(x.nP, 'nP')} / ${c(x.nS, 'nS')}</td><td class="px-1 font-bold">${c(x.mP, 'mP')} / ${c(x.mS, 'mS')}</td><td class="px-1">${c(x.cP, 'cP')} / ${c(x.cS, 'cS')}</td></tr>`; }).join('')}</tbody></table></div>`;
         }
         function siseSheet(title, sub, bodyFn, foot) {
             const sh = document.createElement('div'); sh.className = 'fixed inset-0 bg-black/60 flex items-end sm:items-center justify-center'; sh.style.zIndex = 76;
@@ -21127,24 +21289,44 @@ familyStr + `\n` +
                 if (a.ss === 'del') { if (!(await customConfirm(`${d.name} 정책표를 지울까요?`))) return; try { await deleteDoc(doc(db, 'sise_policy', d.id)); delete siseCache[d.id]; S.close(); siseRender(); stockToast('🗑 지웠어요'); } catch (err) { customAlert(koreanError(err, '삭제')); } }
             });
         }
-        function siseReview(d, j, src) {
+        function siseReview(d, j, src, file, kind) {   // 🖼 V500 원본 사진과 나란히 · 칸 눌러 고치기 · 저장 때 바뀐 것 비교 + 원본 보관
             let unit = ['만원', '천원', '원'].includes(j.unit) ? j.unit : '만원', P = siseNormalize(j, unit), tier = (P.tiers[0] || {}).id;
+            const edits = new Map(), imgUrl = file && kind === 'photo' ? URL.createObjectURL(file) : ''; let zoom = false, saving = false;
+            const applyEdits = () => edits.forEach((v, k) => { const [m, ti, f] = k.split('\u0001'), r = P.rows.find(x => x.model === m); if (!r) return; let x = (r.v || []).find(y => y.tier === ti); if (!x) { x = { tier: ti }; (r.v = r.v || []).push(x); } if (v === null) delete x[f]; else x[f] = v; });
             const S = siseSheet(`📊 ${escapeHtml(d.name)} 정책표 확인`, `${src}에서 모델 ${P.rows.length}개 · 구간 ${P.tiers.length}개 읽었어요 · 원본과 몇 개 맞춰 보고 [저장]`, () => `
                 ${P.rows.length && !P.rows.some(r => (r.v || []).some(x => ['mP', 'mS', 'cP', 'cS'].some(f => x[f] !== undefined))) ? '<p class="text-[13px] font-bold text-red-700 bg-red-50 border border-red-300 rounded-xl px-3 py-2">⚠️ 번호이동 · 기변 금액을 하나도 못 읽었어요 (신규만 읽힘). 이대로 저장하면 시세표가 \'-\'로 나와요 → 닫고 다시 올려 주세요.</p>' : ''}
                 <p class="text-[12px] font-bold text-amber-900 bg-amber-50 border border-amber-300 rounded-xl px-3 py-2">AI가 읽은 값이에요. 단위가 맞는지 꼭 보세요 (43 → 43만원이 맞으면 '만원', 430 → 43만원이면 '천원').</p>
                 <div class="flex items-center gap-1.5 flex-wrap"><span class="text-[12px] font-bold text-gray-600">표 숫자 단위</span>${['만원', '천원', '원'].map(u => `<button type="button" data-su="${u}" class="h-9 px-3 rounded-lg text-[12px] font-bold border ${u === unit ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-800 border-gray-300'}">${u}</button>`).join('')}<span class="text-[12px] text-gray-500">${escapeHtml(j.date || '')}</span></div>
+                ${imgUrl ? `<div class="rounded-xl border border-gray-200 bg-gray-50 overflow-auto" style="max-height:38vh"><img src="${imgUrl}" alt="올린 정책지" data-szm class="block ${zoom ? '' : 'w-full'}" style="${zoom ? 'width:240%;max-width:none' : ''}"></div><p class="text-[11px] text-gray-500 -mt-1.5">🔍 원본 사진: 두 번 누르면 크게 · 아래 표의 숫자를 눌러 틀린 칸만 고쳐요${edits.size ? ` · <b class="text-indigo-700">고친 칸 ${edits.size}</b>` : ''}</p>` : `<p class="text-[11px] text-gray-500">아래 표의 숫자를 눌러 틀린 칸을 고칠 수 있어요${edits.size ? ` · <b class="text-indigo-700">고친 칸 ${edits.size}</b>` : ''}</p>`}
                 <div class="flex flex-wrap gap-1.5">${P.tiers.map(t => `<button type="button" data-st="${escapeHtml(t.id)}" class="h-9 px-2.5 rounded-lg text-[12px] font-bold border ${t.id === tier ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-800 border-gray-300'}">${escapeHtml(t.name)}</button>`).join('')}</div>
-                ${siseTable(P, tier)}`,
+                ${siseTable(P, tier, 0, true)}`,
                 '<button type="button" data-ss="save" class="w-full h-12 rounded-2xl bg-indigo-600 text-white text-[15px] font-bold">저장 (만원으로 보관)</button>');
+            const close0 = S.close; S.close = () => { if (imgUrl) URL.revokeObjectURL(imgUrl); close0(); };
+            S.sh.addEventListener('dblclick', (e) => { if (e.target.closest('[data-szm]')) { zoom = !zoom; S.draw(); } });
             S.sh.addEventListener('click', async (e) => {
-                const u = e.target.closest('[data-su]'); if (u) { unit = u.dataset.su; P = siseNormalize(j, unit); S.draw(); return; }
+                const u = e.target.closest('[data-su]'); if (u) { unit = u.dataset.su; P = siseNormalize(j, unit); applyEdits(); S.draw(); return; }
                 const t = e.target.closest('[data-st]'); if (t) { tier = t.dataset.st; S.draw(); return; }
+                const ce = e.target.closest('[data-sed]'); if (ce) {   // ✏️ V500 칸 고치기 (만원)
+                    const [ri, f] = ce.dataset.sed.split('|'), r = P.rows[Number(ri)]; if (!r) return;
+                    const cur = siseV(P, r, tier)[f], v = prompt(`${r.model}\n${SISE_F_LAB[f] || f} · ${(P.tiers.find(x => x.id === tier) || {}).name || ''}\n\n금액(만원)을 넣어 주세요 · 비우면 '없음'`, cur === undefined || cur === null ? '' : String(cur));
+                    if (v === null) return;
+                    const n = String(v).trim() === '' ? null : Number(String(v).replace(/[^\d.-]/g, ''));
+                    if (n !== null && !Number.isFinite(n)) return customAlert('숫자로 넣어 주세요 (예: 43 또는 -2.5)');
+                    const tid = (siseV(P, r, tier).tier) || tier;
+                    edits.set([r.model, tid, f].join('\u0001'), n === null ? null : Math.round(n * 10) / 10); applyEdits(); S.draw(); return;
+                }
                 const a = (e.target.closest('[data-ss]') || {}).dataset; if (!a || !a.ss) return;
                 if (a.ss === 'close') return S.close();
                 if (a.ss === 'save') {
-                    const data = { ...P, dealerId: d.id, dealer: d.name, carrier: d.carrier || '', date: String(j.date || '').slice(0, 40), src, at: new Date().toISOString(), by: getStaffName() || '' };
-                    try { await setDoc(doc(db, 'sise_policy', d.id), data); siseCache = siseCache || {}; siseCache[d.id] = data; S.close(); siseRender(); stockToast(`📊 ${d.name} 정책표를 보관했어요`); }
-                    catch (err) { customAlert(koreanError(err, '저장')); }
+                    if (saving) return; saving = true;
+                    const prev = (siseCache || {})[d.id], at = new Date().toISOString(), chg = siseDiff(prev, P);   // 📈 V500 바로 전 정책표와 비교
+                    showUploadToast('📊 저장하는 중…');
+                    const orig = await siseOrigUpload(d, file, kind);   // 🖼 V500 원본 보관 (실패해도 저장은 계속)
+                    hideUploadToast();
+                    const hist = [{ at, by: getStaffName() || '', src, n: chg ? chg.n : 0, ...(orig ? { orig: [orig] } : {}) }, ...((prev && Array.isArray(prev.hist)) ? prev.hist : (prev && prev.at ? [{ at: prev.at, by: prev.by || '', src: prev.src || '', ...(Array.isArray(prev.orig) ? { orig: prev.orig } : {}) }] : []))].slice(0, 30);
+                    const data = { ...P, dealerId: d.id, dealer: d.name, carrier: d.carrier || '', date: String(j.date || '').slice(0, 40), src, at, by: getStaffName() || '', hist, ...(chg ? { chg } : {}), ...(orig ? { orig: [orig] } : {}) };
+                    try { await setDoc(doc(db, 'sise_policy', d.id), data); siseCache = siseCache || {}; siseCache[d.id] = data; S.close(); siseRender(); try { polRender(); } catch (er) { /* 무시 */ } stockToast(`📊 ${d.name} 정책표를 보관했어요${chg && chg.n ? ` · 바뀐 칸 ${chg.n}` : ''}${file && driveMode() !== 'off' && !orig ? ' · ⚠ 원본 보관 실패' : ''}`); }
+                    catch (err) { saving = false; customAlert(koreanError(err, '저장')); }
                 }
             });
         }
@@ -31427,7 +31609,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V499';
+        const APP_VER = 'V500';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -31435,6 +31617,11 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V500', d: '2026-12-04', items: [
+                ['📱 폰플레이스 정책 앱 (1단계): 설정 → 거래처 정책표 [📱 정책 앱으로 보기] · 홈 화면 아이콘은 policy.html에서 추가 · 오늘 들어온 정책지 현황 · 어제보다 바뀐 것(▲▼) · 대리점별 원본', 'a'],
+                ['📈 정책표를 저장할 때 바로 전 정책표와 비교해 바뀐 칸 · 새 기종 · 빠진 기종을 보관 (V500부터 올리는 것)', 'a'],
+                ['🖼 정책표 확인할 때 올린 사진을 위에 같이 보여주고, 표의 숫자를 눌러 틀린 칸만 고칠 수 있어요 · 원본 사진 · 엑셀은 구글 드라이브 \'강CRM 서류/정책지/날짜 거래처\'에 보관', 'a']
+            ] },
             { v: 'V499', d: '2026-12-02', items: [
                 ['💳 선불 요금제 고객(요금제 이름에 \'선불\')은 고객 목록 · 고객 정보 위에 [선불] 표시', 'a']
             ] },
