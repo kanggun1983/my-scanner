@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V507">
+    <link rel="stylesheet" href="crm.css?v=V508">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -12134,7 +12134,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
         }
         ['modalCarrier', 'modalCombinationOnly'].forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener('change', () => { try { mdCmbRender(); } catch (e) { /* 무시 */ } }); });   // 🤝 V502 통신사 · 결합 이름을 바꾸면 버튼도
         document.addEventListener('click', (e) => {   // 🤝 V502 결합 버튼 (세 화면 공통) · 고객카드 수정의 온가족 버튼
-            const cb = e.target.closest('[data-cmb-src]'), ob = e.target.closest('[data-onf-src="md"]'); if (!cb && !ob) return;
+            const cb = e.target.closest('button[data-cmb-src]'), ob = e.target.closest('button[data-onf-src="md"]'); if (!cb && !ob) return;   // 🩹 V508 버튼만 (총액결합 가족 월정액 칸을 누르면 결합이 지워지던 것)
             const C = cmbCtx(cb ? cb.dataset.cmbSrc : 'md'); if (!C) return;
             let name, amt, warn = '';
             if (cb) ({ name, amt, warn } = cmbPick(cb, C.text, C.fee, C.plan));
@@ -24019,7 +24019,8 @@ familyStr + `\n` +
         // 🔗 합친 거래처 (V203): 예전 이름 → 지금 이름 (재고표에 예전 이름이 나와도 · 개통등록 거래처 찾기도)
         function stockAliasMap(list) { const m = new Map(); (Array.isArray(list) ? list : []).forEach(a => { if (a && a.from && a.to && stockKey(a.from) !== stockKey(a.to)) m.set(stockKey(a.from), String(a.to)); }); return m; }
         function stockCanon(name) { const t = stockAliasMap(stockData && stockData.aliases).get(stockKey(name)); return t || String(name || '').trim(); }
-        function stockFind(serial, sts = ['재고']) { return stockItems().filter(x => stockIsDev(x) && sts.includes(stockSt(x)) && stockSerialMatch(x.serial, serial)); }
+        function stockFind(serial, sts = ['재고']) { return (Array.isArray(stockData.items) ? stockData.items : []).filter(x => x && x.id && stockIsDev(x) && sts.includes(stockSt(x)) && stockSerialMatch(x.serial, serial)); }   // 🩹 V508 일련번호는 매장 상관없이 찾기 (다른 매장 재고를 개통해도 재고에서 빠지고 · '입고 누락'으로 또 넣지 않게) · 재고 확인(실사)은 그 매장 목록으로 따로 거름
+        function stockShopTag(x) { return multiShop() && x && curShop() !== 'all' && stockShopOf(x) !== curShop() ? ` · 🏬 ${shopName(stockShopOf(x))} 재고` : ''; }
         // 🧹 V288 재고에서 뺀 이유 · 📜 단말마다 변동 기록 (최근 6개)
         const STOCK_REASON = { ret: '📦 거래처 반납', move: '🔁 다른 매장 이동', bad: '⚠️ 불량 · 교품', lost: '❓ 분실', etc: '🧹 기타' };
         const STOCK_LOG_MAX = 6, STOCK_LOG_LAB = { in: '넣음', edit: '고침', qty: '수량', sold: '개통', out: '뺌', back: '재고로' };
@@ -25064,7 +25065,7 @@ familyStr + `\n` +
             const el = document.getElementById('ar-serial'), note = document.getElementById('ar-stock-note');
             if (!el || !note) return;
             const v = stockNorm(el.value), show = (tone, html) => { note.className = `col-span-2 text-xs font-bold rounded-lg px-2.5 py-1.5 leading-relaxed border ${tone}`; note.innerHTML = html; };
-            if (v.length < 5 || !stockItems().length) { arStockHit = null; note.className = 'col-span-2 hidden'; return; }
+            if (v.length < 5 || !(Array.isArray(stockData.items) && stockData.items.length)) { arStockHit = null; /* 🩹 V508 다른 매장 재고도 */ note.className = 'col-span-2 hidden'; return; }
             const hits = stockFind(v), exact = hits.find(h => stockNorm(h.serial) === v);
             const it = exact || (hits.length === 1 ? hits[0] : null);
             if (it) {
@@ -25075,7 +25076,7 @@ familyStr + `\n` +
                 if (stockNorm(it.serial).length > v.length) el.value = it.serial;   // 끝자리만 쳤으면 재고에 적힌 번호로 채움
                 arStockSetDealer(it.dealer);
                 try { arActSync(); } catch (err) { /* 무시 */ }
-                show('bg-teal-50 border-teal-200 text-teal-900', `📦 재고에서 찾았어요 · <b>${escapeHtml(it.dealer)}</b> · ${escapeHtml(it.model)} ${escapeHtml(it.color)} · ${escapeHtml(it.serial)}<br><span class="font-medium text-teal-800">저장하면 이 단말은 재고에서 '개통'으로 빠져요.</span>`);
+                show('bg-teal-50 border-teal-200 text-teal-900', `📦 재고에서 찾았어요${escapeHtml(stockShopTag(it))} · <b>${escapeHtml(it.dealer)}</b> · ${escapeHtml(it.model)} ${escapeHtml(it.color)} · ${escapeHtml(it.serial)}<br><span class="font-medium text-teal-800">저장하면 이 단말은 재고에서 '개통'으로 빠져요.</span>`);
                 arStockSync(); arRecalc();
                 return;
             }
@@ -25552,7 +25553,7 @@ familyStr + `\n` +
         function bcStockHits(c, sts = ['재고']) { return bcCodeOk(c) ? stockFind(c.text, sts) : []; }
         function bcStockNote(c) {
             const h = bcStockHits(c);
-            if (h.length === 1) return `<span class="text-teal-700">📦 재고 · ${escapeHtml(h[0].dealer)} ${escapeHtml(h[0].model)} ${escapeHtml(h[0].color)}${stockNorm(h[0].serial) !== stockNorm(c.text) ? ` · ${escapeHtml(h[0].serial)}` : ''}</span>`;
+            if (h.length === 1) return `<span class="text-teal-700">📦 재고${escapeHtml(stockShopTag(h[0]))} · ${escapeHtml(h[0].dealer)} ${escapeHtml(h[0].model)} ${escapeHtml(h[0].color)}${stockNorm(h[0].serial) !== stockNorm(c.text) ? ` · ${escapeHtml(h[0].serial)}` : ''}</span>`;
             if (h.length > 1) return `<span class="text-amber-700">📦 끝자리가 같은 재고 ${h.length}대</span>`;
             const sd = bcStockHits(c, ['개통', '정리']);
             if (sd.length) return `<span class="text-amber-700">⚠ ${stockSt(sd[0]) === '개통' ? '이미 개통됨' : '정리됨'} · ${escapeHtml(sd[0].model)}${sd[0].to ? ' → ' + escapeHtml(sd[0].to) : ''}</span>`;
@@ -31859,7 +31860,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V507';
+        const APP_VER = 'V508';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -31867,6 +31868,10 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V508', d: '2026-12-06', items: [
+                ['🩹 KT 총액결합 \'가족 월정액\' 칸을 누르기만 해도 결합 이름 · 할인이 지워지던 것 고침', 'm'],
+                ['🩹 매장을 골라 둔 채 다른 매장 재고 단말을 개통하면 재고를 못 찾던 것 고침 (일련번호는 매장 상관없이 찾고 \'🏬 ○○ 재고\'라고 알려 줘요 · 입고 누락으로 또 넣지 않게)', 'm'],
+            ] },
             { v: 'V507', d: '2026-12-05', items: [
                 ['🗒 메모도 매장별 · 직원별: 메모 화면 위 [🏬 전체 ▾]로 매장 고르기 (고객 · 재고 화면과 같이 바뀜) · [👤 모든 직원 ▾]로 쓴 사람 메모만 · 전체로 보면 메모마다 매장 이름', 'a'],
                 ['🗒 새 메모에 \'어느 매장\' 고르기 (매장 같이 보기일 때)', 'a'],
