@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V508">
+    <link rel="stylesheet" href="crm.css?v=V509">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -11974,7 +11974,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
         function combDetail(text, cur, fee, plan, newFee, newPlan) {
             cur = Number(cur) || 0; fee = Number(fee) || 0; newFee = Number(newFee) || 0;
             let tier = onfTier(text);
-            if (tier === null) { const cp = cmbParse(text); if (cp && cp.type === 'kttotal') { if (!(cp.sum > 0) || !(newFee > 0)) return { amt: cur, how: 'fixed' }; if (fee > 0 && cp.sum >= fee) cp.sum = cp.sum - fee + newFee; }   /* 🤝 V503 총액: 내 요금이 바뀐 만큼 합계도 */ if (cp && newFee > 0) { const r = cmbAmt(cp, newFee, newPlan || plan); return { amt: r.amt, how: 'cmb', warn: r.warn || '', label: r.label || '' }; } return { amt: cur, how: 'fixed' }; }   // 🤝 V502 다른 결합도 규칙대로
+            if (tier === null) { const cp = cmbParse(text); if (cp && cp.type === 'kttotal') { if (!(cp.sum > 0) || !(newFee > 0)) return { amt: cur, how: 'fixed' }; if (fee > 0 && cp.sum >= fee) cp.sum = cp.sum - fee + newFee; }   /* 🤝 V503 총액: 내 요금이 바뀐 만큼 합계도 */ if (cp && !cp.g && newFee > 0) { const r = cmbAmt(cp, newFee, newPlan || plan); return { amt: r.amt, how: 'cmb', warn: r.warn || '', label: r.label || '' }; } return { amt: cur, how: 'fixed' }; }   // 🤝 V502 다른 결합도 규칙대로
             if (!(newFee > 0)) return { amt: cur, how: 'fixed' };
             let tv = onfTvOf(text);
             if (tier) { if (!tv && fee > 0) { const res = cur - onfAmt(fee, onfRate(tier, plan)); if (res === 2200 || res === 1100) tv = res; } }
@@ -12010,14 +12010,15 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
         function cmbParse(text) {
             const t = String(text || '').replace(/\s/g, ''); if (!t || /온가족/.test(t)) return null;
             const num = (re, d) => { const m = t.match(re); return m ? Number(m[1]) : d; };
-            if (/요즘가족/.test(t)) return { type: 'yozm', lines: Math.min(5, Math.max(1, num(/(\d)회선/, 2))), net: /기가라이트|500M/i.test(t) ? 'lite' : (/광랜|100M/i.test(t) ? 'lan' : (/기가인터넷|기가\+?|1G/i.test(t.replace(/요즘가족결합/, '')) ? 'giga' : 'none')) };
+            const g = (re) => !re.test(t);   // 🩹 V509 손으로 적은 이름에 회선 · 인원이 없으면 짐작(g) → 요금제를 바꿔도 적어 둔 금액 그대로
+            if (/요즘가족/.test(t)) return { type: 'yozm', g: g(/\d회선/), lines: Math.min(5, Math.max(1, num(/(\d)회선/, 2))), net: /기가라이트|500M/i.test(t) ? 'lite' : (/광랜|100M/i.test(t) ? 'lan' : (/기가인터넷|기가\+?|1G/i.test(t.replace(/요즘가족결합/, '')) ? 'giga' : 'none')) };
             if (/총액결합/.test(t)) { const m = t.match(/합계([\d,]+)/); return { type: 'kttotal', lines: Math.min(10, Math.max(2, num(/(\d+)회선/, 2))), sum: m ? Number(m[1].replace(/,/g, '')) : 0, split: /동일/.test(t) ? 'eq' : (/지정\(다른/.test(t) ? 'other' : (/지정/.test(t) ? 'pick' : 'contrib')), slim: /슬림/.test(t), term: num(/([123])년약정/, 3) }; }   // 🤝 V503
             if (/프리미엄싱글|싱글결합/.test(t)) return { type: 'ktsingle', keep: /유지/.test(t) };
             if (/프리미엄가족|프리미엄결합/.test(t)) return { type: 'ktprem', keep: /유지/.test(t) };
             if (/우리가족무선/.test(t)) return { type: 'ktwoori' };
             const prem = /프리미엄요금할인/.test(t), sig = /시그니처가족|130가족/.test(t), sigOld = sig && /기존33|33,?000/.test(t);   // 🤝 V504 LG 프리미엄 요금할인 (85,000원 이상 · 월 5,250) · 시그니처(플러스플랜130) 가족할인 (자녀 회선 · 월 15,000)
-            if (/참쉬운/.test(t)) return { type: 'lgeasy', lines: Math.min(4, Math.max(1, num(/(\d+)회선/, 2))), prem, sig: sig && !sigOld, sigOld };
-            if (/투게더/.test(t)) return { type: 'lgtog', ppl: Math.min(4, Math.max(2, num(/(\d)~?\d?인/, 2))), youth: /청소년/.test(t), prem, sig: sig && !sigOld, sigOld };
+            if (/참쉬운/.test(t)) return { type: 'lgeasy', g: g(/\d+회선/), lines: Math.min(4, Math.max(1, num(/(\d+)회선/, 2))), prem, sig: sig && !sigOld, sigOld };
+            if (/투게더/.test(t)) return { type: 'lgtog', g: g(/\d~?\d?인/), ppl: Math.min(4, Math.max(2, num(/(\d)~?\d?인/, 2))), youth: /청소년/.test(t), prem, sig: sig && !sigOld, sigOld };
             if (prem || sig) return { type: 'lgprem', prem, sig: sig && !sigOld, sigOld };
             return null;
         }
@@ -23915,7 +23916,7 @@ familyStr + `\n` +
                     <div class="flex items-center justify-between"><b class="text-[17px]">${old ? '메모 고치기' : '새 메모'}</b><button type="button" data-mx class="w-10 h-10 text-gray-500 text-xl" aria-label="닫기">✕</button></div>
                     <textarea id="memoTa" rows="4" maxlength="500" placeholder="예) 금요일까지 유심 주문 · 화요일 정책 바뀜" class="memo-ta" style="background:${MEMO_COLORS[st.color]}">${escapeHtml(st.text)}</textarea>
                     <p class="memo-lab">색깔</p><div class="flex gap-2">${Object.keys(MEMO_COLORS).map(k => `<button type="button" data-mc="${k}" class="memo-dot${st.color === k ? ' on' : ''}" style="background:${MEMO_COLORS[k]}" aria-label="색 ${k}" aria-pressed="${st.color === k}"></button>`).join('')}</div>
-                    <p class="memo-lab">누가 볼까요</p><div class="flex gap-2">${[['shop', '매장 같이 보기'], ['me', '나만 보기']].map(([k, l]) => `<button type="button" data-ms="${k}" class="memo-opt${st.scope === k ? ' on' : ''}">${l}</button>`).join('')}</div>${multiShop() && st.scope !== 'me' ? `<p class="memo-lab">어느 매장</p><div class="flex flex-wrap gap-2">${shopList().map(x => `<button type="button" data-msh="${escapeHtml(x.id)}" class="memo-opt${st.shopId === x.id ? ' on' : ''}">🏬 ${escapeHtml(x.name)}</button>`).join('')}</div>` : ''}
+                    <p class="memo-lab">누가 볼까요</p><div class="flex gap-2">${[['shop', '매장 같이 보기'], ['me', '나만 보기']].map(([k, l]) => `<button type="button" data-ms="${k}" class="memo-opt${st.scope === k ? ' on' : ''}">${l}</button>`).join('')}</div>${multiShop() && canAllShops() && st.scope !== 'me' ? `<p class="memo-lab">어느 매장</p><div class="flex flex-wrap gap-2">${shopList().map(x => `<button type="button" data-msh="${escapeHtml(x.id)}" class="memo-opt${st.shopId === x.id ? ' on' : ''}">🏬 ${escapeHtml(x.name)}</button>`).join('')}</div>` : ''}
                     <p class="memo-lab">더 하기 (선택)</p>
                     <div class="flex flex-wrap gap-2"><button type="button" data-mp class="memo-opt${st.pinned ? ' on' : ''}"><i class="fa-solid fa-thumbtack"></i> 맨 위에 고정</button>
                         <label class="memo-opt" style="gap:6px"><i class="fa-regular fa-bell"></i> 알림 날짜 <input type="date" id="memoRem" value="${escapeHtml(st.remind)}" class="bg-transparent text-[13px] w-[128px]"></label></div>
@@ -24737,7 +24738,7 @@ familyStr + `\n` +
         stEl.querySelector('#stSave').onclick = () => (stMode === 'import' ? stockSaveImport() : stockSaveEdit());
         const stCls = 'w-full h-11 px-3 border border-gray-300 rounded-xl text-[15px] text-gray-900 bg-white';
         function openStockEdit(id) {
-            const it = id ? stockItems().find(x => x.id === id) : null;
+            const it = id ? (Array.isArray(stockData.items) ? stockData.items : []).find(x => x && x.id === id) || null : null;   // 🩹 V509 다른 매장 재고도 열기 (바코드로 찾았을 때)
             stEditId = it ? it.id : '';
             document.getElementById('stTitle').textContent = it ? '재고 고치기' : '재고 직접 넣기';
             document.getElementById('stSaveLabel').textContent = '저장';
@@ -24807,7 +24808,7 @@ familyStr + `\n` +
                 const snL = kind === '유심' ? [...new Set(v('st-usimsn').split(/[\n,]+/).map(usimSn).filter(x => x.length >= 8))] : [];   // ✍️ V294 유심 번호 손으로
                 if (stEditId) {
                     if (kind === '유심') {   // 번호를 고치면 수량도 그만큼 (수량 칸을 직접 바꿨으면 그 숫자)
-                        const it0 = stockItems().find(x => x.id === stEditId) || {}, old = it0.serials || [], q0 = Number(it0.qty) || 0, qIn = base.qty;
+                        const it0 = (stockData.items || []).find(x => x && x.id === stEditId) || {}, old = it0.serials || [], q0 = Number(it0.qty) || 0, qIn = base.qty;
                         const others = new Set(stockItems().filter(x => !stockIsDev(x) && x.id !== stEditId).flatMap(x => x.serials || [])), dupU = snL.filter(x => others.has(x)), keep = snL.filter(x => !others.has(x));
                         base.serials = keep; base.qty = Math.max(qIn !== q0 ? qIn : q0 + keep.length - old.length, 0);
                         if (dupU.length) customAlert(`다른 유심 재고에 이미 있는 번호는 뺐어요: ${dupU.slice(0, 5).join(', ')}`);
@@ -25604,7 +25605,7 @@ familyStr + `\n` +
             if (hits.length) {
                 stockFilter = it && stockSt(it) === '개통' ? '__sold' : it && stockSt(it) === '정리' ? '__clean' : '';
                 stockQuery = v; if (se) se.value = v; renderStock();
-                if (it && stockSt(it) === '재고') openStockEdit(it.id);   // 바로 열기 (고치기 · 재고에서 빼기)
+                if (it && stockSt(it) === '재고') { openStockEdit(it.id); if (stockShopTag(it)) stockToast(`🏬 ${shopName(stockShopOf(it))} 재고예요`); }   // 바로 열기 (고치기 · 재고에서 빼기) · 🩹 V509 다른 매장 재고면 알려 줌
                 else if (it) stockToast(`${stockSt(it) === '개통' ? '✅ 이미 개통된 단말' : '🧹 정리된 단말'} · ${it.model} ${it.to || ''}`);
                 else stockToast(`끝자리가 같은 재고 ${hits.length}대`);
                 return;
@@ -26728,7 +26729,7 @@ familyStr + `\n` +
         gdEl.querySelector('#gdDraft').onclick = () => gdSaveDraft();
         function gdRender() {
             const top = gdEl.querySelector('#gdBody').scrollTop;
-            try { const p = gd && gd.plan, cp = p && cmbParse(p.combName); if (cp && gdNum(p.fee) > 0) { const v = cmbAmt(cp, gdNum(p.fee), p.name).amt; if (v !== gdNum(p.comb)) p.comb = v; } } catch (e) { /* 🤝 V502 */ }
+            try { const p = gd && gd.plan, cp = p && cmbParse(p.combName); if (cp && !cp.g && !(cp.type === 'kttotal' && !(cp.sum > 0)) && gdNum(p.fee) > 0) { const v = cmbAmt(cp, gdNum(p.fee), p.name).amt; if (v !== gdNum(p.comb)) p.comb = v; } } catch (e) { /* 🤝 V502 */ }
             try { const p = gd && gd.plan; if (p && onfTier(p.combName)) { const v = onfAmt(gdNum(p.fee), onfRate(onfTier(p.combName), p.name)) + onfTvOf(p.combName); if (gdNum(p.fee) > 0 && v !== gdNum(p.comb)) p.comb = v; } } catch (e) { /* 🤝 V501 월정액 · 요금제를 바꾸면 온가족할인도 다시 */ }
             if (gdStage === 'edit') gdRenderEdit();
             else if (gdStage === 'sign') gdRenderSign();
@@ -31860,7 +31861,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V508';
+        const APP_VER = 'V509';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -31868,6 +31869,11 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V509', d: '2026-12-06', items: [
+                ['🩹 손으로 적은 결합 이름(예: \'투게더 결합\' · \'KT 총액결합\')에 인원 · 회선 · 가족 합계가 없으면, 요금제를 바꿔도 적어 둔 결합 할인 금액을 그대로 둬요 (예전엔 2인 · 0원으로 바뀔 수 있었음)', 'm'],
+                ['🩹 재고 화면 바코드로 다른 매장 재고 단말을 찍으면 \'재고 직접 넣기\' 빈 창이 뜨던 것 고침 → 그 단말이 열리고 \'🏬 ○○ 재고예요\'라고 알려 줘요', 'm'],
+                ['🩹 자기 매장만 보는 직원은 새 메모에 \'어느 매장\' 고르기가 안 나와요 (다른 매장으로 저장하면 내 화면에서 사라지던 것)', 'm'],
+            ] },
             { v: 'V508', d: '2026-12-06', items: [
                 ['🩹 KT 총액결합 \'가족 월정액\' 칸을 누르기만 해도 결합 이름 · 할인이 지워지던 것 고침', 'm'],
                 ['🩹 매장을 골라 둔 채 다른 매장 재고 단말을 개통하면 재고를 못 찾던 것 고침 (일련번호는 매장 상관없이 찾고 \'🏬 ○○ 재고\'라고 알려 줘요 · 입고 누락으로 또 넣지 않게)', 'm'],
