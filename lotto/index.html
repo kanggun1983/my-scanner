@@ -143,6 +143,7 @@ details summary{cursor:pointer;font-size:13px;color:var(--ink2);margin-top:8px}
       </div>
       <div id="checkOut" style="margin-top:10px"></div>
     </div>
+    <div class="note">이 앱은 동행복권 공식 앱이 아니에요. 당첨번호는 공개 자료를 모은 것이라 틀릴 수 있으니, 정확한 결과는 동행복권에서 확인하세요.</div>
   </section>
 
   <!-- 2. 명당 -->
@@ -164,10 +165,10 @@ details summary{cursor:pointer;font-size:13px;color:var(--ink2);margin-top:8px}
   <!-- 3. 번호 생성 -->
   <section class="page" id="p-gen">
     <div class="card">
-      <h2>추천번호 만들기</h2>
+      <h2>통계로 번호 추천받기</h2>
       <div class="seg" id="modeSeg">
-        <button data-m="smart" class="on">AI 균형</button>
-        <button data-m="hot">많이 나온</button>
+        <button data-m="smart" class="on">AI 통계</button>
+        <button data-m="hot">자주 나온</button>
         <button data-m="cold">안 나온</button>
         <button data-m="random">완전 랜덤</button>
       </div>
@@ -490,9 +491,9 @@ function passFilters(a, prev){
 
 /* ================= 3. 번호 생성 ================= */
 const MODES = {
-  smart: '역대 1~최신회 출현 빈도, 최근 30회 흐름, 오래 안 나온 번호를 섞어 가중치를 매기고, 역대 1등 번호 대부분이 가진 패턴(합계·홀짝·고저·연속번호·AC값)에 맞는 조합만 골라요.',
-  hot: '최근 30회 동안 자주 나온 “뜨거운” 번호에 가중치를 크게 줘서 뽑아요. 기본 패턴 필터도 적용해요.',
-  cold: '오랫동안 안 나온 “차가운” 번호에 가중치를 크게 줘서 뽑아요. 기본 패턴 필터도 적용해요.',
+  smart: '역대 당첨번호를 통계로 분석해 추천해요. 번호별 출현 횟수, 최근 30회 흐름, 오래 안 나온 번호에 점수를 매기고, 역대 1등 번호에 흔한 패턴(합계·홀짝·고저·연속번호·AC값)에 맞는 조합만 골라요.',
+  hot: '최근 30회 동안 자주 나온 번호에 점수를 더 줘서 뽑아요. 기본 패턴 조건도 함께 적용해요.',
+  cold: '오랫동안 안 나온 번호에 점수를 더 줘서 뽑아요. 기본 패턴 조건도 함께 적용해요.',
   random: '아무 조건 없이 1~45에서 6개를 공평하게 뽑아요. 판매점 ‘자동’과 똑같은 방식이에요.'
 };
 let mode = 'smart';
@@ -533,7 +534,7 @@ function generate(count){
       const a = weightedPick(w, 6, fixed, banned);
       if (PAST.has(a.join(','))) continue;
       if (out.some(o => o.filter(n => a.includes(n)).length > Math.max(3, fixed.length))) continue;
-      // AI 균형: 생일(1~31)에만 몰린 조합은 남들도 많이 골라 당첨금을 나누기 쉬우니 32 이상 1개 이상
+      // AI 통계: 생일(1~31)에만 몰린 조합은 남들도 많이 골라 당첨금을 나누기 쉬우니 32 이상 1개 이상
       if (mode === 'random' || (passFilters(a, prev) && (mode !== 'smart' || a.some(n => n > 31)))) { best = a; break; }
       if (!best) best = a; // 조건이 너무 빡빡하면 가장 처음 것이라도
     }
@@ -549,12 +550,13 @@ let lastGames = [];
 function renderGames(){
   if (!lastGames.length) return;
   const saved = getSaved().map(s => s.nums.join(','));
-  $('#genOut').innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:4px"><h2 style="margin:0">${latest().no+1}회 추천번호</h2><span class="muted">${{smart:'AI 균형',hot:'많이 나온',cold:'안 나온',random:'완전 랜덤'}[mode]}</span></div>` +
+  $('#genOut').innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:4px"><h2 style="margin:0">${latest().no+1}회 추천번호</h2><span class="muted">${{smart:'AI 통계 추천',hot:'자주 나온 번호',cold:'안 나온 번호',random:'완전 랜덤'}[mode]}</span></div>` +
     lastGames.map((a,i) => `<div class="game">
       <span class="lab">${'ABCDEFGHIJ'[i]}</span>
       <div><div class="balls">${a.map(n=>ball(n,true)).join('')}</div><div class="meta">${gameMeta(a)}</div></div>
       <button class="save${saved.includes(a.join(','))?' on':''}" data-i="${i}" aria-label="저장">${saved.includes(a.join(','))?'★':'☆'}</button>
     </div>`).join('') +
+    `<div class="muted" style="margin-top:8px;font-size:12px">재미로 즐기는 통계 추천이에요. 당첨을 보장하지 않아요.</div>` +
     `<div class="row" style="margin-top:10px;gap:8px"><button class="btn ghost" id="copyGames" style="flex:1">번호 복사</button><button class="btn ghost" id="saveAll" style="flex:1">모두 저장</button></div>`;
 }
 $('#genGo').onclick = () => { lastGames = generate(+$('#gameCount').value); renderGames(); };
@@ -563,7 +565,7 @@ $('#genOut').addEventListener('click', e => {
   if (s){ toggleSave(lastGames[+s.dataset.i]); renderGames(); return; }
   if (e.target.id === 'saveAll'){ lastGames.forEach(a => { if (!isSaved(a)) toggleSave(a); }); renderGames(); }
   if (e.target.id === 'copyGames'){
-    const txt = `[로또명당 ${latest().no+1}회 추천]\n` + lastGames.map((a,i)=>`${'ABCDEFGHIJ'[i]}: ${a.join(', ')}`).join('\n');
+    const txt = `[로또명당 ${latest().no+1}회 통계 추천번호]\n` + lastGames.map((a,i)=>`${'ABCDEFGHIJ'[i]}: ${a.join(', ')}`).join('\n') + '\n(재미로 즐기는 추천이며 당첨을 보장하지 않아요)';
     (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => alert('복사했어요!'), () => prompt('아래 내용을 복사하세요', txt));
   }
 });
@@ -612,8 +614,12 @@ function renderProbNote(){
   // 무작위 조합 중 필터 통과 비율 (표본)
   let ok = 0; const T = 20000, prev = latest().nums;
   for (let t=0;t<T;t++){ const p=[]; while(p.length<6){ const n=1+Math.floor(Math.random()*45); if(!p.includes(n)) p.push(n);} p.sort((a,b)=>a-b); if (passFilters(p, prev)) ok++; }
-  $('#probNote').innerHTML = `<b>꼭 알아 두세요.</b> 로또는 매번 공 45개 중 6개를 새로 뽑기 때문에, 어떤 조합이든 1등 확률은 똑같이 <b>8,145,060분의 1</b>이에요. 지난 기록이 다음 추첨을 바꾸지는 못해요.<br><br>
-  ‘AI 균형’은 역대 ${DRAWS.length}회 중 <b>${Math.round(pass/DRAWS.length*100)}%</b>가 가진 흔한 패턴(합계 ${SUM_LO}~${SUM_HI}, 홀짝·고저 2:4~4:2, 3연속 없음, AC 7 이상 등)에 맞는 조합만 골라요. 무작위 조합은 이 패턴을 약 ${Math.round(ok/T*100)}% 만족해요. 또 사람들이 많이 고르는 생일 번호 몰림·연속 번호·지난 1등 조합을 피하니, 혹시 당첨되면 <b>당첨금을 나눌 사람이 적을</b> 가능성이 커져요. 재미로 즐기고, 정해 둔 금액 안에서만 사세요.`;
+  $('#probNote').innerHTML = `<b>꼭 알아 두세요</b><br>
+  · 로또는 매번 공 45개 중 6개를 새로 뽑아요. 어떤 번호 조합이든 1등 확률은 똑같이 <b>8,145,060분의 1</b>이고, 지난 당첨 기록이 다음 추첨 결과에 영향을 주지 않아요.<br>
+  · 이 앱의 추천번호는 당첨을 예측하거나 당첨 확률을 높이지 않아요. 역대 당첨번호 통계를 재미로 보여 주는 기능이에요.<br>
+  · ‘AI 통계’는 역대 ${DRAWS.length}회 중 ${Math.round(pass/DRAWS.length*100)}%가 가진 흔한 패턴(합계 ${SUM_LO}~${SUM_HI}, 홀짝·고저 2:4~4:2, 3연속 없음, AC 7 이상 등)에 맞는 조합을 골라요. 무작위로 뽑은 조합도 약 ${Math.round(ok/T*100)}%는 이 패턴에 맞아요. 사람들이 많이 고르는 생일 번호(1~31)만으로 된 조합, 연속 번호, 지난 1등 조합은 피해요. 그래서 혹시 당첨되면 당첨금을 나눌 사람이 적을 수는 있지만, 당첨 확률 자체는 같아요.<br>
+  · 복권은 만 19세 이상만 살 수 있어요. 정해 둔 금액 안에서만 즐기세요.<br>
+  · 이 앱은 동행복권 공식 앱이 아니에요. 정확한 당첨번호와 당첨금은 동행복권에서 확인하세요.`;
 }
 
 /* ================= 4. 통계 ================= */
