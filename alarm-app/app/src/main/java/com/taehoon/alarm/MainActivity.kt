@@ -297,12 +297,12 @@ class MainActivity : AppCompatActivity() {
                         else -> c(R.color.text3)
                     }
                 )
-            }, cellParams(dp(30)))
+            }, cellParams(dp(24)))
         }
         val off = prefs.offDays(shownMonth)
         val firstDow = shownMonth.atDay(1).dayOfWeek.value % 7 // 일요일 = 0
         val today = LocalDate.now()
-        repeat(firstDow) { calendar.addView(View(this), cellParams(dp(56))) }
+        repeat(firstDow) { calendar.addView(View(this), cellParams(dp(46))) }
         for (d in 1..shownMonth.lengthOfMonth()) {
             val date = shownMonth.atDay(d)
             val isOff = d in off
@@ -323,7 +323,7 @@ class MainActivity : AppCompatActivity() {
                 val num = TextView(this@MainActivity).apply {
                     text = "$d"
                     gravity = Gravity.CENTER
-                    textSize = 15f
+                    textSize = 14f
                     setTypeface(typeface, if (date == today || isOff) Typeface.BOLD else Typeface.NORMAL)
                     setTextColor(
                         when {
@@ -339,7 +339,7 @@ class MainActivity : AppCompatActivity() {
                             setColor(c(R.color.text1))
                         }
                         setTextColor(Color.WHITE)
-                        val s = dp(26)
+                        val s = dp(24)
                         layoutParams = LinearLayout.LayoutParams(s, s)
                     }
                 }
@@ -347,7 +347,7 @@ class MainActivity : AppCompatActivity() {
                 addView(TextView(this@MainActivity).apply {
                     text = sub
                     gravity = Gravity.CENTER
-                    textSize = 10.5f
+                    textSize = 10f
                     setTextColor(
                         when {
                             isOff -> c(R.color.blue)
@@ -355,7 +355,7 @@ class MainActivity : AppCompatActivity() {
                             else -> c(R.color.text3)
                         }
                     )
-                    setPadding(0, dp(2), 0, 0)
+                    setPadding(0, dp(1), 0, 0)
                 })
                 setOnClickListener {
                     val s = prefs.offDays(shownMonth).toMutableSet()
@@ -378,7 +378,7 @@ class MainActivity : AppCompatActivity() {
                     true
                 }
             }
-            calendar.addView(cell, cellParams(dp(56)))
+            calendar.addView(cell, cellParams(dp(46)))
         }
     }
 
@@ -411,7 +411,7 @@ class MainActivity : AppCompatActivity() {
     ).apply {
         width = 0
         height = h
-        setMargins(dp(2), dp(2), dp(2), dp(2))
+        setMargins(dp(2), dp(1), dp(2), dp(1))
     }
 
     // ------------------------------------------------------------ 결과 상자
