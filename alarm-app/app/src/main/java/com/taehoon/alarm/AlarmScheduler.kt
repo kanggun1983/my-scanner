@@ -15,10 +15,12 @@ object AlarmScheduler {
 
     data class Next(val millis: Long, val kind: String)
 
-    /** 그날 알람: (울릴 시각 분, 종류). 울리지 않으면 분이 null. 휴무 > 공휴일 > 출근 순서 */
+    /** 그날 알람: (울릴 시각 분, 종류). 울리지 않으면 분이 null. 휴무 > 공휴일 > 토·일 > 평일 순서 */
     fun dayPlan(p: Prefs, d: LocalDate): Pair<Int?, String> = when {
         p.isOff(d) -> (if (p.offAlarmOn) p.offMinutes else null) to "휴무날 알람"
         p.holidayOn && p.holidayName(d) != null -> p.holidayMinutes to "공휴일 알람"
+        p.satOn && d.dayOfWeek == java.time.DayOfWeek.SATURDAY -> p.satMinutes to "토요일 알람"
+        p.sunOn && d.dayOfWeek == java.time.DayOfWeek.SUNDAY -> p.sunMinutes to "일요일 알람"
         else -> p.workMinutes to "출근 알람"
     }
 

@@ -20,6 +20,8 @@ class AlarmReceiver : BroadcastReceiver() {
                 p.ringKind = when (AlarmScheduler.dayPlan(p, java.time.LocalDate.now()).second) {
                     "휴무날 알람" -> "쉬는 날 알람"
                     "공휴일 알람" -> "공휴일 출근 알람"
+                    "토요일 알람" -> "토요일 출근 알람"
+                    "일요일 알람" -> "일요일 출근 알람"
                     else -> "출근 알람"
                 }
                 p.missedCount = 0

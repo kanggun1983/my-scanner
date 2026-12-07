@@ -14,7 +14,10 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import android.widget.LinearLayout
+import android.widget.NumberPicker
+import android.view.Gravity
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
@@ -27,6 +30,8 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var prefs: Prefs
     private lateinit var offSwitch: MaterialSwitch
     private lateinit var holidaySwitch: MaterialSwitch
+    private lateinit var satSwitch: MaterialSwitch
+    private lateinit var sunSwitch: MaterialSwitch
 
     private val pickSound = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         if (res.resultCode == RESULT_OK) {
@@ -55,6 +60,18 @@ class SettingsActivity : AppCompatActivity() {
 
         offSwitch = findViewById(R.id.offSwitch)
         holidaySwitch = findViewById(R.id.holidaySwitch)
+        satSwitch = findViewById(R.id.satSwitch)
+        sunSwitch = findViewById(R.id.sunSwitch)
+        findViewById<View>(R.id.rowSat).setOnClickListener {
+            if (prefs.satOn) pickTime(Kind.SAT) else satSwitch.isChecked = true
+        }
+        findViewById<View>(R.id.rowSun).setOnClickListener {
+            if (prefs.sunOn) pickTime(Kind.SUN) else sunSwitch.isChecked = true
+        }
+        satSwitch.isChecked = prefs.satOn
+        satSwitch.setOnCheckedChangeListener { _, on -> prefs.satOn = on; changed() }
+        sunSwitch.isChecked = prefs.sunOn
+        sunSwitch.setOnCheckedChangeListener { _, on -> prefs.sunOn = on; changed() }
 
         findViewById<View>(R.id.rowName).setOnClickListener { editName() }
         findViewById<View>(R.id.rowWork).setOnClickListener { pickTime(Kind.WORK) }
@@ -97,6 +114,10 @@ class SettingsActivity : AppCompatActivity() {
     private fun refresh() {
         findViewById<TextView>(R.id.valName).text = prefs.name.ifEmpty { "입력해 주세요" }
         findViewById<TextView>(R.id.valWork).text = korTime(prefs.workMinutes)
+        findViewById<TextView>(R.id.valSat).text =
+            if (prefs.satOn) korTime(prefs.satMinutes) + "에 울려요" else "평일과 같은 시간이에요"
+        findViewById<TextView>(R.id.valSun).text =
+            if (prefs.sunOn) korTime(prefs.sunMinutes) + "에 울려요" else "평일과 같은 시간이에요"
         findViewById<TextView>(R.id.valHoliday).text =
             if (prefs.holidayOn) korTime(prefs.holidayMinutes) + "에 울려요" else "공휴일도 출근 시간과 같아요"
         findViewById<TextView>(R.id.valOff).text =
@@ -123,7 +144,7 @@ class SettingsActivity : AppCompatActivity() {
             setPadding(pad, pad / 2, pad, 0)
             addView(edit)
         }
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle("휴무표에서 찾을 이름")
             .setMessage("휴무표에 적히는 그대로 입력해 주세요")
             .setView(box)
@@ -135,11 +156,13 @@ class SettingsActivity : AppCompatActivity() {
             .show()
     }
 
-    private enum class Kind { WORK, HOLIDAY, OFF }
+    private enum class Kind { WORK, SAT, SUN, HOLIDAY, OFF }
 
     private fun pickTime(kind: Kind) {
         val cur = when (kind) {
             Kind.WORK -> prefs.workMinutes
+            Kind.SAT -> prefs.satMinutes
+            Kind.SUN -> prefs.sunMinutes
             Kind.HOLIDAY -> prefs.holidayMinutes
             Kind.OFF -> prefs.offMinutes
         }
@@ -147,6 +170,8 @@ class SettingsActivity : AppCompatActivity() {
             val v = h * 60 + m
             when (kind) {
                 Kind.WORK -> prefs.workMinutes = v
+                Kind.SAT -> prefs.satMinutes = v
+                Kind.SUN -> prefs.sunMinutes = v
                 Kind.HOLIDAY -> prefs.holidayMinutes = v
                 Kind.OFF -> prefs.offMinutes = v
             }
@@ -156,12 +181,19 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun pickRingMinutes() {
         val opts = intArrayOf(1, 3, 5, 10, 15)
-        val labels = opts.map { "${it}분" }.toTypedArray()
-        AlertDialog.Builder(this)
+        val labels = opts.map { "${it}분" }.toTypedArray<String>() + "직접 정하기"
+        val cur = opts.indexOf(prefs.ringMinutes).let { if (it < 0) opts.size else it }
+        MaterialAlertDialogBuilder(this)
             .setTitle("한 번 울릴 때 몇 분 울릴까요?")
-            .setSingleChoiceItems(labels, opts.indexOf(prefs.ringMinutes)) { d, which ->
-                prefs.ringMinutes = opts[which]
-                refresh(); d.dismiss()
+            .setSingleChoiceItems(labels, cur) { d, which ->
+                d.dismiss()
+                if (which < opts.size) {
+                    prefs.ringMinutes = opts[which]; refresh()
+                } else {
+                    numberDialog("울리는 시간", listOf(Triple("분", 1..30, prefs.ringMinutes))) { v ->
+                        prefs.ringMinutes = v[0]; refresh()
+                    }
+                }
             }
             .setNegativeButton("취소", null)
             .show()
@@ -170,17 +202,72 @@ class SettingsActivity : AppCompatActivity() {
     private fun pickRepeat() {
         // (간격 분, 횟수)
         val opts = listOf(0 to 0, 5 to 3, 5 to 5, 10 to 3, 3 to 5)
-        val labels = opts.map { (g, n) -> if (n == 0) "안 함" else "${g}분 뒤 다시 · 최대 ${n}번" }.toTypedArray()
+        val labels = opts.map { (g, n) -> if (n == 0) "안 함" else "${g}분 뒤 다시 · 최대 ${n}번" }
+            .toTypedArray<String>() + "직접 정하기"
         val cur = if (prefs.repeatMax == 0) 0
         else opts.indexOfFirst { it.first == prefs.repeatGap && it.second == prefs.repeatMax }
-        AlertDialog.Builder(this)
+            .let { if (it < 0) opts.size else it }
+        MaterialAlertDialogBuilder(this)
             .setTitle("못 끄면 다시 울리기")
             .setSingleChoiceItems(labels, cur) { d, which ->
-                val (g, n) = opts[which]
-                if (n > 0) prefs.repeatGap = g
-                prefs.repeatMax = n
-                refresh(); d.dismiss()
+                d.dismiss()
+                if (which < opts.size) {
+                    val (g, n) = opts[which]
+                    if (n > 0) prefs.repeatGap = g
+                    prefs.repeatMax = n
+                    refresh()
+                } else {
+                    numberDialog(
+                        "다시 울리기 직접 정하기",
+                        listOf(
+                            Triple("몇 분 뒤", 1..60, prefs.repeatGap),
+                            Triple("최대 몇 번", 1..20, prefs.repeatMax.coerceAtLeast(1)),
+                        )
+                    ) { v ->
+                        prefs.repeatGap = v[0]; prefs.repeatMax = v[1]; refresh()
+                    }
+                }
             }
+            .setNegativeButton("취소", null)
+            .show()
+    }
+
+    /** 숫자 돌려서 고르는 창. (이름, 범위, 현재값) 목록 */
+    private fun numberDialog(
+        title: String,
+        fields: List<Triple<String, IntRange, Int>>,
+        onOk: (List<Int>) -> Unit,
+    ) {
+        val dp = resources.displayMetrics.density
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding((16 * dp).toInt(), (12 * dp).toInt(), (16 * dp).toInt(), 0)
+        }
+        val pickers = fields.map { (label, range, cur) ->
+            val col = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+            }
+            col.addView(TextView(this).apply {
+                text = label
+                textSize = 14f
+                setTextColor(ContextCompat.getColor(context, R.color.text3))
+            })
+            val np = NumberPicker(this).apply {
+                minValue = range.first
+                maxValue = range.last
+                value = cur.coerceIn(range)
+                wrapSelectorWheel = false
+            }
+            col.addView(np)
+            row.addView(col, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            np
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(title)
+            .setView(row)
+            .setPositiveButton("확인") { _, _ -> onOk(pickers.map { it.value }) }
             .setNegativeButton("취소", null)
             .show()
     }

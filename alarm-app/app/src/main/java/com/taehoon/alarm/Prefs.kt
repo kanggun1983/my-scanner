@@ -41,6 +41,23 @@ class Prefs(context: Context) {
         get() = sp.getInt("hol_min", 9 * 60)
         set(v) = sp.edit().putInt("hol_min", v).apply()
 
+    /** 토요일·일요일 출근 시간 따로 */
+    var satOn: Boolean
+        get() = sp.getBoolean("sat_on", false)
+        set(v) = sp.edit().putBoolean("sat_on", v).apply()
+
+    var satMinutes: Int
+        get() = sp.getInt("sat_min", 9 * 60)
+        set(v) = sp.edit().putInt("sat_min", v).apply()
+
+    var sunOn: Boolean
+        get() = sp.getBoolean("sun_on", false)
+        set(v) = sp.edit().putBoolean("sun_on", v).apply()
+
+    var sunMinutes: Int
+        get() = sp.getInt("sun_min", 9 * 60)
+        set(v) = sp.edit().putInt("sun_min", v).apply()
+
     /** 직접 추가/뺀 공휴일 (yyyy-MM-dd) */
     private var holAdd: Set<String>
         get() = sp.getStringSet("hol_add", emptySet()) ?: emptySet()
