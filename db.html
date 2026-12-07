@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V512">
+    <link rel="stylesheet" href="crm.css?v=V513">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -24989,13 +24989,13 @@ familyStr + `\n` +
         document.getElementById('stockXlsIn').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) stockExcel(f); });
 
         // ── 읽은 재고표 확인 → 저장 (새 것만 추가 · 있던 건 그대로 · 표에 없는 재고는 골라서 정리) ──
-        const STK_IMP_TAG = { new: ['🆕 새', 'bg-emerald-50 text-emerald-800 border-emerald-200'], same: ['✔ 있음', 'bg-gray-50 text-gray-600 border-gray-200'], sold: ['✅ 개통됨', 'bg-amber-50 text-amber-800 border-amber-200'], qty: ['💳 수량', 'bg-indigo-50 text-indigo-800 border-indigo-200'], check: ['⚠ 확인', 'bg-red-50 text-red-700 border-red-200'], noserial: ['⚠ 번호 없음', 'bg-red-50 text-red-700 border-red-200'] };
+        const STK_IMP_TAG = { new: ['🆕 새', 'bg-emerald-50 text-emerald-800 border-emerald-200'], same: ['✔ 있음', 'bg-gray-50 text-gray-600 border-gray-200'], other: ['🏬 다른 매장 재고 → 이 매장으로', 'bg-teal-50 text-teal-800 border-teal-200'], sold: ['✅ 개통됨', 'bg-amber-50 text-amber-800 border-amber-200'], qty: ['💳 수량', 'bg-indigo-50 text-indigo-800 border-indigo-200'], check: ['⚠ 확인', 'bg-red-50 text-red-700 border-red-200'], noserial: ['⚠ 번호 없음', 'bg-red-50 text-red-700 border-red-200'] };
         function stockImpStatus(r) {
             if (r.kind === '유심') return 'qty';
             if (!r.serial) return 'noserial';
             if (/E\+/i.test(r.serial)) return 'check';
-            const ms = stockItems().filter(x => stockIsDev(x) && stockSerialMatch(x.serial, r.serial));
-            if (ms.some(x => stockSt(x) === '재고')) return 'same';
+            const ms = (Array.isArray(stockData.items) ? stockData.items : []).filter(x => x && x.id && stockIsDev(x) && stockSerialMatch(x.serial, r.serial));   // 🩹 V513 저장할 때처럼 매장 상관없이 (다른 매장에서 개통된 단말이 '새'로 보이고 저장하면 재고로 되살아나던 것)
+            if (ms.some(x => stockSt(x) === '재고')) return multiShop() && curShop() !== 'all' && !ms.some(x => stockSt(x) === '재고' && stockShopOf(x) === curShop()) ? 'other' : 'same';
             if (ms.some(x => stockSt(x) === '개통')) return 'sold';
             return 'new';
         }
@@ -25020,7 +25020,7 @@ familyStr + `\n` +
             const inp = (r, f, cls, ph = '') => `<input data-imp="${r.i}" data-f="${f}" value="${escapeHtml(f === 'qty' ? String(r.qty || 0) : (r[f] || ''))}" placeholder="${ph}" ${f === 'qty' ? 'inputmode="numeric"' : ''} class="${cls} h-9 px-1.5 border border-gray-300 rounded-lg text-[13px] bg-white min-w-0">`;
             stBody.innerHTML = `<section class="rounded-2xl border border-indigo-200 bg-indigo-50/70 px-3 py-2.5 space-y-1">
                     <p class="text-[14px] font-bold text-indigo-900">📋 ${escapeHtml(m.store || '재고표')}${m.date ? ' · ' + escapeHtml(m.date) : ''} <span class="font-medium text-indigo-700">(${escapeHtml(stImp.src || '')}${m.sheet ? ' · ' + escapeHtml(m.sheet) + ' 시트' : ''})</span></p>
-                    <p class="text-[13px] text-indigo-900">🆕 새 재고 <b>${cnt('new')}</b>대 · ✔ 이미 있음 ${cnt('same')}대${cnt('sold') ? ` · ✅ 개통됐던 ${cnt('sold')}대` : ''} · 💳 유심 ${cnt('qty')}종${cnt('check') + cnt('noserial') ? ` · <b class="text-red-700">⚠ 확인 ${cnt('check') + cnt('noserial')}줄</b>` : ''}</p>
+                    <p class="text-[13px] text-indigo-900">🆕 새 재고 <b>${cnt('new')}</b>대 · ✔ 이미 있음 ${cnt('same')}대${cnt('other') ? ` · 🏬 다른 매장에서 옮김 ${cnt('other')}대` : ''}${cnt('sold') ? ` · ✅ 개통됐던 ${cnt('sold')}대` : ''} · 💳 유심 ${cnt('qty')}종${cnt('check') + cnt('noserial') ? ` · <b class="text-red-700">⚠ 확인 ${cnt('check') + cnt('noserial')}줄</b>` : ''}</p>
                     <p class="text-xs text-gray-600 leading-relaxed">${stImp.src === '사진' ? 'AI가 읽은 거라 틀린 글자가 있을 수 있어요. 바로 고치고, ' : ''}넣지 않을 줄은 체크를 빼요. 거래처 이름도 눌러서 고칠 수 있어요.</p>
                 </section>
                 ${dealers.map(d => {
@@ -31901,7 +31901,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V512';
+        const APP_VER = 'V513';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -31909,6 +31909,9 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V513', d: '2026-12-07', items: [
+                ['🩹 재고표(사진 · 엑셀) 가져오기: 다른 매장에서 개통된 단말이 \'🆕 새\'로 보이고 저장하면 재고로 되살아나던 것 고침 → \'✅ 개통됨\'으로 보이고 기본은 빼요 · 다른 매장 재고에 있던 단말은 \'🏬 다른 매장 재고 → 이 매장으로\'라고 보여 줘요', 'm'],
+            ] },
             { v: 'V512', d: '2026-12-07', items: [
                 ['🩹 [약속 추가]에서 \'악세 예약으로 넣을까요?\' [확인]을 누르면 악세정산 매장 칸이 나와서 확인하고 저장해요 (예전엔 지난번 매장으로 바로 저장돼서 다른 매장 예약 목록으로 갈 수 있었음)', 'm'],
             ] },
