@@ -414,7 +414,7 @@ class MainActivity : AppCompatActivity() {
         val keyword = prefs.name.trim()
         if (keyword.isEmpty()) {
             Toast.makeText(this, "휴무표에서 찾을 이름을 먼저 입력해 주세요", Toast.LENGTH_SHORT).show()
-            editName()
+            startActivity(Intent(this, SettingsActivity::class.java))
             return
         }
         pickBtn.isEnabled = false
