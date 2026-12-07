@@ -32,6 +32,31 @@ class Prefs(context: Context) {
         get() = sp.getString("sound_uri", "") ?: ""
         set(v) = sp.edit().putString("sound_uri", v).apply()
 
+    /** 한 번 울릴 때 몇 분 울릴지 */
+    var ringMinutes: Int
+        get() = sp.getInt("ring_min", 5)
+        set(v) = sp.edit().putInt("ring_min", v).apply()
+
+    /** 못 끄면 몇 분 뒤 다시 울릴지 */
+    var repeatGap: Int
+        get() = sp.getInt("repeat_gap", 5)
+        set(v) = sp.edit().putInt("repeat_gap", v).apply()
+
+    /** 못 끄면 최대 몇 번 더 울릴지 (0 = 안 함) */
+    var repeatMax: Int
+        get() = sp.getInt("repeat_max", 3)
+        set(v) = sp.edit().putInt("repeat_max", v).apply()
+
+    /** 지금까지 못 끄고 지나간 횟수 */
+    var missedCount: Int
+        get() = sp.getInt("missed", 0)
+        set(v) = sp.edit().putInt("missed", v).apply()
+
+    /** 지금 울리는 알람 이름 (알람 화면 표시용) */
+    var ringKind: String
+        get() = sp.getString("ring_kind", "알람") ?: "알람"
+        set(v) = sp.edit().putString("ring_kind", v).apply()
+
     /** 다시 울림(스누즈) 시각, 0이면 없음 */
     var snoozeAt: Long
         get() = sp.getLong("snooze_at", 0L)

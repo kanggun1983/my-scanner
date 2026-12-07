@@ -8,11 +8,13 @@ import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
-import android.widget.Button
+import android.view.View
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -42,18 +44,30 @@ class AlarmActivity : AppCompatActivity() {
             )
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        edgeToEdge(lightBackground = false)
         setContentView(R.layout.activity_alarm)
 
-        val now = LocalDateTime.now()
-        findViewById<TextView>(R.id.alarmTime).text = now.format(DateTimeFormatter.ofPattern("HH:mm"))
-        findViewById<TextView>(R.id.alarmDate).text =
-            now.format(DateTimeFormatter.ofPattern("M월 d일 (E)", Locale.KOREAN))
+        val root = findViewById<View>(R.id.root)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(v.paddingLeft, bars.top, v.paddingRight, bars.bottom)
+            insets
+        }
 
-        findViewById<Button>(R.id.stopBtn).setOnClickListener {
+        val now = LocalDateTime.now()
+        val h12 = if (now.hour % 12 == 0) 12 else now.hour % 12
+        findViewById<TextView>(R.id.alarmTime).text = "%d:%02d".format(h12, now.minute)
+        findViewById<TextView>(R.id.alarmDate).text =
+            (if (now.hour < 12) "오전 · " else "오후 · ") +
+                now.format(DateTimeFormatter.ofPattern("M월 d일 EEEE", Locale.KOREAN))
+        findViewById<TextView>(R.id.alarmKind).text = Prefs(this).ringKind
+        findViewById<TextView>(R.id.snoozeBtn).text = "${AlarmService.SNOOZE_MIN}분 뒤 다시 알림"
+
+        findViewById<View>(R.id.stopBtn).setOnClickListener {
             AlarmService.send(this, AlarmService.ACTION_STOP)
             finish()
         }
-        findViewById<Button>(R.id.snoozeBtn).setOnClickListener {
+        findViewById<View>(R.id.snoozeBtn).setOnClickListener {
             AlarmService.send(this, AlarmService.ACTION_SNOOZE)
             finish()
         }

@@ -9,8 +9,18 @@ class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val p = Prefs(context)
         val now = System.currentTimeMillis()
-        if (p.snoozeAt in 1..(now + 2000)) p.snoozeAt = 0L
-        if (p.testAt in 1..(now + 2000)) p.testAt = 0L
+        val isSnooze = p.snoozeAt in 1..(now + 5000)
+        val isTest = p.testAt in 1..(now + 5000)
+        if (isSnooze) p.snoozeAt = 0L
+        if (isTest) p.testAt = 0L
+        when {
+            isSnooze -> {} // 이전 알람 이름 그대로
+            isTest -> { p.ringKind = "미리 울려보기"; p.missedCount = 0 }
+            else -> {
+                p.ringKind = if (p.isOff(java.time.LocalDate.now())) "쉬는 날 알람" else "출근 알람"
+                p.missedCount = 0
+            }
+        }
 
         val svc = Intent(context, AlarmService::class.java).setAction(AlarmService.ACTION_RING)
         ContextCompat.startForegroundService(context, svc)
