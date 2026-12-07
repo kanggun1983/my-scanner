@@ -230,6 +230,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshWarnings() {
+        // 알람 자체가 안 울릴 수 있는 문제 (빨간 안내)
         val msgs = ArrayList<String>()
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
@@ -238,15 +239,32 @@ class MainActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= 31 &&
             !getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
         ) msgs.add("정확한 알람 권한이 꺼져 있어요")
-        if (Build.VERSION.SDK_INT >= 34 &&
-            !getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
-        ) msgs.add("잠금화면 알람 권한이 꺼져 있어요")
         if (!batteryOk(this)) msgs.add("배터리 사용이 제한돼 있어요")
-        if (msgs.isEmpty()) {
-            permWarn.visibility = View.GONE
-        } else {
-            permWarn.visibility = View.VISIBLE
-            permWarnText.text = msgs.joinToString("\n")
+        // 잠금화면 큰 알람 화면만 안 뜨는 문제 (파란 안내) - 앱 업데이트하면 안드로이드가 꺼버림
+        val fsiOff = Build.VERSION.SDK_INT >= 34 &&
+            !getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
+
+        val title = findViewById<TextView>(R.id.permWarnTitle)
+        val action = findViewById<TextView>(R.id.permWarnAction)
+        when {
+            msgs.isNotEmpty() -> {
+                permWarn.visibility = View.VISIBLE
+                permWarn.setBackgroundResource(R.drawable.bg_warn)
+                title.text = "알람이 안 울릴 수 있어요"
+                title.setTextColor(c(R.color.red))
+                action.setTextColor(c(R.color.red))
+                if (fsiOff) msgs.add("잠금화면 알람 화면 권한이 꺼져 있어요")
+                permWarnText.text = msgs.joinToString("\n")
+            }
+            fsiOff -> {
+                permWarn.visibility = View.VISIBLE
+                permWarn.setBackgroundResource(R.drawable.bg_notice)
+                title.text = "잠금화면에 알람 화면이 안 떠요"
+                title.setTextColor(c(R.color.blue))
+                action.setTextColor(c(R.color.blue))
+                permWarnText.text = "소리와 알림은 정상으로 울려요.\n앱을 업데이트하면 안드로이드가 이 권한을 꺼요."
+            }
+            else -> permWarn.visibility = View.GONE
         }
     }
 

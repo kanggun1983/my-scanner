@@ -30,6 +30,14 @@ class AlarmReceiver : BroadcastReceiver() {
 
         val svc = Intent(context, AlarmService::class.java).setAction(AlarmService.ACTION_RING)
         ContextCompat.startForegroundService(context, svc)
+        // 잠금화면 권한이 꺼져 있어도 알람 화면을 띄워보기 (안 되면 알림으로 대신 보임)
+        try {
+            context.startActivity(
+                Intent(context, AlarmActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+            )
+        } catch (_: Exception) {
+        }
         // 다음 알람 미리 등록
         AlarmScheduler.scheduleNext(context)
     }
