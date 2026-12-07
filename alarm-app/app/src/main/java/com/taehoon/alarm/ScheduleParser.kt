@@ -7,6 +7,7 @@ import android.graphics.RectF
 import com.google.mlkit.vision.text.Text
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -53,7 +54,7 @@ object ScheduleParser {
         val gridFound: Boolean,
         val numbersFound: Int,
         val keywordHits: Int,
-        val barColor: Int?,
+        val barColor: BarColor?,
     )
 
     // ---------------------------------------------------------------- 연월
@@ -195,6 +196,9 @@ object ScheduleParser {
 
     // ---------------------------------------------------------------- 색
 
+    /** 막대 색 표현: 색상(hue) 기준 또는 (검정/회색 막대면) RGB 기준 */
+    data class BarColor(val useHue: Boolean, val hue: Float, val rgb: Int)
+
     private fun colorDist(a: Int, b: Int): Float {
         val dr = (Color.red(a) - Color.red(b)).toFloat()
         val dg = (Color.green(a) - Color.green(b)).toFloat()
@@ -202,36 +206,61 @@ object ScheduleParser {
         return sqrt(dr * dr + dg * dg + db * db)
     }
 
-    private fun isBackgroundLike(c: Int): Boolean {
+    private fun sat(c: Int): Int {
         val r = Color.red(c); val g = Color.green(c); val b = Color.blue(c)
-        val mx = max(r, max(g, b)); val mn = min(r, min(g, b))
-        return mn > 170 && mx - mn < 45 // 흰색/밝은 회색
+        return max(r, max(g, b)) - min(r, min(g, b))
     }
 
-    /** 이름 글자 주변에서 막대 색(가장 많은 진한 색)을 뽑는다 */
-    private fun barColorAt(bmp: Bitmap, r: Rect): Int? {
+    private fun hueOf(c: Int): Float {
+        val r = Color.red(c).toFloat(); val g = Color.green(c).toFloat(); val b = Color.blue(c).toFloat()
+        val mx = max(r, max(g, b)); val mn = min(r, min(g, b))
+        val d = max(mx - mn, 1e-3f)
+        val h = when (mx) {
+            r -> ((g - b) / d).mod(6f)
+            g -> (b - r) / d + 2f
+            else -> (r - g) / d + 4f
+        } * 60f
+        return h
+    }
+
+    private fun hueDiff(a: Float, b: Float): Float {
+        val d = abs(a - b) % 360f
+        return if (d > 180f) 360f - d else d
+    }
+
+    /** 이름 글자 주변 픽셀에서 막대 색을 뽑는다 (사진 조명 차이에 강하도록 색상 위주) */
+    private fun barColorAt(bmp: Bitmap, r: Rect): BarColor? {
         val rr = Rect(r)
         if (!rr.intersect(0, 0, bmp.width, bmp.height) || rr.width() < 2 || rr.height() < 2) return null
         val w = rr.width(); val h = rr.height()
         val px = IntArray(w * h)
         bmp.getPixels(px, 0, w, rr.left, rr.top, w, h)
-        val buckets = HashMap<Int, MutableList<Int>>()
-        var total = 0
-        for (c in px) {
-            total++
-            if (isBackgroundLike(c)) continue
-            val key = (Color.red(c) shr 5 shl 10) or (Color.green(c) shr 5 shl 5) or (Color.blue(c) shr 5)
-            buckets.getOrPut(key) { ArrayList() }.add(c)
+        val colorful = px.filter { sat(it) >= 50 }
+        if (colorful.size >= px.size * 0.3f) {
+            val hist = IntArray(36)
+            for (c in colorful) hist[(hueOf(c) / 10f).toInt().coerceIn(0, 35)]++
+            val k = hist.indices.maxBy { hist[it] }
+            val sel = colorful.map { hueOf(it) }.filter { hueDiff(it, k * 10f + 5f) <= 15f }
+            if (sel.isEmpty()) return null
+            return BarColor(true, median(sel), 0)
         }
-        val best = buckets.values.maxByOrNull { it.size } ?: return null
-        if (best.size < total * 0.2f) return null
+        // 검정/진회색 막대
+        val dark = px.filter { max(Color.red(it), max(Color.green(it), Color.blue(it))) < 90 }
+        if (dark.size < px.size * 0.3f) return null
         var sr = 0L; var sg = 0L; var sb = 0L
-        for (c in best) { sr += Color.red(c); sg += Color.green(c); sb += Color.blue(c) }
-        val n = best.size
-        return Color.rgb((sr / n).toInt(), (sg / n).toInt(), (sb / n).toInt())
+        for (c in dark) { sr += Color.red(c); sg += Color.green(c); sb += Color.blue(c) }
+        val n = dark.size
+        return BarColor(false, 0f, Color.rgb((sr / n).toInt(), (sg / n).toInt(), (sb / n).toInt()))
     }
 
-    private fun colorFraction(bmp: Bitmap, rf: RectF, color: Int, tol: Float): Float {
+    private fun matchesBar(c: Int, bar: BarColor): Boolean =
+        if (bar.useHue) sat(c) >= 45 && hueDiff(hueOf(c), bar.hue) < 14f
+        else sat(c) < 45 && colorDist(c, bar.rgb) < 50f
+
+    private fun similar(a: BarColor, b: BarColor): Boolean =
+        a.useHue == b.useHue && (if (a.useHue) hueDiff(a.hue, b.hue) < 12f else colorDist(a.rgb, b.rgb) < 50f)
+
+    private fun colorFraction(bmp: Bitmap, rf: RectF, bar: BarColor): Float {
         val r = Rect(rf.left.toInt(), rf.top.toInt(), rf.right.toInt(), rf.bottom.toInt())
         if (!r.intersect(0, 0, bmp.width, bmp.height) || r.width() < 2 || r.height() < 2) return 0f
         val w = r.width(); val h = r.height()
@@ -241,7 +270,7 @@ object ScheduleParser {
         var i = 0
         while (i < px.size) {
             tot++
-            if (colorDist(px[i], color) < tol) hit++
+            if (matchesBar(px[i], bar)) hit++
             i += 2
         }
         return if (tot == 0) 0f else hit.toFloat() / tot
@@ -310,14 +339,10 @@ object ScheduleParser {
             if (dayAt(b.rect.exactCenterX(), b.rect.exactCenterY()) == null) null
             else barColorAt(bmp, b.rect)
         }
-        var barColor: Int? = null
-        if (colors.isNotEmpty()) {
-            barColor = colors.maxByOrNull { c -> colors.count { colorDist(it, c) < 50f } }
-        }
+        val barColor: BarColor? = colors.maxByOrNull { c -> colors.count { similar(it, c) } }
         val colorDays = HashSet<Int>()
-        val bc = barColor
-        if (bc != null) {
-            val fr = cells.mapValues { (_, rf) -> colorFraction(bmp, rf, bc, 62f) }
+        if (barColor != null) {
+            val fr = cells.mapValues { (_, rf) -> colorFraction(bmp, rf, barColor) }
             // 이름이 확실히 있는 칸의 비율을 기준으로 문턱값 결정
             val known = textDays.mapNotNull { fr[it] }
             val ref = if (known.isNotEmpty()) median(known) else 0.1f
