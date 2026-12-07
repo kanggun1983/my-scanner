@@ -114,7 +114,7 @@ class AlarmService : Service() {
         if (firstStart) {
             // 못 끄고 지나갈 때를 대비해 다시 울릴 시각을 미리 예약 (앱이 강제로 꺼져도 울리도록)
             val p = Prefs(this)
-            if (p.missedCount < p.repeatMax) {
+            if (p.repeatMax < 0 || p.missedCount < p.repeatMax) {
                 p.missedCount = p.missedCount + 1
                 p.snoozeAt = System.currentTimeMillis() + ringMs() + p.repeatGap * 60_000L
                 AlarmScheduler.scheduleNext(this)

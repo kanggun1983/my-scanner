@@ -125,7 +125,11 @@ class SettingsActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.valSound).text = soundTitle()
         findViewById<TextView>(R.id.valRing).text = "${prefs.ringMinutes}분"
         findViewById<TextView>(R.id.valRepeat).text =
-            if (prefs.repeatMax == 0) "안 함" else "${prefs.repeatGap}분 뒤 · ${prefs.repeatMax}번"
+            when {
+                prefs.repeatMax == 0 -> "안 함"
+                prefs.repeatMax < 0 -> "${prefs.repeatGap}분마다 · 끌 때까지"
+                else -> "${prefs.repeatGap}분 뒤 · ${prefs.repeatMax}번"
+            }
         val ok = batteryOk(this)
         findViewById<TextView>(R.id.valBattery).apply {
             text = if (ok) "제한 없음" else "확인 필요"
@@ -201,8 +205,14 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun pickRepeat() {
         // (간격 분, 횟수)
-        val opts = listOf(0 to 0, 5 to 3, 5 to 5, 10 to 3, 3 to 5)
-        val labels = opts.map { (g, n) -> if (n == 0) "안 함" else "${g}분 뒤 다시 · 최대 ${n}번" }
+        val opts = listOf(0 to 0, 5 to 3, 5 to 5, 10 to 3, 5 to -1, 10 to -1)
+        val labels = opts.map { (g, n) ->
+            when {
+                n == 0 -> "안 함"
+                n < 0 -> "${g}분마다 · 끌 때까지 계속"
+                else -> "${g}분 뒤 다시 · 최대 ${n}번"
+            }
+        }
             .toTypedArray<String>() + "직접 정하기"
         val cur = if (prefs.repeatMax == 0) 0
         else opts.indexOfFirst { it.first == prefs.repeatGap && it.second == prefs.repeatMax }
@@ -221,10 +231,13 @@ class SettingsActivity : AppCompatActivity() {
                         "다시 울리기 직접 정하기",
                         listOf(
                             Triple("몇 분 뒤", 1..60, prefs.repeatGap),
-                            Triple("최대 몇 번", 1..20, prefs.repeatMax.coerceAtLeast(1)),
-                        )
+                            Triple("최대 몇 번", 1..21, if (prefs.repeatMax < 0) 21 else prefs.repeatMax.coerceAtLeast(1)),
+                        ),
+                        lastLabel = "끌 때까지"
                     ) { v ->
-                        prefs.repeatGap = v[0]; prefs.repeatMax = v[1]; refresh()
+                        prefs.repeatGap = v[0]
+                        prefs.repeatMax = if (v[1] == 21) -1 else v[1]
+                        refresh()
                     }
                 }
             }
@@ -236,6 +249,7 @@ class SettingsActivity : AppCompatActivity() {
     private fun numberDialog(
         title: String,
         fields: List<Triple<String, IntRange, Int>>,
+        lastLabel: String? = null,
         onOk: (List<Int>) -> Unit,
     ) {
         val dp = resources.displayMetrics.density
@@ -244,7 +258,7 @@ class SettingsActivity : AppCompatActivity() {
             gravity = Gravity.CENTER
             setPadding((16 * dp).toInt(), (12 * dp).toInt(), (16 * dp).toInt(), 0)
         }
-        val pickers = fields.map { (label, range, cur) ->
+        val pickers = fields.mapIndexed { idx, (label, range, cur) ->
             val col = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
@@ -257,6 +271,9 @@ class SettingsActivity : AppCompatActivity() {
             val np = NumberPicker(this).apply {
                 minValue = range.first
                 maxValue = range.last
+                if (lastLabel != null && idx == fields.lastIndex) {
+                    displayedValues = range.map { if (it == range.last) lastLabel else "${it}번" }.toTypedArray()
+                }
                 value = cur.coerceIn(range)
                 wrapSelectorWheel = false
             }

@@ -97,7 +97,7 @@ class Prefs(context: Context) {
         get() = sp.getInt("repeat_gap", 5)
         set(v) = sp.edit().putInt("repeat_gap", v).apply()
 
-    /** 못 끄면 최대 몇 번 더 울릴지 (0 = 안 함) */
+    /** 못 끄면 최대 몇 번 더 울릴지 (0 = 안 함, -1 = 끌 때까지 계속) */
     var repeatMax: Int
         get() = sp.getInt("repeat_max", 3)
         set(v) = sp.edit().putInt("repeat_max", v).apply()

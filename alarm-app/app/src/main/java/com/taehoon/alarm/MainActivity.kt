@@ -27,6 +27,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
+import androidx.core.content.FileProvider
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.exifinterface.media.ExifInterface
@@ -69,6 +71,13 @@ class MainActivity : AppCompatActivity() {
         if (uri != null) processImage(uri)
     }
 
+    private var cameraUri: Uri? = null
+
+    private val takePhoto = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val uri = cameraUri
+        if (ok && uri != null) processImage(uri)
+    }
+
     private val askNoti = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         refreshWarnings()
     }
@@ -93,14 +102,16 @@ class MainActivity : AppCompatActivity() {
         resultTitle = findViewById(R.id.resultTitle)
         resultBody = findViewById(R.id.resultBody)
 
-        // 상태바/내비게이션바 영역만큼 여백
+        // 상태바/내비게이션바 영역만큼 여백 (제목줄은 위에 고정)
+        val column = findViewById<View>(R.id.column)
         val scroll = findViewById<View>(R.id.scroll)
         val bottomBar = findViewById<View>(R.id.bottomBar)
         val scrollBottom = scroll.paddingBottom
         val barBottom = bottomBar.paddingBottom
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.root)) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            scroll.setPadding(0, bars.top, 0, scrollBottom + bars.bottom)
+            column.setPadding(0, bars.top, 0, 0)
+            scroll.setPadding(0, 0, 0, scrollBottom + bars.bottom)
             bottomBar.setPadding(
                 bottomBar.paddingLeft, bottomBar.paddingTop, bottomBar.paddingRight, barBottom + bars.bottom
             )
@@ -112,9 +123,7 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
 
-        pickBtn.setOnClickListener {
-            pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-        }
+        pickBtn.setOnClickListener { choosePhotoSource() }
         findViewById<View>(R.id.prevBtn).setOnClickListener {
             shownMonth = shownMonth.minusMonths(1); renderCalendar()
         }
@@ -144,6 +153,34 @@ class MainActivity : AppCompatActivity() {
         refreshWarnings()
         renderCalendar()
         reschedule()
+    }
+
+    /** 아래에서 올라오는 선택창: 사진 찍기 / 앨범에서 고르기 */
+    private fun choosePhotoSource() {
+        val sheet = BottomSheetDialog(this)
+        val v = layoutInflater.inflate(R.layout.sheet_photo, null)
+        v.findViewById<View>(R.id.optCamera).setOnClickListener {
+            sheet.dismiss()
+            openCamera()
+        }
+        v.findViewById<View>(R.id.optGallery).setOnClickListener {
+            sheet.dismiss()
+            pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        }
+        sheet.setContentView(v)
+        sheet.show()
+    }
+
+    private fun openCamera() {
+        val dir = java.io.File(cacheDir, "camera").apply { mkdirs() }
+        val file = java.io.File(dir, "schedule.jpg")
+        val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
+        cameraUri = uri
+        try {
+            takePhoto.launch(uri)
+        } catch (_: Exception) {
+            Toast.makeText(this, "카메라를 열 수 없어요", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun handleShare(i: Intent?) {
