@@ -87,6 +87,20 @@ class Prefs(context: Context) {
         }
     }
 
+    /** 휴무표에서 내 막대 색 (한 번 정하면 다음부터 이름 못 읽어도 색으로 찾음) */
+    var savedBar: ScheduleParser.BarColor?
+        get() = when (sp.getInt("bar_kind", 0)) {
+            1 -> ScheduleParser.BarColor(true, sp.getFloat("bar_hue", 0f), 0)
+            2 -> ScheduleParser.BarColor(false, 0f, sp.getInt("bar_rgb", 0))
+            else -> null
+        }
+        set(v) {
+            val e = sp.edit()
+            if (v == null) e.putInt("bar_kind", 0)
+            else e.putInt("bar_kind", if (v.useHue) 1 else 2).putFloat("bar_hue", v.hue).putInt("bar_rgb", v.rgb)
+            e.apply()
+        }
+
     /** 한 번 울릴 때 몇 분 울릴지 */
     var ringMinutes: Int
         get() = sp.getInt("ring_min", 5)

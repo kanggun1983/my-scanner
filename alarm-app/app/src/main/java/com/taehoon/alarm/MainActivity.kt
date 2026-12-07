@@ -449,6 +449,10 @@ class MainActivity : AppCompatActivity() {
         return bmp
     }
 
+    private fun ocr(b: Bitmap) = Tasks.await(recognizer.process(InputImage.fromBitmap(b, 0)))
+
+    private fun progress(msg: String) = runOnUiThread { pickBtn.text = msg }
+
     private fun processImage(uri: Uri) {
         val keyword = prefs.name.trim()
         if (keyword.isEmpty()) {
@@ -458,39 +462,71 @@ class MainActivity : AppCompatActivity() {
         }
         pickBtn.isEnabled = false
         pickBtn.text = "휴무표 읽는 중..."
-        showResult("휴무표를 읽고 있어요", "잠시만 기다려 주세요", false)
+        showResult("휴무표를 읽고 있어요", "작은 글씨는 확대해서 여러 번 읽어요. 10초쯤 걸릴 수 있어요.", false)
+        hideChips()
         val fallbackYm = shownMonth
+        val savedBar = prefs.savedBar
 
         bg.execute {
             try {
                 val full = decode(uri)
-                val t1 = Tasks.await(recognizer.process(InputImage.fromBitmap(full, 0)))
-                var ym = ScheduleParser.findYearMonth(t1.text)
-                var result = ScheduleParser.parse(t1, full, keyword, ym ?: fallbackYm)
+                val texts = StringBuilder()
 
-                // 달력 부분만 잘라 크게 키운 뒤 한 번 더 읽기 (작은 글씨용)
-                val geo = ScheduleParser.buildGeometry(t1)
+                // 1) 사진 그대로
+                progress("휴무표 읽는 중 (1/3)")
+                val t1 = ocr(full)
+                texts.append(t1.text).append('\n')
+                var boxes = ScheduleParser.boxes(t1)
+
+                // 2) 글씨가 작으면: 사진을 조각내서 확대해 읽기
+                if (ScheduleParser.buildGeometry(boxes) == null || ScheduleParser.countNumbers(boxes) < 20) {
+                    val landscape = full.width > full.height
+                    val cols = if (landscape) 3 else 2
+                    val rows = if (landscape) 2 else 3
+                    val tw = full.width / cols.toFloat()
+                    val th = full.height / rows.toFloat()
+                    var n = 0
+                    for (r in 0 until rows) for (c in 0 until cols) {
+                        n++
+                        progress("확대해서 읽는 중 ($n/${rows * cols})")
+                        val l = max(0, (c * tw - tw * 0.12f).toInt())
+                        val t = max(0, (r * th - th * 0.12f).toInt())
+                        val rr = kotlin.math.min(full.width, ((c + 1) * tw + tw * 0.12f).toInt())
+                        val bb = kotlin.math.min(full.height, ((r + 1) * th + th * 0.12f).toInt())
+                        if (rr - l < 20 || bb - t < 20) continue
+                        val scale = (2000f / max(rr - l, bb - t)).coerceIn(1f, 4f)
+                        val tile = Bitmap.createBitmap(full, l, t, rr - l, bb - t)
+                        val big = Bitmap.createScaledBitmap(tile, ((rr - l) * scale).toInt(), ((bb - t) * scale).toInt(), true)
+                        val tt = ocr(big)
+                        texts.append(tt.text).append('\n')
+                        boxes = ScheduleParser.merge(boxes, ScheduleParser.boxes(tt, scale, l, t))
+                        if (big !== tile) big.recycle()
+                        if (tile !== full) tile.recycle()
+                    }
+                }
+
+                // 3) 달력 부분만 크게 키워서 한 번 더 (이름 글자 읽기용)
+                val geo = ScheduleParser.buildGeometry(boxes)
                 if (geo != null) {
+                    progress("휴무표 읽는 중 (3/3)")
                     val reg = geo.region()
                     if (reg.intersect(Rect(0, 0, full.width, full.height)) && reg.width() > 50 && reg.height() > 50) {
                         val crop = Bitmap.createBitmap(full, reg.left, reg.top, reg.width(), reg.height())
-                        val scale = (2800f / reg.width()).coerceIn(0.5f, 4f)
+                        val scale = (2800f / reg.width()).coerceIn(1f, 4f)
                         val big = Bitmap.createScaledBitmap(
                             crop, (crop.width * scale).toInt(), (crop.height * scale).toInt(), true
                         )
-                        val t2 = Tasks.await(recognizer.process(InputImage.fromBitmap(big, 0)))
-                        if (ym == null) ym = ScheduleParser.findYearMonth(t2.text)
-                        val r2 = ScheduleParser.parse(t2, big, keyword, ym ?: fallbackYm)
-                        if (ym != null && !result.gridFound) {
-                            result = ScheduleParser.parse(t1, full, keyword, ym)
-                        }
-                        if (r2.gridFound && (r2.keywordHits >= result.keywordHits || !result.gridFound)) {
-                            result = r2
-                        }
+                        val t3 = ocr(big)
+                        texts.append(t3.text)
+                        boxes = ScheduleParser.merge(boxes, ScheduleParser.boxes(t3, scale, reg.left, reg.top))
+                        if (big !== crop) big.recycle()
+                        if (crop !== full) crop.recycle()
                     }
                 }
-                val finalYm = ym ?: fallbackYm
-                runOnUiThread { applyResult(finalYm, ym != null, result) }
+
+                val ym = ScheduleParser.findYearMonth(texts.toString())
+                val result = ScheduleParser.parse(boxes, full, keyword, ym ?: fallbackYm, savedBar)
+                runOnUiThread { applyResult(full, ym ?: fallbackYm, ym != null, result) }
             } catch (e: Exception) {
                 runOnUiThread {
                     resetPickButton()
@@ -505,29 +541,112 @@ class MainActivity : AppCompatActivity() {
         pickBtn.text = "휴무표 사진 올리기"
     }
 
-    private fun applyResult(ym: YearMonth, ymFound: Boolean, r: ScheduleParser.Result) {
+    private fun hideChips() {
+        findViewById<View>(R.id.colorLabel).visibility = View.GONE
+        findViewById<View>(R.id.colorScroll).visibility = View.GONE
+    }
+
+    private var lastResult: ScheduleParser.Result? = null
+    private var lastBitmap: Bitmap? = null
+
+    private fun applyResult(bmp: Bitmap, ym: YearMonth, ymFound: Boolean, r: ScheduleParser.Result) {
         resetPickButton()
         shownMonth = ym
+        lastResult = r
+        lastBitmap = bmp
         if (!r.gridFound) {
+            hideChips()
             showResult(
                 "달력을 찾지 못했어요",
-                "달력이 화면에 꽉 차게 다시 찍어 주세요.\n아니면 위 달력에서 쉬는 날을 직접 눌러도 돼요.",
+                "날짜 숫자를 ${r.numbersFound}개밖에 못 읽었어요.\n" +
+                    "휴무표가 화면에 꽉 차게, 흔들리지 않게 다시 찍어 주세요.\n아니면 위 달력에서 쉬는 날을 직접 눌러도 돼요.",
                 true
             )
             renderCalendar()
             return
         }
+        // 이름 글자에서 색을 뽑았으면 다음을 위해 기억
+        r.barFromName?.let { prefs.savedBar = it }
         prefs.setOffDays(ym, r.offDays)
-        val title = if (r.offDays.isEmpty()) {
-            "${ym.monthValue}월에 '${prefs.name}' 휴무를 찾지 못했어요"
-        } else {
-            "${ym.monthValue}월 휴무 ${r.offDays.size}일을 찾았어요"
+        showSummary(ym, ymFound, r.offDays, r.barUsed == null && r.textDays.isEmpty())
+        showChips(r)
+        renderCalendar()
+        reschedule()
+    }
+
+    private fun showSummary(ym: YearMonth, ymFound: Boolean, off: Set<Int>, needColor: Boolean) {
+        if (needColor) {
+            showResult(
+                "이름 글자를 읽지 못했어요",
+                "아래에서 내 막대 색을 눌러 주세요. 한 번 고르면 다음부터는 자동으로 찾아요.",
+                true
+            )
+            return
         }
+        val title = if (off.isEmpty()) "${ym.monthValue}월에 '${prefs.name}' 휴무를 찾지 못했어요"
+        else "${ym.monthValue}월 휴무 ${off.size}일을 찾았어요"
         val sb = StringBuilder()
-        if (r.offDays.isNotEmpty()) sb.append(r.offDays.sorted().joinToString(", ") + "일\n")
+        if (off.isNotEmpty()) sb.append(off.sorted().joinToString(", ") + "일\n")
         if (!ymFound) sb.append("사진에서 몇 월인지 읽지 못해서 ${ym.monthValue}월로 넣었어요.\n")
-        sb.append("틀린 날짜가 있으면 달력에서 눌러 고쳐 주세요.")
+        sb.append("틀리면 달력에서 눌러 고치거나, 아래에서 내 막대 색을 다시 골라 주세요.")
         showResult(title, sb.toString(), false)
+    }
+
+    /** 사진에서 찾은 막대 색들을 동그라미로 보여주고, 누르면 그 색으로 다시 찾기 */
+    private fun showChips(r: ScheduleParser.Result) {
+        val box = findViewById<LinearLayout>(R.id.colorChips)
+        box.removeAllViews()
+        if (r.candidates.isEmpty()) {
+            hideChips(); return
+        }
+        findViewById<View>(R.id.colorLabel).visibility = View.VISIBLE
+        findViewById<View>(R.id.colorScroll).visibility = View.VISIBLE
+        val used = r.barUsed
+        for (cand in r.candidates) {
+            val selected = used != null && ScheduleParser.similar(used, cand.color)
+            val chip = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(10), dp(7), dp(14), dp(7))
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(100).toFloat()
+                    setColor(Color.WHITE)
+                    setStroke(dp(if (selected) 2 else 1), if (selected) c(R.color.blue) else Color.parseColor("#E5E8EB"))
+                }
+                addView(View(this@MainActivity).apply {
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(cand.color.display())
+                    }
+                }, LinearLayout.LayoutParams(dp(18), dp(18)))
+                addView(TextView(this@MainActivity).apply {
+                    text = "${cand.days.size}일"
+                    textSize = 14f
+                    setTextColor(if (selected) c(R.color.blue) else c(R.color.text2))
+                    setTypeface(typeface, if (selected) Typeface.BOLD else Typeface.NORMAL)
+                    setPadding(dp(6), 0, 0, 0)
+                })
+                setOnClickListener { pickColor(cand) }
+            }
+            box.addView(chip, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { marginEnd = dp(8) })
+        }
+    }
+
+    private fun pickColor(cand: ScheduleParser.Candidate) {
+        val r = lastResult ?: return
+        val bmp = lastBitmap ?: return
+        val cells = r.cells ?: return
+        prefs.savedBar = cand.color
+        val colorDays = ScheduleParser.daysWithColor(bmp, cells, cand.color, r.textDays)
+        val off = HashSet<Int>().apply { addAll(r.textDays); addAll(colorDays) }
+        val nr = r.copy(offDays = off, colorDays = colorDays, barUsed = cand.color)
+        lastResult = nr
+        prefs.setOffDays(cells.ym, off)
+        shownMonth = cells.ym
+        showSummary(cells.ym, true, off, false)
+        showChips(nr)
         renderCalendar()
         reschedule()
     }
