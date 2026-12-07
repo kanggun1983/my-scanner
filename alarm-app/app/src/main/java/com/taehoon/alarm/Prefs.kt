@@ -32,6 +32,44 @@ class Prefs(context: Context) {
         get() = sp.getString("sound_uri", "") ?: ""
         set(v) = sp.edit().putString("sound_uri", v).apply()
 
+    /** 공휴일은 출근 시간을 따로 */
+    var holidayOn: Boolean
+        get() = sp.getBoolean("hol_on", true)
+        set(v) = sp.edit().putBoolean("hol_on", v).apply()
+
+    var holidayMinutes: Int
+        get() = sp.getInt("hol_min", 9 * 60)
+        set(v) = sp.edit().putInt("hol_min", v).apply()
+
+    /** 직접 추가/뺀 공휴일 (yyyy-MM-dd) */
+    private var holAdd: Set<String>
+        get() = sp.getStringSet("hol_add", emptySet()) ?: emptySet()
+        set(v) = sp.edit().putStringSet("hol_add", HashSet(v)).apply()
+
+    private var holDel: Set<String>
+        get() = sp.getStringSet("hol_del", emptySet()) ?: emptySet()
+        set(v) = sp.edit().putStringSet("hol_del", HashSet(v)).apply()
+
+    /** 공휴일 이름 (공휴일 아니면 null) */
+    fun holidayName(date: LocalDate): String? {
+        val k = date.toString()
+        if (k in holDel) return null
+        if (k in holAdd) return "직접 추가한 공휴일"
+        return Holidays.name(date)
+    }
+
+    fun toggleHoliday(date: LocalDate) {
+        val k = date.toString()
+        val builtIn = Holidays.name(date) != null
+        if (holidayName(date) != null) {
+            holAdd = holAdd - k
+            if (builtIn) holDel = holDel + k
+        } else {
+            holDel = holDel - k
+            if (!builtIn) holAdd = holAdd + k
+        }
+    }
+
     /** 한 번 울릴 때 몇 분 울릴지 */
     var ringMinutes: Int
         get() = sp.getInt("ring_min", 5)

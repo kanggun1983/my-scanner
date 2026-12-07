@@ -17,7 +17,11 @@ class AlarmReceiver : BroadcastReceiver() {
             isSnooze -> {} // 이전 알람 이름 그대로
             isTest -> { p.ringKind = "미리 울려보기"; p.missedCount = 0 }
             else -> {
-                p.ringKind = if (p.isOff(java.time.LocalDate.now())) "쉬는 날 알람" else "출근 알람"
+                p.ringKind = when (AlarmScheduler.dayPlan(p, java.time.LocalDate.now()).second) {
+                    "휴무날 알람" -> "쉬는 날 알람"
+                    "공휴일 알람" -> "공휴일 출근 알람"
+                    else -> "출근 알람"
+                }
                 p.missedCount = 0
             }
         }

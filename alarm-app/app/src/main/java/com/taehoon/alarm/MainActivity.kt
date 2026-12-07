@@ -3,7 +3,6 @@ package com.taehoon.alarm
 import android.Manifest
 import android.app.AlarmManager
 import android.app.NotificationManager
-import android.app.TimePickerDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -13,24 +12,18 @@ import android.graphics.Matrix
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.PowerManager
 import android.provider.Settings
-import android.text.InputType
 import android.view.Gravity
 import android.view.View
-import android.widget.EditText
-import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
@@ -38,7 +31,6 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.exifinterface.media.ExifInterface
 import com.google.android.gms.tasks.Tasks
-import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions
@@ -61,7 +53,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var nextKind: TextView
     private lateinit var permWarn: View
     private lateinit var permWarnText: TextView
-    private lateinit var offSwitch: MaterialSwitch
     private lateinit var pickBtn: TextView
     private lateinit var resultBox: View
     private lateinit var resultTitle: TextView
@@ -76,16 +67,6 @@ class MainActivity : AppCompatActivity() {
 
     private val pickImage = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) processImage(uri)
-    }
-
-    private val pickSound = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
-        if (res.resultCode == RESULT_OK) {
-            val uri = res.data?.let {
-                IntentCompat.getParcelableExtra(it, RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
-            }
-            prefs.soundUri = uri?.toString() ?: ""
-            refreshSettings()
-        }
     }
 
     private val askNoti = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -107,7 +88,6 @@ class MainActivity : AppCompatActivity() {
         nextKind = findViewById(R.id.nextKind)
         permWarn = findViewById(R.id.permWarn)
         permWarnText = findViewById(R.id.permWarnText)
-        offSwitch = findViewById(R.id.offSwitch)
         pickBtn = findViewById(R.id.pickBtn)
         resultBox = findViewById(R.id.resultBox)
         resultTitle = findViewById(R.id.resultTitle)
@@ -127,26 +107,10 @@ class MainActivity : AppCompatActivity() {
             insets
         }
 
-        findViewById<View>(R.id.rowName).setOnClickListener { editName() }
-        findViewById<View>(R.id.rowWork).setOnClickListener { pickTime(true) }
-        findViewById<View>(R.id.rowOff).setOnClickListener {
-            if (prefs.offAlarmOn) pickTime(false) else offSwitch.isChecked = true
-        }
-        offSwitch.isChecked = prefs.offAlarmOn
-        offSwitch.setOnCheckedChangeListener { _, on ->
-            prefs.offAlarmOn = on
-            refreshSettings(); renderCalendar(); reschedule()
-        }
-        findViewById<View>(R.id.rowSound).setOnClickListener { openSoundPicker() }
-        findViewById<View>(R.id.rowRing).setOnClickListener { pickRingMinutes() }
-        findViewById<View>(R.id.rowRepeat).setOnClickListener { pickRepeat() }
-        findViewById<View>(R.id.rowTest).setOnClickListener {
-            prefs.testAt = System.currentTimeMillis() + 10_000L
-            reschedule()
-            Toast.makeText(this, "10초 뒤에 울려요. 화면을 꺼 두고 확인해 보세요.", Toast.LENGTH_LONG).show()
-        }
-        findViewById<View>(R.id.rowBattery).setOnClickListener { openBatterySettings() }
         permWarn.setOnClickListener { fixPermission() }
+        findViewById<View>(R.id.settingsBtn).setOnClickListener {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        }
 
         pickBtn.setOnClickListener {
             pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
@@ -165,7 +129,6 @@ class MainActivity : AppCompatActivity() {
             askNoti.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
 
-        refreshSettings()
         renderCalendar()
         reschedule()
         handleShare(intent)
@@ -179,6 +142,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         refreshWarnings()
+        renderCalendar()
         reschedule()
     }
 
@@ -192,143 +156,8 @@ class MainActivity : AppCompatActivity() {
 
     // ------------------------------------------------------------ 표시 형식
 
-    /** 420 → "오전 7:00" */
-    private fun korTime(m: Int): String {
-        val h = m / 60; val mm = m % 60
-        val h12 = if (h % 12 == 0) 12 else h % 12
-        return (if (h < 12) "오전 " else "오후 ") + "%d:%02d".format(h12, mm)
-    }
-
     /** 달력 칸에 들어갈 짧은 시간 "7:00" */
     private fun shortTime(m: Int) = "%d:%02d".format(m / 60, m % 60)
-
-    // ------------------------------------------------------------ 설정
-
-    private fun refreshSettings() {
-        findViewById<TextView>(R.id.valName).text = prefs.name.ifEmpty { "입력해 주세요" }
-        findViewById<TextView>(R.id.valWork).text = korTime(prefs.workMinutes)
-        findViewById<TextView>(R.id.valOff).text =
-            if (prefs.offAlarmOn) korTime(prefs.offMinutes) + "에 울려요" else "쉬는 날은 알람이 울리지 않아요"
-        findViewById<TextView>(R.id.valSound).text = soundTitle()
-        findViewById<TextView>(R.id.valRing).text = "${prefs.ringMinutes}분"
-        findViewById<TextView>(R.id.valRepeat).text =
-            if (prefs.repeatMax == 0) "안 함" else "${prefs.repeatGap}분 뒤 · ${prefs.repeatMax}번"
-    }
-
-    private fun editName() {
-        val pad = (20 * resources.displayMetrics.density).toInt()
-        val edit = EditText(this).apply {
-            setText(prefs.name)
-            inputType = InputType.TYPE_CLASS_TEXT
-            setSelection(text.length)
-        }
-        val box = FrameLayout(this).apply {
-            setPadding(pad, pad / 2, pad, 0)
-            addView(edit)
-        }
-        AlertDialog.Builder(this)
-            .setTitle("휴무표에서 찾을 이름")
-            .setMessage("휴무표에 적히는 그대로 입력해 주세요")
-            .setView(box)
-            .setPositiveButton("확인") { _, _ ->
-                prefs.name = edit.text.toString().trim()
-                refreshSettings()
-            }
-            .setNegativeButton("취소", null)
-            .show()
-    }
-
-    private fun pickTime(work: Boolean) {
-        val cur = if (work) prefs.workMinutes else prefs.offMinutes
-        TimePickerDialog(this, { _, h, m ->
-            val v = h * 60 + m
-            if (work) prefs.workMinutes = v else prefs.offMinutes = v
-            refreshSettings(); renderCalendar(); reschedule()
-        }, cur / 60, cur % 60, false).show()
-    }
-
-    private fun pickRingMinutes() {
-        val opts = intArrayOf(1, 3, 5, 10, 15)
-        val labels = opts.map { "${it}분" }.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle("한 번 울릴 때 몇 분 울릴까요?")
-            .setSingleChoiceItems(labels, opts.indexOf(prefs.ringMinutes)) { d, which ->
-                prefs.ringMinutes = opts[which]
-                refreshSettings(); d.dismiss()
-            }
-            .setNegativeButton("취소", null)
-            .show()
-    }
-
-    private fun pickRepeat() {
-        // (간격 분, 횟수)
-        val opts = listOf(0 to 0, 5 to 3, 5 to 5, 10 to 3, 3 to 5)
-        val labels = opts.map { (g, n) -> if (n == 0) "안 함" else "${g}분 뒤 다시 · 최대 ${n}번" }.toTypedArray()
-        val cur = opts.indexOfFirst { it.first == prefs.repeatGap && it.second == prefs.repeatMax }
-            .let { if (prefs.repeatMax == 0) 0 else it }
-        AlertDialog.Builder(this)
-            .setTitle("못 끄면 다시 울리기")
-            .setSingleChoiceItems(labels, cur) { d, which ->
-                val (g, n) = opts[which]
-                if (n > 0) prefs.repeatGap = g
-                prefs.repeatMax = n
-                refreshSettings(); d.dismiss()
-            }
-            .setNegativeButton("취소", null)
-            .show()
-    }
-
-    private fun currentSoundUri(): Uri? =
-        prefs.soundUri.takeIf { it.isNotEmpty() }?.let { Uri.parse(it) }
-
-    private fun soundTitle(): String {
-        val uri = currentSoundUri() ?: return "기본 알람음"
-        return try {
-            RingtoneManager.getRingtone(this, uri)?.getTitle(this) ?: "선택한 소리"
-        } catch (_: Exception) {
-            "선택한 소리"
-        }
-    }
-
-    private fun openSoundPicker() {
-        val i = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
-            putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
-            putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "알람음")
-            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
-            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
-            putExtra(
-                RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI,
-                RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-            )
-            putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, currentSoundUri())
-        }
-        try {
-            pickSound.launch(i)
-        } catch (_: Exception) {
-            Toast.makeText(this, "알람음 목록을 열 수 없어요", Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    private fun batteryOk(): Boolean =
-        getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
-
-    @android.annotation.SuppressLint("BatteryLife")
-    private fun openBatterySettings() {
-        val pkg = Uri.parse("package:$packageName")
-        if (!batteryOk()) {
-            // "백그라운드에서 계속 실행할까요?" → 허용하면 갤럭시에서 '제한 없음'으로 바뀜
-            try {
-                startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg))
-                return
-            } catch (_: Exception) {
-            }
-        }
-        Toast.makeText(this, "배터리 → '제한 없음'을 선택해 주세요", Toast.LENGTH_LONG).show()
-        try {
-            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg))
-        } catch (_: Exception) {
-        }
-    }
 
     // ------------------------------------------------------------ 알람
 
@@ -354,6 +183,7 @@ class MainActivity : AppCompatActivity() {
         nextKind.text = when (next.kind) {
             "출근 알람" -> "출근"
             "휴무날 알람" -> "쉬는 날"
+            "공휴일 알람" -> "공휴일"
             "다시 울림" -> "다시 알림"
             "테스트 알람" -> "미리 듣기"
             else -> next.kind
@@ -361,11 +191,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshWarnings() {
-        val battery = batteryOk()
-        findViewById<TextView>(R.id.valBattery).apply {
-            text = if (battery) "제한 없음" else "확인 필요"
-            setTextColor(c(if (battery) R.color.blue else R.color.red))
-        }
         val msgs = ArrayList<String>()
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
@@ -377,6 +202,7 @@ class MainActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= 34 &&
             !getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
         ) msgs.add("잠금화면 알람 권한이 꺼져 있어요")
+        if (!batteryOk(this)) msgs.add("배터리 사용이 제한돼 있어요")
         if (msgs.isEmpty()) {
             permWarn.visibility = View.GONE
         } else {
@@ -396,8 +222,12 @@ class MainActivity : AppCompatActivity() {
             Build.VERSION.SDK_INT >= 31 &&
                 !getSystemService(AlarmManager::class.java).canScheduleExactAlarms() ->
                 Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg)
-            Build.VERSION.SDK_INT >= 34 ->
+            Build.VERSION.SDK_INT >= 34 &&
+                !getSystemService(NotificationManager::class.java).canUseFullScreenIntent() ->
                 Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg)
+            !batteryOk(this) -> {
+                openBatterySettings(this); return
+            }
             else -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
         }
         try {
@@ -413,6 +243,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderCalendar() {
         monthTitle.text = "${shownMonth.year}년 ${shownMonth.monthValue}월"
+        renderHolidayList()
         calendar.removeAllViews()
         val heads = listOf("일", "월", "화", "수", "목", "금", "토")
         for ((i, h) in heads.withIndex()) {
@@ -436,11 +267,12 @@ class MainActivity : AppCompatActivity() {
         for (d in 1..shownMonth.lengthOfMonth()) {
             val date = shownMonth.atDay(d)
             val isOff = d in off
+            val holiday = prefs.holidayName(date)
             val col = (firstDow + d - 1) % 7
+            val (mins, _) = AlarmScheduler.dayPlan(prefs, date)
             val sub = when {
-                !isOff -> shortTime(prefs.workMinutes)
-                prefs.offAlarmOn -> "휴무 " + shortTime(prefs.offMinutes)
-                else -> "휴무"
+                isOff -> if (mins != null) "휴무 " + shortTime(mins) else "휴무"
+                else -> shortTime(mins ?: prefs.workMinutes)
             }
             val cell = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -457,7 +289,7 @@ class MainActivity : AppCompatActivity() {
                     setTextColor(
                         when {
                             isOff -> c(R.color.blue)
-                            col == 0 -> c(R.color.red)
+                            col == 0 || holiday != null -> c(R.color.red)
                             col == 6 -> c(R.color.blue)
                             else -> c(R.color.text1)
                         }
@@ -477,7 +309,13 @@ class MainActivity : AppCompatActivity() {
                     text = sub
                     gravity = Gravity.CENTER
                     textSize = 10.5f
-                    setTextColor(if (isOff) c(R.color.blue) else c(R.color.text3))
+                    setTextColor(
+                        when {
+                            isOff -> c(R.color.blue)
+                            holiday != null && prefs.holidayOn -> c(R.color.red)
+                            else -> c(R.color.text3)
+                        }
+                    )
                     setPadding(0, dp(2), 0, 0)
                 })
                 setOnClickListener {
@@ -487,9 +325,46 @@ class MainActivity : AppCompatActivity() {
                     renderCalendar()
                     reschedule()
                 }
+                setOnLongClickListener {
+                    val was = holiday
+                    prefs.toggleHoliday(date)
+                    Toast.makeText(
+                        this@MainActivity,
+                        if (was != null) "${date.monthValue}월 ${d}일 공휴일에서 뺐어요"
+                        else "${date.monthValue}월 ${d}일을 공휴일로 넣었어요",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    renderCalendar()
+                    reschedule()
+                    true
+                }
             }
             calendar.addView(cell, cellParams(dp(56)))
         }
+    }
+
+    /** 이번 달 공휴일 목록 한 줄로 */
+    private fun renderHolidayList() {
+        val tv = findViewById<TextView>(R.id.holidayList)
+        val items = (1..shownMonth.lengthOfMonth()).mapNotNull { d ->
+            prefs.holidayName(shownMonth.atDay(d))?.let { d to it }
+        }
+        if (items.isEmpty()) {
+            tv.visibility = View.GONE
+            return
+        }
+        // 같은 이름이 이어지면 묶기 (예: 24~26일 추석)
+        val parts = ArrayList<String>()
+        var i = 0
+        while (i < items.size) {
+            var j = i
+            while (j + 1 < items.size && items[j + 1].second == items[i].second && items[j + 1].first == items[j].first + 1) j++
+            val range = if (i == j) "${items[i].first}일" else "${items[i].first}~${items[j].first}일"
+            parts.add("$range ${items[i].second}")
+            i = j + 1
+        }
+        tv.text = "공휴일 · " + parts.joinToString(", ")
+        tv.visibility = View.VISIBLE
     }
 
     private fun cellParams(h: Int) = GridLayout.LayoutParams(

@@ -15,6 +15,13 @@ object AlarmScheduler {
 
     data class Next(val millis: Long, val kind: String)
 
+    /** 그날 알람: (울릴 시각 분, 종류). 울리지 않으면 분이 null. 휴무 > 공휴일 > 출근 순서 */
+    fun dayPlan(p: Prefs, d: LocalDate): Pair<Int?, String> = when {
+        p.isOff(d) -> (if (p.offAlarmOn) p.offMinutes else null) to "휴무날 알람"
+        p.holidayOn && p.holidayName(d) != null -> p.holidayMinutes to "공휴일 알람"
+        else -> p.workMinutes to "출근 알람"
+    }
+
     /** 지금 이후 가장 가까운 알람을 계산 */
     fun computeNext(ctx: Context, now: Long = System.currentTimeMillis()): Next? {
         val p = Prefs(ctx)
@@ -29,16 +36,12 @@ object AlarmScheduler {
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
         for (i in 0..62) {
             val d: LocalDate = today.plusDays(i.toLong())
-            val off = p.isOff(d)
-            val minutes = when {
-                !off -> p.workMinutes
-                p.offAlarmOn -> p.offMinutes
-                else -> null
-            } ?: continue
+            val (m, kind) = dayPlan(p, d)
+            val minutes = m ?: continue
             val t = LocalDateTime.of(d, LocalTime.of(minutes / 60, minutes % 60))
                 .atZone(zone).toInstant().toEpochMilli()
             if (t > now) {
-                consider(Next(t, if (off) "휴무날 알람" else "출근 알람"))
+                consider(Next(t, kind))
                 break
             }
         }
