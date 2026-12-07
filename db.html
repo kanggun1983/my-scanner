@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V510">
+    <link rel="stylesheet" href="crm.css?v=V511">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -12985,12 +12985,13 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             openActionSheet(`🔁 ${def.label} → 어느 약속으로?`, opts.map(t => ({ icon: t.key === 'Acc' ? 'fa-solid fa-gift' : 'fa-regular fa-calendar', label: t.key === 'Acc' ? '🌸 악세 예약 (악세정산 앱 예약 목록에 떠요)' : t.label,
                 sub: busy(t.key) ? `⚠ 지금 ${String(c[`prom${t.key}Date`]).slice(5, 10).replace('-', '/')} 약속이 있어요 (바꾸면 덮어써요)` : '', onClick: () => promMoveTo(c, key, t.key) })));
         }
+        function promMoveKeep(c, from, to) { const by = String(c[`prom${from}By`] || '').trim(); return { ...(by ? { [`prom${to}By`]: by } : {}), [`prom${to}Auto`]: !!c[`prom${from}Auto`], [`prom${to}DoneAt`]: '', [`prom${to}DoneBy`]: '' }; }   // 🩹 V511 옮겨도 약속 잡은 사람 그대로 · 예전 완료 표시는 지움
         async function promMoveTo(c, from, to) {
             if (to === 'Acc') return promToAcc(c, from);
             const fd = PROMISE_DEFS.find(t => t.key === from), td = PROMISE_DEFS.find(t => t.key === to); if (!fd || !td) return;
             if (String(c[`prom${to}Date`] || '').length >= 10 && !c[`prom${to}Chk`] && !(await customConfirm(`'${td.label}' 칸에 이미 약속이 있어요 (${String(c[`prom${to}Date`]).slice(5, 10).replace('-', '/')}${c[`prom${to}Memo`] ? ' · ' + String(c[`prom${to}Memo`]).slice(0, 30) : ''}).\n이 ${fd.label} 약속으로 바꿀까요?`))) return;
             const date = String(c[`prom${from}Date`] || '').slice(0, 10) || getTodayStr(), memo = String(c[`prom${from}Memo`] || '').slice(0, 300);
-            if (await promSave(c, { [`prom${to}Date`]: date, [`prom${to}Memo`]: memo, [`prom${to}Chk`]: false, [`prom${from}Date`]: '', [`prom${from}Memo`]: '', [`prom${from}Chk`]: false, [`prom${from}Auto`]: false }, '약속 종류 바꾸기')) stockToast(`🔁 ${td.label}(으)로 바꿨어요`);
+            if (await promSave(c, { [`prom${to}Date`]: date, [`prom${to}Memo`]: memo, [`prom${to}Chk`]: false, ...promMoveKeep(c, from, to), [`prom${from}Date`]: '', [`prom${from}Memo`]: '', [`prom${from}Chk`]: false, [`prom${from}Auto`]: false, [`prom${from}DoneAt`]: '', [`prom${from}DoneBy`]: '' }, '약속 종류 바꾸기')) stockToast(`🔁 ${td.label}(으)로 바꿨어요`);
         }
         async function promToAcc(c, key) {
             const def = PROMISE_DEFS.find(t => t.key === key); if (!c || !def) return;
@@ -12999,7 +13000,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             const go = async (store) => {
                 if (!(await lockGate(c, '악세 예약으로 바꾸기'))) return;
                 try {
-                    await saveUpdate(doc(db, 'smart_customers', c.id), { promAccDate: date, promAccMemo: memo, promAccChk: false, ...accLinkFields(c, date, memo, store), [`prom${key}Date`]: '', [`prom${key}Memo`]: '', [`prom${key}Chk`]: false, [`prom${key}Auto`]: false, updatedAt: new Date().toISOString() });
+                    await saveUpdate(doc(db, 'smart_customers', c.id), { promAccDate: date, promAccMemo: memo, promAccChk: false, ...accLinkFields(c, date, memo, store), ...(String(c[`prom${key}By`] || '').trim() ? { promAccBy: String(c[`prom${key}By`]).trim() } : {}), promAccAuto: !!c[`prom${key}Auto`], promAccDoneAt: '', promAccDoneBy: '', [`prom${key}Date`]: '', [`prom${key}Memo`]: '', [`prom${key}Chk`]: false, [`prom${key}Auto`]: false, [`prom${key}DoneAt`]: '', [`prom${key}DoneBy`]: '', updatedAt: new Date().toISOString() });
                     stockToast(`🌸 악세 예약으로 바꿨어요 · 악세정산 ${store} 예약 목록에 떠요`);
                 } catch (e) { customAlert(koreanError(e, '저장')); }
             };
@@ -31899,7 +31900,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V510';
+        const APP_VER = 'V511';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -31907,6 +31908,9 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V511', d: '2026-12-07', items: [
+                ['🩹 약속 종류를 바꿔도 처음 약속을 잡은 직원 이름이 그대로 남아요 (예전엔 바꾼 사람으로 바뀌었음) · 옮긴 칸에 남아 있던 예전 완료 표시도 지워요', 'm'],
+            ] },
             { v: 'V510', d: '2026-12-07', items: [
                 ['🔁 약속 [완료 · 날짜 · 내용]에 [약속 종류 바꾸기]: 날짜 · 내용 그대로 다른 약속 칸(🌸 악세 예약 · 방문 · 기타 · 요금제 …)으로 옮겨요 · 🌸 악세 예약을 고르면 악세정산 앱 예약 목록에 떠요 (악세 앱은 \'악세 예약\'만 받아요)', 'a'],
                 ['🩹 고를 게 많은 선택 창은 위쪽이 화면 밖으로 잘리지 않고 창 안에서 스크롤돼요', 'm'],
