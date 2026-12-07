@@ -1,0 +1,51 @@
+name: 휴무 알람 APK 빌드
+
+on:
+  push:
+    paths:
+      - "alarm-app/**"
+      - ".github/workflows/alarm-app.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: alarm-app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.14.3"
+
+      - name: APK 만들기
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: 파일 이름 정리
+        run: cp app/build/outputs/apk/release/app-release.apk hyumu-alarm.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hyumu-alarm-apk
+          path: alarm-app/hyumu-alarm.apk
+
+      - name: 다운로드 페이지(릴리스)에 올리기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete hyumu-alarm-latest --yes --cleanup-tag || true
+          gh release create hyumu-alarm-latest hyumu-alarm.apk \
+            --target "${GITHUB_SHA}" \
+            --title "휴무 알람 APK (최신)" \
+            --notes "폰에서 hyumu-alarm.apk 를 눌러 받아 설치하세요. 빌드 #${GITHUB_RUN_NUMBER}" \
+            --prerelease
