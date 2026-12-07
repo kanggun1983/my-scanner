@@ -27,6 +27,11 @@ class Prefs(context: Context) {
         get() = sp.getInt("off_min", 10 * 60)
         set(v) = sp.edit().putInt("off_min", v).apply()
 
+    /** 알람 소리 (비어 있으면 폰 기본 알람음) */
+    var soundUri: String
+        get() = sp.getString("sound_uri", "") ?: ""
+        set(v) = sp.edit().putString("sound_uri", v).apply()
+
     /** 다시 울림(스누즈) 시각, 0이면 없음 */
     var snoozeAt: Long
         get() = sp.getLong("snooze_at", 0L)

@@ -11,6 +11,7 @@ import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -112,24 +113,10 @@ class AlarmService : Service() {
         }
 
         if (player == null) {
-            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            val def = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
                 ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-            try {
-                player = MediaPlayer().apply {
-                    setAudioAttributes(
-                        AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_ALARM)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                            .build()
-                    )
-                    setDataSource(this@AlarmService, uri)
-                    isLooping = true
-                    prepare()
-                    start()
-                }
-            } catch (_: Exception) {
-                player = null
-            }
+            val saved = Prefs(this).soundUri.takeIf { it.isNotEmpty() }?.let { Uri.parse(it) }
+            player = makePlayer(saved) ?: makePlayer(def)
         }
 
         if (vibrator == null) {
@@ -144,6 +131,26 @@ class AlarmService : Service() {
 
         handler.removeCallbacks(autoStop)
         handler.postDelayed(autoStop, AUTO_STOP_MS)
+    }
+
+    private fun makePlayer(uri: Uri?): MediaPlayer? {
+        if (uri == null) return null
+        return try {
+            MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+                setDataSource(this@AlarmService, uri)
+                isLooping = true
+                prepare()
+                start()
+            }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun stopRinging() {

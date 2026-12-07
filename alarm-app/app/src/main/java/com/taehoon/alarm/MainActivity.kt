@@ -13,9 +13,11 @@ import android.graphics.Matrix
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
@@ -70,6 +72,16 @@ class MainActivity : AppCompatActivity() {
 
     private val pickImage = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) processImage(uri)
+    }
+
+    private val pickSound = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        if (res.resultCode == RESULT_OK) {
+            val uri = res.data?.let {
+                IntentCompat.getParcelableExtra(it, RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
+            }
+            prefs.soundUri = uri?.toString() ?: ""
+            updateSoundName()
+        }
     }
 
     private val askNoti = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -131,6 +143,9 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "10초 뒤에 울려요. 화면 꺼도 됩니다.", Toast.LENGTH_LONG).show()
         }
         permWarn.setOnClickListener { fixPermission() }
+        findViewById<View>(R.id.soundRow).setOnClickListener { openSoundPicker() }
+        findViewById<Button>(R.id.batteryBtn).setOnClickListener { openBatterySettings() }
+        updateSoundName()
 
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
@@ -186,6 +201,73 @@ class MainActivity : AppCompatActivity() {
         }, cur / 60, cur % 60, true).show()
     }
 
+    // ------------------------------------------------------------ 소리 / 배터리
+
+    private fun currentSoundUri(): Uri? =
+        prefs.soundUri.takeIf { it.isNotEmpty() }?.let { Uri.parse(it) }
+
+    private fun updateSoundName() {
+        val tv = findViewById<TextView>(R.id.soundName)
+        val uri = currentSoundUri()
+        tv.text = if (uri == null) {
+            "폰 기본 알람음"
+        } else {
+            try {
+                RingtoneManager.getRingtone(this, uri)?.getTitle(this) ?: "선택한 소리"
+            } catch (_: Exception) {
+                "선택한 소리"
+            }
+        }
+    }
+
+    private fun openSoundPicker() {
+        val i = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+            putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "알람 소리 고르기")
+            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+            putExtra(
+                RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI,
+                RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            )
+            putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, currentSoundUri())
+        }
+        try {
+            pickSound.launch(i)
+        } catch (_: Exception) {
+            Toast.makeText(this, "소리 고르는 화면을 열 수 없어요", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun batteryOk(): Boolean =
+        getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+
+    private fun updateBatteryButton() {
+        findViewById<Button>(R.id.batteryBtn).text =
+            if (batteryOk()) "🔋 배터리: 제한 없음 ✅ (눌러서 다시 확인)"
+            else "🔋 배터리 설정 (알람 꺼짐 방지) — 눌러서 켜기"
+    }
+
+    @android.annotation.SuppressLint("BatteryLife")
+    private fun openBatterySettings() {
+        val pkg = Uri.parse("package:$packageName")
+        if (!batteryOk()) {
+            // "백그라운드에서 계속 실행할까요?" → 허용 누르면 갤럭시에서 '제한 없음'이 됨
+            try {
+                startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg))
+                return
+            } catch (_: Exception) {
+            }
+        }
+        Toast.makeText(
+            this, "배터리 → '제한 없음'을 골라 주세요", Toast.LENGTH_LONG
+        ).show()
+        try {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg))
+        } catch (_: Exception) {
+        }
+    }
+
     // ------------------------------------------------------------ 알람
 
     private fun reschedule() {
@@ -200,6 +282,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshWarnings() {
+        updateBatteryButton()
         val msgs = ArrayList<String>()
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
