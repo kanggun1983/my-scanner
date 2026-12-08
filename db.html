@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V520">
+    <link rel="stylesheet" href="crm.css?v=V521">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -11937,13 +11937,14 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             const kd = g.keep && g.keep.code ? computeKeepDate(g.date, g.keep.code) : '';
             const tgt = g.keep && String(g.keep.target || '').trim(), tf = g.keep ? gdNum(g.keep.targetFee) : 0;
             let after = null;
-            if (tgt && tf) {
-                { const A = gdAfterPay(g, tf); if (A) after = { planNet: A.planNet, total: A.tot ? A.total : inst + A.planNet, txt: A.tot ? '' : A.net ? `할인 뒤 ${W(A.planNet)} (안내서에 적은 값)` : `${W(A.fee)}${A.sel ? ' −선약 ' + W(A.sel) : ''}${A.comb ? ' −결합 ' + W(A.comb) + (A.onf ? (A.onf.how === 'cmb' ? `(${A.onf.warn ? '⚠ ' + A.onf.warn : A.onf.label})` : (A.onf.how === 'onf' ? `(온가족 ${A.onf.rate}%${A.onf.tv ? ' + TV플러스' : ''})` : `(온가족 약 ${A.onf.rate}%)`)) : '') : ''}${A.wel ? ' −복지 ' + W(A.wel) : ''}${A.card ? ' −카드 ' + W(A.card) : ''}` }; }   // 🛠 V383 안내서와 같은 계산 (gdAfterPay)
-            }
-            const changed = after && kd && today >= kd;
+            const mkAfter = (A) => !A ? null : { planNet: A.planNet, total: A.tot ? A.total : inst + A.planNet, txt: A.tot ? '' : A.net ? `할인 뒤 ${W(A.planNet)} (안내서에 적은 값)` : `${W(A.fee)}${A.sel ? ' −선약 ' + W(A.sel) : ''}${A.comb ? ' −결합 ' + W(A.comb) + (A.onf ? (A.onf.how === 'cmb' ? `(${A.onf.warn ? '⚠ ' + A.onf.warn : A.onf.label})` : (A.onf.how === 'onf' ? `(온가족 ${A.onf.rate}%${A.onf.tv ? ' + TV플러스' : ''})` : `(온가족 약 ${A.onf.rate}%)`)) : '') : ''}${A.wel ? ' −복지 ' + W(A.wel) : ''}${A.card ? ' −카드 ' + W(A.card) : ''}` };   // 🛠 V383 안내서와 같은 계산 (gdAfterPay)
+            if (tgt && tf) after = mkAfter(gdAfterPay(g, tf));
+            let changed = after && kd && today >= kd, plan2 = tgt, kd2 = kd, cur = after;
+            const k2 = gdK2(g);   /* 🛠 V521 2차 요금제 변경까지 반영 (1차 날짜가 지난 뒤) */
+            if (changed && k2 && k2.target && k2.fee) { const a2 = mkAfter(gdAfterPay(g, k2.fee, k2.target)); if (a2) { if (k2.date && today >= k2.date) { cur = a2; plan2 = k2.target; kd2 = k2.date; after = null; } else { after = a2; plan2 = k2.target; kd2 = k2.date; } } }
             let adds = (g.promises || []).filter(x => x && (x.kind === '부가' || x.kind === '보험') && gdNum(x.fee)).map(x => ({ kind: x.kind, name: String(x.name || '').trim(), fee: gdNum(x.fee), until: x.code ? computeKeepDate(g.date, x.code) : '' })).filter(x => !x.until || today < x.until);
             if (!adds.length && Array.isArray(addsFallback) && addsFallback.length) adds = addsFallback;
-            return payWithAdds({ src: 'guide', date: g.date, inst, left, n, pfee: C.pfee, sel: C.sel, comb: C.comb, wel: C.wel, card: C.card, planNet: changed ? after.planNet : C.planNet, total: changed ? after.total : inst + C.planNet, plan: changed ? tgt : (g.plan.name || ''), changed, kd, tgt, after: changed ? null : after, afterTxt: after ? after.txt : '', adds, gid: g.id });
+            return payWithAdds({ src: 'guide', date: g.date, inst, left, n, pfee: C.pfee, sel: C.sel, comb: C.comb, wel: C.wel, card: C.card, planNet: changed ? cur.planNet : C.planNet, total: changed ? cur.total : inst + C.planNet, plan: changed ? (after ? tgt : plan2) : (g.plan.name || ''), changed, kd: kd2, tgt: plan2, after: changed && after === cur ? null : after, afterTxt: changed ? cur.txt : (after ? after.txt : ''), adds, gid: g.id });
         }
         /* 💳 V341 실납부금 계산: 할부원금 · 개월 → 월 할부금 (연 5.9%) + 요금제 기본료 − 선택약정 25% (결합 · 복지는 고객카드 칸이 없어서 빼지 않음 · 직접 고치면 그 값) */
         function instMonthly(P, n) { P = Number(P) || 0; n = Number(n) || 0; if (!(P > 0) || !(n > 0)) return 0; const r = 0.059 / 12; return Math.round(P * r / (1 - Math.pow(1 + r, -n)) / 10) * 10; }   // 🛠 V456 10원 반올림 (청구서 81,300원 · 36개월 = 2,470원)
@@ -31973,7 +31974,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V520';
+        const APP_VER = 'V521';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -31981,6 +31982,9 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V521', d: '2026-12-08', items: [
+                ['🛠 고객카드 \'매달 내실 금액\': 안내서에 2차 요금제 변경이 있으면 1차 변경 날짜가 지난 뒤엔 2차로 바꾸면 얼마인지 보여 주고, 2차 날짜가 지나면 2차 요금제 금액으로 바뀌어요 (예전엔 1차 금액에서 멈춰 있었어요)'],
+            ] },
             { v: 'V520', d: '2026-12-08', items: [
                 ['🛠 안내서 2차 요금제 변경: 바꾼 뒤 요금의 결합 할인을 2차 요금제 기준으로 계산해요 (예전엔 1차 요금제 이름으로 따져서 결합이 남거나 빠졌어요) · 2차에서 결합이 해지되면 ⚠️ 알림'],
             ] },
