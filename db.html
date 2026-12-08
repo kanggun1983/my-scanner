@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V521">
+    <link rel="stylesheet" href="crm.css?v=V523">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -12199,6 +12199,16 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                 const tot = realPayOf(inst, Number(c.targetPlanFee), sel > 0, wt, combFor(splitCombWel(c.combination).comb, Number(c.combDisc) || 0, pf, c.plan, Number(c.targetPlanFee), c.repTargetPlan), Number(c.discountCardAmt) || 0);   // 🤝 V501
                 if (tot) Object.assign(out, { changed: true, total: tot, plan: c.repTargetPlan, planNet: Math.max(0, tot - inst), afterTxt: `${pDone.replace(/-/g, '.')} 요금제 변경 완료 · 변경 후 월요금 ${arWon(c.targetPlanFee)}원으로 계산` });
             }
+            {   /* 🔁 V523 2차 요금제 변경 (개통등록에서 저장) — 1차로 바꾼 뒤엔 2차로 바꾸면 얼마인지, 2차 날짜가 지나거나 완료 체크하면 2차 금액으로 */
+                const tp2 = String(c.repTargetPlan2 || '').trim(), tf2 = Number(c.targetPlanFee2) || 0;
+                if (out.changed && tp2 && tf2) {
+                    const tot2 = realPayOf(inst, tf2, sel > 0, wt, combFor(splitCombWel(c.combination).comb, Number(c.combDisc) || 0, pf, c.plan, tf2, tp2), Number(c.discountCardAmt) || 0);
+                    const d2 = promDoneDate(c, 'Plan2', c.activationDate), kd2 = c.promPlan2Date || d2 || '';
+                    if (tot2 && (d2 || (kd2 && getTodayStr() >= kd2))) Object.assign(out, { total: tot2, plan: tp2, planNet: Math.max(0, tot2 - inst), afterTxt: `2차 변경 후 월요금 ${arWon(tf2)}원으로 계산`, after: null, tgt: tp2, kd: kd2 });
+                    else if (tot2) Object.assign(out, { after: { total: tot2 }, tgt: tp2, kd: kd2 });
+                }
+                if (out.changed && out.after && out.after.total === out.total && out.tgt === out.plan) out.after = null;   /* 이미 바꾼 요금제를 '바꾸면'으로 또 보여주지 않게 */
+            }
             return payWithAdds(out);
         }
         function payBoxRender(P) {
@@ -12375,6 +12385,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                 profileKV('요금제', filled(c.plan) ? escapeHtml(c.plan) : PROFILE_DASH),
                 ...(!filled(c.repTargetPlan) ? [profileKV('변경 후 요금제', PROFILE_DASH)] : []),
                 ...(filled(c.repTargetPlan) ? [profileKV('변경 후 요금제', `${escapeHtml(c.repTargetPlan)}${Number(c.targetPlanFee) > 0 ? ` <span class="text-[12px] text-gray-500 font-medium">월 ${Number(c.targetPlanFee).toLocaleString('ko-KR')}원</span>` : ''}`)] : []),
+                ...(filled(c.repTargetPlan2) ? [profileKV('2차 변경 요금제', `${escapeHtml(c.repTargetPlan2)}${Number(c.targetPlanFee2) > 0 ? ` <span class="text-[12px] text-gray-500 font-medium">월 ${Number(c.targetPlanFee2).toLocaleString('ko-KR')}원</span>` : ''}${c.promPlan2Date ? ` <span class="text-[12px] text-purple-700 font-bold">${escapeHtml(formatShortDate(c.promPlan2Date))}부터</span>` : ''}`)] : []),   /* 🔁 V523 */
                 profileKV('월 요금', feeMissing ? `${PROFILE_DASH} <span class="block text-[11px] font-bold text-amber-700">월요금이 빠졌어요 · [수정]에서 넣어 주세요</span>` : profileValue(c.fee || (Number(c.planFee) > 0 ? `${Number(c.planFee).toLocaleString('ko-KR')}원` : ''))),   // 💰 V205 개통등록 월요금
                 profileKV('개통일', actHtml),
                 (() => { try { return actDetailRows(c, { skipDup: true }); } catch (e) { return ''; } })(),   // 📋 V454 개통종류 · 전통신사 · 유심 … 을 여기로 (아래 '개통 상세' 칸은 없앰)
@@ -23014,7 +23025,7 @@ familyStr + `\n` +
             [['ar-realpay', now], ['ar-targetreal', after]].forEach(([id, v]) => { const f = document.getElementById(id); if (!f || f.dataset.manual === '1') return; f.value = v ? arWon(v) : ''; f.dataset.auto = '1'; });
             {   // 🧮 V437 변경 후 월정액 → 할인 뺀 월 요금 · 2차도 (월정액만 넣으면 자동)
                 const t1 = document.getElementById('ar-target-hint'); if (t1) t1.textContent = after ? `변경 후 월 요금 ${arWon(after - inst)}원 (월정액 ${arWon(arNum('ar-targetfee'))}원 − 선약 · 결합 · 복지 · 카드) + 할부 ${arWon(inst)}원 = 실납부 ${arWon(after)}원` : (arVal('ar-target') ? '변경후 월정액을 넣으면 실납부가 자동으로 채워져요' : '');
-                const after2 = realPayOf(inst, arNum('ar-targetfee2'), sel, wt, cb, cd), t2 = document.getElementById('ar-target2-hint'); if (t2) t2.textContent = after2 ? `2차 변경 후 월 요금 ${arWon(after2 - inst)}원 · 실납부 약 ${arWon(after2)}원 (할부 포함)` : '';
+                const after2 = realPayOf(inst, arNum('ar-targetfee2'), sel, wt, combFor(arVal('ar-comb'), cb, arNum('ar-planfee'), arVal('ar-plan'), arNum('ar-targetfee2'), arVal('ar-target2')), cd),   /* 🛠 V522 2차 결합도 2차 요금제 기준 */ t2 = document.getElementById('ar-target2-hint'); if (t2) t2.textContent = after2 ? `2차 변경 후 월 요금 ${arWon(after2 - inst)}원 · 실납부 약 ${arWon(after2)}원 (할부 포함)` : '';
             }
             const h = document.getElementById('ar-realpay-hint'); if (h) h.textContent = now ? `할부 ${arWon(inst)}${n ? ` (${n}개월)` : ''} + 요금 ${arWon(now - inst)}${sel || wt || cb || cd ? ` (${[sel ? '선약 25%' : '', cb ? `결합 ${arWon(cb)}원` : '', wt ? '복지할인' : '', cd ? `카드 ${arWon(cd)}원` : ''].filter(Boolean).join(' · ')} 뺌)` : ''}${cb ? '' : ' · 결합 할인은 [결합 · 복지] 옆 칸에 넣어요'}` : '월정액을 넣으면 자동으로 채워져요';
         }
@@ -23124,7 +23135,7 @@ familyStr + `\n` +
                         <div id="ar-plan2-wrap" class="hidden space-y-2 border-t border-dashed border-purple-200 pt-2">   <!-- 📶 V367 요금제 변경 2 (예: 3개월 85 → 저가) -->
                             <div class="flex items-center gap-2"><span class="text-xs font-bold text-purple-900 flex-shrink-0">2차 변경</span><select id="ar-k-plan2" aria-label="두 번째 요금제 변경 시기" class="flex-1 min-w-0 h-10 px-2 border border-purple-200 rounded-lg text-[14px] font-bold text-gray-900 bg-white">${arKeepOpts('NONE', true)}</select><span id="ar-k-plan2-date" class="text-[13px] font-bold text-purple-800 flex-shrink-0"></span><button type="button" id="ar-plan2-del" aria-label="2차 변경 빼기" class="w-10 h-10 flex-shrink-0 rounded-lg border border-purple-200 bg-white text-purple-700"><i class="fa-solid fa-xmark"></i></button></div>
                             <p id="ar-plan2-warn" class="hidden -mt-1 text-[11px] font-bold text-red-600"></p>
-                            <div class="grid grid-cols-[1fr_100px] gap-2">${arIn('ar-target2', '2차 변경후 요금제', '', { ph: '예) 33 요금제' })}${arIn('ar-targetfee2', '2차 월정액', '', { num: true, ph: '0' })}</div>
+                            <div class="grid grid-cols-[1fr_100px] gap-2">${arIn('ar-target2', '2차 변경후 요금제', c.repTargetPlan2 || '', { ph: '예) 33 요금제' })}${arIn('ar-targetfee2', '2차 월정액', c.targetPlanFee2 ? arWon(c.targetPlanFee2) : '', { num: true, ph: '0' })}</div>
                             <p id="ar-target2-hint" class="-mt-1 text-[11px] font-bold text-purple-800"></p>
                         </div>
                         <button type="button" id="ar-plan2-add" class="w-full h-10 rounded-lg border border-dashed border-purple-300 bg-white text-[13px] font-bold text-purple-800"><i class="fa-solid fa-plus mr-1"></i>요금제 변경 한 번 더 (예: 3개월 85 → 그 뒤 저가)</button>
@@ -23663,7 +23674,7 @@ familyStr + `\n` +
             const now = new Date().toISOString(), today = getTodayStr();
             const upd = { updatedAt: now };
             let note, usimNewId = null, keepLatest = false, freshAct = false, keepStaff = '', editedAct = false;
-            const ACT_FRESH_KEYS = new Set(['addons', 'insurance', 'repAddons', 'repInsurance', 'discountCard', 'discountCardAmt', 'discountCardReq', 'missingDocs', 'prevCarrier', 'repUsedPhone', 'repSubsidy', 'repTargetPlan', 'planFee', 'targetPlanFee', 'usimModel', 'usimSerial', 'repUsim', 'usimFee', 'repUsimPay']);
+            const ACT_FRESH_KEYS = new Set(['addons', 'insurance', 'repAddons', 'repInsurance', 'discountCard', 'discountCardAmt', 'discountCardReq', 'missingDocs', 'prevCarrier', 'repUsedPhone', 'repSubsidy', 'repTargetPlan', 'repTargetPlan2', 'targetPlanFee2', 'planFee', 'targetPlanFee', 'usimModel', 'usimSerial', 'repUsim', 'usimFee', 'repUsimPay']);
             if (isM) {
                 const usimOnly = !!(document.getElementById('ar-tg-usim') || {}).checked;   // 유심만 개통이면 단말기 칸은 안 씀
                 const d = arVal('ar-date'), model = usimOnly ? '' : arVal('ar-model');
@@ -23684,6 +23695,7 @@ familyStr + `\n` +
                     // 예전 개통보고 칸 (고객카드 가족 칸 · 개통 점검 · 엑셀 내보내기가 이 칸을 씀)
                     repJumin: maskJumin(arVal('ar-jumin')), repAddress: arVal('ar-address'), repFamily: arVal('ar-family'),
                     repUsedPhone: usedPhoneText(arUsedPhone()), repBranch: arVal('ar-branch'), repSubsidy: arVal('ar-subsidy'), repTargetPlan: arVal('ar-target'),
+                    ...(() => { const w2 = document.getElementById('ar-plan2-wrap'), on2 = !!(w2 && !w2.classList.contains('hidden') && arVal('ar-target2')); return { repTargetPlan2: on2 ? arVal('ar-target2') : '', targetPlanFee2: on2 && arNum('ar-targetfee2') > 0 ? arNum('ar-targetfee2') : '' }; })(),   /* 🔁 V523 2차 변경 요금제도 고객카드에 */
                     repInternetTv: arVal('ar-inttv'), repCombination: arVal('ar-comb'),
                     repType: arVal('ar-type') + (arVal('ar-prev') ? ` (${arVal('ar-prev')}→${carrierLabel(arVal('ar-carrier'), arVal('ar-mvno'))})` : ''),
                     repUsim: [arVal('ar-usim'), arVal('ar-usimserial')].filter(Boolean).join(' / '), repUsimPay: arUsimPayTxt(), repJoinFee: arJoinOn() && arNum('ar-joinamt') ? `${arWon(arNum('ar-joinamt'))}원 ${arVal('ar-joinpay')}` : '',
@@ -23776,7 +23788,7 @@ familyStr + `\n` +
                 if (keepLatest) {   // 예전 날짜 개통: 고객 '최근' 칸은 건드리지 않음
                     ['carrier', 'mvnoBrand', 'activationDate', 'actType', 'prevCarrier', 'openStore', 'openDealer', 'plan', 'contractTerm', 'addons', 'insurance', 'planFee', 'fee', 'targetPlanFee', 'discountCard', 'usimFee', 'usimModel', 'usimSerial', 'discountType', 'salesStatusAt',
                         'device', 'deviceSerial', 'repDevice', 'repPrincipal', 'devicePrice', 'publicSupport', 'switchSupport', 'distSupport', 'prepay', 'cashPay', 'cardPay', 'unpaid', 'loanPrincipal', 'installment', 'installmentBaseDate',
-                        'policyItems', 'repAddons', 'repInsurance', 'repType', 'repUsim', 'repUsimPay', 'repInstallment', 'repDiscount', 'repTargetPlan', 'usedPhone', 'repUsedPhone', 'missingDocs', 'missingDocsAt', 'missingDocsDue', 'wiredDate', 'internetProd', 'tvProd'].forEach(k => delete upd[k]);
+                        'policyItems', 'repAddons', 'repInsurance', 'repType', 'repUsim', 'repUsimPay', 'repInstallment', 'repDiscount', 'repTargetPlan', 'repTargetPlan2', 'targetPlanFee2', 'usedPhone', 'repUsedPhone', 'missingDocs', 'missingDocsAt', 'missingDocsDue', 'wiredDate', 'internetProd', 'tvProd'].forEach(k => delete upd[k]);
                     Object.keys(upd).filter(k => /^prom(Plan2?|Addon\d?|Ins|Card|Other)(Date|Memo|Chk)$/.test(k)).forEach(k => delete upd[k]);
                 }
                 note = `[개통등록 ${d.slice(5).replace('-', '/')}] ${[arVal('ar-type'), carrierLabel(arVal('ar-carrier'), arVal('ar-mvno')), model || arVal('ar-usim'), arVal('ar-plan')].filter(Boolean).join(' · ')}${arVal('ar-memo') ? ' / ' + arVal('ar-memo') : ''}`;
@@ -31974,7 +31986,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V521';
+        const APP_VER = 'V523';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -31982,6 +31994,12 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V523', d: '2026-12-08', items: [
+                ['🔁 개통등록 2차 요금제 변경도 고객카드에 저장돼요 · 고객카드에 \'2차 변경 요금제\' 줄이 보이고, \'매달 내실 금액\'도 1차로 바꾼 뒤엔 2차로 바꾸면 얼마인지, 2차 날짜가 지나면 2차 금액으로 보여요 (안내서 없이 개통등록만 한 고객도)'],
+            ] },
+            { v: 'V522', d: '2026-12-08', items: [
+                ['🛠 개통등록 \'2차 변경 후 월 요금\': 결합 할인을 2차 요금제 기준으로 계산해요 (예전엔 지금 결합 할인을 그대로 빼서 대상 아닌 요금제도 싸게 나왔어요)'],
+            ] },
             { v: 'V521', d: '2026-12-08', items: [
                 ['🛠 고객카드 \'매달 내실 금액\': 안내서에 2차 요금제 변경이 있으면 1차 변경 날짜가 지난 뒤엔 2차로 바꾸면 얼마인지 보여 주고, 2차 날짜가 지나면 2차 요금제 금액으로 바뀌어요 (예전엔 1차 금액에서 멈춰 있었어요)'],
             ] },
