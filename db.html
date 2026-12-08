@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V516">
+    <link rel="stylesheet" href="crm.css?v=V517">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -26598,7 +26598,7 @@ familyStr + `\n` +
                 ...(c.icard ? [['할부카드 할인', M(c.icard)], ...(String(g.dev.cardName || '').trim() ? [['#', String(g.dev.cardName).trim()]] : [])] : []),
                 ...(gdNum(g.dev.etc) ? [[g.dev.etcName || '추가할인', M(g.dev.etc)]] : []),
                 ...(gdNum(g.dev.prepay) ? [['선납금', M(g.dev.prepay)]] : []),
-                '-', ['할부원금', W(c.loan), 1], ['할부', c.n ? `${c.n}개월` : '완납 (일시불)'],
+                '-', [c.n ? '할부원금' : '기기값', W(c.loan), 1], ['할부', c.n ? `${c.n}개월` : '완납 (일시불)'],
                 ...(c.n && c.loan ? [['월 할부금', `약 ${W(c.month)}`, 1], ['#', `할부수수료 연 5.9% · 약 ${W(c.fee)}`]] : (c.loan ? [['오늘 결제', W(c.loan), 1]] : [['월 할부금', '0원', 1]]))
             ] : [['단말기', '없음'], ['#', '유심단독 개통이라 단말기 대금이 없어요.'], '-', ['월 할부금', '0원', 1]];
             const B = [
@@ -27630,11 +27630,23 @@ familyStr + `\n` +
 
         /* ---------- ✅ 서명한 안내서: 보내기 · 개통등록 · 복사 · 지우기 ---------- */
         function gdCardPref() { try { return localStorage.getItem('gdCardOn') !== '0'; } catch (e) { return true; } }
-        async function gdCardPart(g) {   // 📇 명함 링크 (V203) — 담당 직원 명함 · 고객 명함번호로 (누가 열었는지 알 수 있게)
+        /* 👤 V517 안내서 · 비교 안내서를 보낸 고객이 강CRM에 없으면 명함 보내기처럼 '미정' 고객으로 저장 (휴지통이면 되돌림) · 있으면 그 고객 */
+        async function gdAutoCust(name, phone, how) {
+            const d = smsMobileDigits(phone); if (!d) return null;
+            const found = customerDB.find(c => c.id === d || phoneDigits(c.phone) === d); if (found) return found;
+            const now = new Date().toISOString(), staff = getStaffName() || '', stamp = `[${getTodayStr().slice(5).replace('-', '/')} ${staff || '직원'}] ${how}로 등록`;
+            const trashed = (typeof trashDB !== 'undefined' ? trashDB : []).find(x => phoneDigits(x.phone) === d || x.id === d);
+            if (trashed) { await waitAtMost(saveDoc(doc(db, 'smart_customers', trashed.id), { deletedAt: '', deletedBy: '', ...keepRegFields(trashed), memo: appendLine(trashed.memo, stamp), updatedAt: now }, { merge: true })); return { ...trashed, deletedAt: '' }; }
+            const rec = { name: String(name || '').trim().slice(0, 30), phone: formatPhone(d), salesStatus: '미정', visitDate: getTodayStr(), regStore: regStoreName(), cardId: newCardId(), manager: staff, contactManager: staff, memo: stamp, regDate: getTodayStr(), regBy: staff, __audit: how, createdAt: now, updatedAt: now };
+            await waitAtMost(saveDoc(doc(db, 'smart_customers', d), rec, { merge: true }));
+            try { stockToast(`👤 ${rec.name || formatPhone(d)} 님을 강CRM에 미정 고객으로 저장했어요`); } catch (e) { /* 무시 */ }
+            return { id: d, ...rec };
+        }
+        async function gdCardPart(g, ac) {   // 📇 명함 링크 (V203) — 담당 직원 명함 · 고객 명함번호로 (누가 열었는지 알 수 있게)
             const el = document.getElementById('gdCardOn');
             if (!(el ? el.checked : gdCardPref())) return '';
-            const c = customerDB.find(x => x.id === g.custId) || gdFindCust(g.phone);
-            if (!c) return '';
+            const c = ac || customerDB.find(x => x.id === g.custId) || gdFindCust(g.phone);
+            if (!c) { const me = { manager: getStaffName() || '' }; return `\n\n📇 ${custStaffName(me) || msgStoreName()} 명함\n${autoCardLink(me)}`; }   /* 📇 V517 등록 안 된 고객도 내 명함 */
             const cardId = await ensureCardId(c);
             return `\n\n📇 ${custStaffName(c) || msgStoreName()} 명함\n${autoCardLink({ ...c, cardId })}`;
         }
@@ -27654,12 +27666,13 @@ familyStr + `\n` +
         async function gdMarkSent(g, via, card) {
             const now = new Date().toISOString(), me = getStaffName() || '';
             g.sent = { at: now, by: me, via }; g.updatedAt = g.updatedAt || now;
-            try { await setDoc(doc(db, 'smart_guides', g.id), { sent: g.sent, ...(g.imgUrl ? { imgUrl: g.imgUrl } : {}) }, { merge: true }); } catch (e) { console.warn(e); }
-            const hit = gdList.find(x => x.id === g.id); if (hit) { hit.sent = g.sent; if (g.imgUrl) hit.imgUrl = g.imgUrl; }
+            try { await setDoc(doc(db, 'smart_guides', g.id), { sent: g.sent, ...(g.imgUrl ? { imgUrl: g.imgUrl } : {}), ...(g.custId ? { custId: g.custId } : {}) }, { merge: true }); } catch (e) { console.warn(e); }   /* 👤 V517 새로 저장한 고객도 이어지게 */
+            const hit = gdList.find(x => x.id === g.id); if (hit) { hit.sent = g.sent; if (g.imgUrl) hit.imgUrl = g.imgUrl; if (g.custId && !hit.custId) hit.custId = g.custId; }
             if (g.custId) txCustomerUpdate(g.custId, (cur) => {
                 const has = Array.isArray(cur.guides) && cur.guides.some(e => e && e.id === g.id);
-                if (!has && !card) return {};
-                return { ...(has ? { guides: cur.guides.map(e => e && e.id === g.id ? { ...e, st: 'sent' } : e) } : {}), ...(card ? { bizCardSentAt: getTodayStr() } : {}), __audit: '구매 안내서' };   // 📇 명함도 보냈으면 '명함 보낸 날'도
+                const fresh = !has && g.st !== 'draft';   /* 👤 V517 방금 저장된 고객이면 안내서 기록도 */
+                if (!has && !fresh && !card) return {};
+                return { ...(has ? { guides: cur.guides.map(e => e && e.id === g.id ? { ...e, st: 'sent' } : e) } : (fresh ? { guides: gdIndexUpsert(cur.guides, g).map(e => e && e.id === g.id ? { ...e, st: 'sent' } : e) } : {})), ...(card ? { bizCardSentAt: getTodayStr() } : {}), __audit: '구매 안내서' };   // 📇 명함도 보냈으면 '명함 보낸 날'도
             }).catch(e => console.warn(e));
         }
         function dcCardImgMatch(list) {   // 📷 V438 카드 이름들 → 제휴카드 목록에서 안내 사진이 있는 카드 (같거나 한쪽이 다른 쪽을 포함)
@@ -27682,7 +27695,9 @@ familyStr + `\n` +
             const status = (t, tone) => { const el = document.getElementById('gdSendMsg'); if (el) { el.textContent = t; el.className = `text-[13px] font-bold leading-relaxed ${tone === 'red' ? 'text-red-700' : (tone === 'green' ? 'text-emerald-700' : 'text-gray-600')}`; } };
             if (btn) btn.disabled = true;
             try {
-                const url = await gdImage(g), card = mode === 'save' ? '' : await gdCardPart(g), text = gdSmsText(g);
+                let ac = null; if (mode !== 'save') { try { ac = await gdAutoCust(g.name, g.phone, '안내서 보내기'); } catch (e) { console.warn('고객 저장 못 함', e); } }   /* 👤 V517 */
+                if (ac && !g.custId) g.custId = ac.id;
+                const url = await gdImage(g), card = mode === 'save' ? '' : await gdCardPart(g, ac), text = gdSmsText(g);
                 const cimgs = mode === 'save' || !(document.getElementById('gdCardImgOn') || {}).checked ? [] : gdCardImgs(g);   // 📷 V438 카드 안내 사진
                 const cardLinks = cimgs.map(x => `\n💳 ${x.name} 안내 ▶ ${x.img}`).join('');
                 const withLink = (lk) => `${text}${lk ? `\n안내서 보기 ▶ ${lk}` : ''}${cardLinks}${card}`;   // 안내서 링크 + 📇 명함 (V203) + 💳 카드 안내 (V438)
@@ -27996,16 +28011,16 @@ familyStr + `\n` +
             if (!view || view.classList.contains('hidden')) return;
             const today = getTodayStr(), me = getStaffName() || '';
             const all = gdList.filter(g => g.st !== 'draft' || isSuperAdmin || !g.createdBy || g.createdBy === me).sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
-            const pend = all.filter(gdIsPending), drafts = all.filter(g => g.st === 'draft'), todays = all.filter(g => g.date === today);
+            const pend = all.filter(gdIsPending), drafts = all.filter(g => g.st === 'draft'), todays = all.filter(g => g.date === today), sents = all.filter(g => g.sent && g.st !== 'draft');   /* 📩 V517 보낸 안내서만 */
             if (gdFilter === 'pend' && !pend.length) gdFilter = '';
             const chip = (v, l) => `<button type="button" data-gd-f="${v}" class="flex-shrink-0 h-10 px-3.5 rounded-full border text-[13px] font-bold ${gdFilter === v ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-gray-300 text-gray-700'}">${l}</button>`;
             const delAny = all.some(gdCanDel);   // 🗑 V232
             if (gdSel && !delAny) gdSel = null;
             const selChip = delAny ? `<button type="button" ${gdSel ? 'data-gd-selx' : 'data-gd-selmode'} class="flex-shrink-0 h-10 px-3.5 rounded-full border text-[13px] font-bold ${gdSel ? 'bg-red-600 border-red-600 text-white' : 'bg-white border-gray-300 text-gray-700'}">${gdSel ? '✕ 고르기 끝' : '☑ 선택'}</button>` : '';
-            document.getElementById('gdChips').innerHTML = chip('', `전체 ${all.length}`) + chip('today', `오늘 ${todays.length}`) + (pend.length ? chip('pend', `⏳ 개통등록 전 ${pend.length}`) : '') + (drafts.length ? chip('draft', `💾 임시 저장 ${drafts.length}`) : '') + selChip;
+            document.getElementById('gdChips').innerHTML = chip('', `전체 ${all.length}`) + chip('today', `오늘 ${todays.length}`) + chip('sent', `📩 보냄 ${sents.length}`) + (pend.length ? chip('pend', `⏳ 개통등록 전 ${pend.length}`) : '') + (drafts.length ? chip('draft', `💾 임시 저장 ${drafts.length}`) : '') + selChip;
             document.getElementById('gdPendBox').innerHTML = pend.length && gdFilter !== 'pend' ? `<button type="button" data-gd-f="pend" class="w-full text-left rounded-2xl border border-amber-300 bg-amber-50 px-3 py-2.5 flex items-center gap-2"><span class="flex-1 text-[14px] font-bold text-amber-900">⏳ 서명하고 아직 개통등록 안 한 안내서 ${pend.length}건<span class="block text-xs font-medium text-amber-800">눌러서 열고 [지금 개통등록 하기] → 안내서 내용이 그대로 들어가요</span></span><i class="fa-solid fa-chevron-right text-amber-700 text-xs" aria-hidden="true"></i></button>` : '';
             const q = gdQuery.trim().toLowerCase(), qd = q.replace(/\D/g, '');
-            const rows = (gdFilter === 'pend' ? pend : gdFilter === 'draft' ? drafts : gdFilter === 'today' ? todays : all)
+            const rows = (gdFilter === 'pend' ? pend : gdFilter === 'draft' ? drafts : gdFilter === 'today' ? todays : gdFilter === 'sent' ? sents : all)
                 .filter(g => !q || [g.name, g.title, g.plan && g.plan.name, g.dev && g.dev.name, g.dev && g.dev.code].some(v => String(v || '').toLowerCase().includes(q)) || (qd.length >= 4 && phoneDigits(g.phone).includes(qd)));
             const box = document.getElementById('gdListBox');
             if (!gdListReady) { box.innerHTML = '<p class="py-8 text-center text-sm text-gray-500">불러오는 중…</p>'; return; }
@@ -28250,6 +28265,7 @@ familyStr + `\n` +
         function cmpBlankDev() { return { name: '', price: 0, pub: 0, addPub: 0, addSel: 0, etc: 0, etcName: '', etcMode: 'both', etcOn: false }; }   // addPub · addSel = 유통망지원금 (V215 이름만) · etc = 추가할인 (매장 할인 등 · 할부원금에서만)
         const cmpEtcFor = (dv, mode) => (dv.etcMode === '공시' && mode !== '공시') || (dv.etcMode === '선약' && mode !== '선약') ? 0 : gdNum(dv.etc);
         /* V214: dealer · keep{code('' = 자동), target, targetFee} · icard{name, amt}(할부카드 · 할부원금에서) · cash(현금 일부 결제 · 할부원금에서) · adds[{kind, name, fee(월), code}] */
+        function cmpShow(cm) { return cm && (cm.show === 'sel' || cm.show === 'pub') ? cm.show : 'both'; }   // ⚖️ V517 보낼 때: 둘 다 비교 · 선택약정만 · 공시지원금만
         function cmpFix(cm) {
             cm.plan = { name: '', fee: 0, comb: 0, card: 0, cardName: '', welType: '', wel: 0, welAuto: true, ...(cm.plan || {}) };
             cm.keep = { code: '', target: '', targetFee: 0, ...(cm.keep || {}) };
@@ -28432,7 +28448,7 @@ familyStr + `\n` +
                     <p class="text-[12px] text-gray-600 mt-1">휴대폰 ${arWon(c.month)} + 요금 ${arWon(c.planNet)}${c.addFee ? ` + 부가·보험 ${arWon(c.addFee)}` : ''}</p>
                     ${c.tl.map(e => `<p class="text-[12px] text-gray-800" data-cm-tl>📅 <b>${gdMD(e.date)}</b>부터 <b>${arWon(e.v)}원</b> <span class="text-[11px] text-gray-500">${escapeHtml(e.why)}</span></p>`).join('')}
                     ${c.extra || c.etc || c.wel ? `<p class="text-[11px] text-gray-500">${[c.extra ? `유통망 −${arWon(c.extra)}` : '', c.etc ? `${escapeHtml(c.etcName || '추가할인')} −${arWon(c.etc)}` : '', c.wel ? `복지 −${arWon(c.wel)}/월` : ''].filter(Boolean).join(' · ')}</p>` : ''}
-                    <p class="text-[12px] text-gray-600">할부원금 ${arWon(c.loan)}원${c.keepCode ? ` · 요금제 ${keepLabel(c.keepCode)} 유지` : ''}</p>
+                    <p class="text-[12px] text-gray-600">${c.n ? '할부원금' : '기기값 일시불'} ${arWon(c.loan)}원${c.keepCode ? ` · 요금제 ${keepLabel(c.keepCode)} 유지` : ''}</p>
                     ${k === 'pub' && !gdNum(r.dv.pub) ? '<p class="text-[11px] font-bold text-amber-700">공시지원금을 넣어야 비교돼요</p>' : ''}
                     <button type="button" data-cm-use="${r.i}|${mode}" class="mt-1.5 w-full h-9 rounded-lg ${win ? 'bg-indigo-600 text-white' : 'border border-gray-300 bg-white text-gray-700'} text-[12px] font-bold">이걸로 안내서 →</button></div>`;
             };
@@ -28519,11 +28535,12 @@ familyStr + `\n` +
             setTimeout(() => { gd = g; gdDirty = true; gdOpen('edit'); stockToast(`⚖️ ${g.dev.name || '고른 기종'} · ${mode === '공시' ? '공시지원금' : '선택약정'}으로 안내서를 만들었어요 · 확인하고 서명받아요`); }, 0);
         }
         function cmpSmsText(cm) {
-            const R = cmpCalc(cm), st = gdStoreDefault(), ls = [`[${st.name || msgStoreName()}] ${cm.name ? `${cm.name}님, ` : ''}상담하신 기종 · 요금 비교예요.`];
+            const R = cmpCalc(cm), st = gdStoreDefault(), sh = cmpShow(cm), ls = [`[${st.name || msgStoreName()}] ${cm.name ? `${cm.name}님, ` : ''}상담하신 기종 · 요금 ${sh === 'both' ? '비교' : '안내'}예요.`];
             if (cm.plan.name) ls.push(`· 요금제 ${cm.plan.name}${gdNum(cm.plan.fee) ? ` (월 ${arWon(cm.plan.fee)}원)` : ''} · 할부 ${Number(cm.inst) ? cm.inst + '개월' : '일시불'}`);
-            const one = (c) => `${c.tl.length ? '처음 ' : ''}매달 ${arWon(c.first)}원${c.tl.length ? ` → ${gdMD(c.tl[c.tl.length - 1].date)}부터 ${arWon(c.tl[c.tl.length - 1].v)}원` : ''}`;
-            R.rows.forEach(r => ls.push(`· ${r.dv.name || `기종 ${r.i + 1}`}: 선택약정${cmp1212(cmp) ? '(12+12)' : ''} ${one(r.sel)} / 공시 ${one(r.pub)}`));
-            if (R.best) { const r = R.rows.find(x => x.i === R.best.i); ls.push(`→ 추천: ${r.dv.name || `기종 ${r.i + 1}`} ${R.best.k === 'sel' ? '선택약정' : '공시지원금'}`); }
+            const one = (c) => `${!c.n && c.loan ? `기기값 일시불 ${arWon(c.loan)}원 + ` : ''}${c.tl.length ? '처음 ' : ''}매달 ${arWon(c.first)}원${c.tl.length ? ` → ${gdMD(c.tl[c.tl.length - 1].date)}부터 ${arWon(c.tl[c.tl.length - 1].v)}원` : ''}`;   /* ⚖️ V517 일시불 기기값도 */
+            const selT = (r) => `선택약정${cmp1212(cm) ? '(12+12)' : ''} ${one(r.sel)}`, pubT = (r) => `공시 ${one(r.pub)}`;
+            R.rows.forEach(r => ls.push(`· ${r.dv.name || `기종 ${r.i + 1}`}: ${sh === 'sel' ? selT(r) : sh === 'pub' ? pubT(r) : `${selT(r)} / ${pubT(r)}`}`));
+            if (R.best && sh === 'both') { const r = R.rows.find(x => x.i === R.best.i); ls.push(`→ 추천: ${r.dv.name || `기종 ${r.i + 1}`} ${R.best.k === 'sel' ? '선택약정' : '공시지원금'}`); }
             if (st.tel) ls.push(`문의 ${st.tel}`);
             return ls.join('\n');
         }
@@ -28539,10 +28556,11 @@ familyStr + `\n` +
             const W = (n) => `${arWon(n)}원`, st = gdStoreDefault(), L = PD, RR = W0 - PD, IW = RR - L;
             let y = PD;
             T(st.name || msgStoreName() || '', L, y + 14, 14, 700, '#4338CA');
-            T('기종 · 요금 비교', L, y + 46, 26, 800);
+            const one1 = cmpShow(cm) !== 'both';
+            T(one1 ? '기종 · 요금 안내' : '기종 · 요금 비교', L, y + 46, 26, 800);
             T(gdDateKo(today), RR, y + 18, 13, 500, '#374151', 'right'); if (st.tel) T(st.tel, RR, y + 38, 13, 500, '#374151', 'right');
             y += 58; x.fillStyle = '#111827'; x.fillRect(L, y, IW, 2); y += 26;
-            if (cm.name) { T(`${cm.name}님께 드리는 비교표`, L, y, 16, 800); y += 22; }
+            if (cm.name) { T(`${cm.name}님께 드리는 ${one1 ? '안내' : '비교표'}`, L, y, 16, 800); y += 22; }
             // ① 이 조건으로 계산했어요
             const fee = gdNum(cm.plan.fee), comb = gdNum(cm.plan.comb), dc = gdNum(cm.plan.card), icard = gdNum(cm.icard.amt), cash = gdNum(cm.cash), tf = gdNum(cm.keep.targetFee), inst = Number(cm.inst) || 0;
             const addsV = cm.adds.filter(a => String(a.name || '').trim() || gdNum(a.fee));
@@ -28565,17 +28583,17 @@ familyStr + `\n` +
             rowsC.forEach(([l, v], j) => { const yy = y + 50 + j * 21; if (l) T(l, L + 14, yy, 12.5, 700, '#6B7280'); T(v, L + 118, yy, 13, 500, '#111827'); });
             y += chH + 16;
             // ② 기종별 · 선택약정 / 공시지원금
-            const cw = (IW - 32 - 12) / 2;
+            const cw = one1 ? IW - 32 : (IW - 32 - 12) / 2, showK = one1 ? [cmpShow(cm)] : ['sel', 'pub'];
             R.rows.forEach(r => {
                 const lines = (k) => {
                     const c = r[k], out = [['출고가', W(c.price)]];
-                    if (k === 'pub' && c.pub) out.push(['공시지원금', `−${W(c.pub)}`]);
+                    if (k === 'pub') out.push(['공시지원금', c.pub ? `−${W(c.pub)}` : '0원']);   /* ⚖️ V517 공시 0원도 보이게 */
                     if (c.extra) out.push(['유통망지원금', `−${W(c.extra)}`]);
                     if (c.etc) out.push([String(c.etcName || '').trim() || '추가할인', `−${W(c.etc)}`]);
                     if (c.icard) out.push(['할부카드', `−${W(c.icard)}`]);
                     if (cash) out.push(['현금 결제', `−${W(cash)}`]);
-                    out.push(['할부원금', W(c.loan), 'b']);
-                    out.push([inst ? `휴대폰 (${inst}개월)` : '휴대폰', inst ? `${W(c.month)}/월` : '없음', 'line']);
+                    if (inst) { out.push(['할부원금', W(c.loan), 'b']); out.push([`휴대폰 (${inst}개월)`, `${W(c.month)}/월`, 'line']); }
+                    else out.push(['기기값 · 오늘 일시불', W(c.loan), 'b']);   /* ⚖️ V517 일시불이면 할부원금 X */
                     out.push(['월정액', `${W(c.pfee)}/월`, 'line']);   // 📋 V217 요금 계산도 한 줄씩
                     if (c.sel) out.push(['선택약정 25%', `−${W(c.sel)}`]);
                     if (c.comb) out.push(['결합할인', `−${W(c.comb)}`]);
@@ -28585,13 +28603,13 @@ familyStr + `\n` +
                     if (c.addFee) out.push(['부가 · 보험', `${W(c.addFee)}/월`, 'line']);
                     return out;
                 };
-                const L1 = lines('sel'), L2 = lines('pub'), tlN = Math.max(r.sel.tl.length, r.pub.tl.length);
-                const ch = 96 + Math.max(L1.length, L2.length) * 19 + (tlN ? 10 + tlN * 34 : 0) + 8, bh = ch + 58;
+                const L1 = lines('sel'), L2 = lines('pub'), tlN = Math.max(...showK.map(k => r[k].tl.length));
+                const ch = 96 + Math.max(...showK.map(k => (k === 'sel' ? L1 : L2).length)) * 19 + (tlN ? 10 + tlN * 34 : 0) + 8, bh = ch + 58;
                 box(L, y, IW, bh, { stroke: '#E5E7EB', r: 14 });
                 { const [s1, z1] = fit(r.dv.name || `기종 ${r.i + 1}`, IW - 200, 19, 800); T(s1, L + 16, y + 32, z1, 800); }
                 T(`출고가 ${W(gdNum(r.dv.price))}`, RR - 16, y + 32, 13, 500, '#4B5563', 'right');
-                [['sel', `선택약정 25%${cmp1212(cmp) ? ' · 12+12' : ''}`, L1], ['pub', '공시지원금', L2]].forEach(([k, label, LS], j) => {
-                    const c = r[k], cx = L + 16 + j * (cw + 12), cy = y + 46, mode = k === 'sel' ? '선약' : '공시', win = r.better === mode, best = R.best && R.best.i === r.i && R.best.k === k && (R.rows.length > 1 || win);
+                [['sel', `선택약정 25%${cmp1212(cm) ? ' · 12+12' : ''}`, L1], ['pub', '공시지원금', L2]].filter(([k]) => showK.includes(k)).forEach(([k, label, LS], j) => {
+                    const c = r[k], cx = L + 16 + j * (cw + 12), cy = y + 46, mode = k === 'sel' ? '선약' : '공시', win = !one1 && r.better === mode, best = !one1 && R.best && R.best.i === r.i && R.best.k === k && (R.rows.length > 1 || win);
                     box(cx, cy, cw, ch, win ? { fill: '#EEF2FF', stroke: '#6366F1', lw: 2, r: 12 } : { fill: '#FFFFFF', stroke: '#D1D5DB', r: 12 });
                     T(label, cx + 12, cy + 24, 14, 800, win ? '#3730A3' : '#374151');
                     if (best || win) { const tag = best ? '★ 추천' : '✔ 더 저렴', w = tw(tag, 11, 800) + 12; box(cx + cw - w - 10, cy + 10, w, 20, { fill: best ? '#E11D48' : '#4F46E5', r: 6 }); T(tag, cx + cw - w / 2 - 10, cy + 24, 11, 800, '#FFFFFF', 'center'); }
@@ -28615,13 +28633,13 @@ familyStr + `\n` +
                     }
                 });
                 y += bh + 4;
-                if (r.better) { T(`▶ ${r.better === '공시' ? '공시지원금' : '선택약정'}이 약정 기간 동안 약 ${wonMan(r.diff)} 더 아껴요`, L + 6, y + 14, 14, 800, '#3730A3'); y += 24; }
+                if (r.better && !one1) { T(`▶ ${r.better === '공시' ? '공시지원금' : '선택약정'}이 약정 기간 동안 약 ${wonMan(r.diff)} 더 아껴요`, L + 6, y + 14, 14, 800, '#3730A3'); y += 24; }
                 y += 12;
             });
             // ③ 알아두세요 (해당될 때만 · 📌 조건별 유의사항)
             try {
                 const ex = Math.max(0, ...cm.devs.map(d => Math.max(gdNum(d.addPub), gdNum(d.addSel))));
-                const gS = { kind: 'dev', sup: '선약', carrier: cm.carrier, actType: cm.actType, dealer: cm.dealer, date: today, dev: { extra: ex, card: icard, cardName: String(cm.icard.name || '').trim(), used: 0, pub: 0 }, plan: { card: dc, cardName: String(cm.plan.cardName || '').trim(), comb, welType: cm.plan.welType || '' }, keep: { code: '' }, promises: addsV.map(a => ({ kind: a.kind, name: a.name, code: a.code })) };
+                const gS = { kind: 'dev', sup: cmpShow(cm) === 'pub' ? '공시' : '선약', carrier: cm.carrier, actType: cm.actType, dealer: cm.dealer, date: today, dev: { extra: ex, card: icard, cardName: String(cm.icard.name || '').trim(), used: 0, pub: 0 }, plan: { card: dc, cardName: String(cm.plan.cardName || '').trim(), comb, welType: cm.plan.welType || '' }, keep: { code: '' }, promises: addsV.map(a => ({ kind: a.kind, name: a.name, code: a.code })) };
                 const common = gdNotes(), notes = gdNotesFor(gS).filter(l => !common.includes(l) || GD_NOTE_GATES.some(([re]) => re.test(l))).slice(0, 6);
                 if (notes.length) {
                     gdFont(x, 12, 400); const rows = []; notes.forEach(sN => gdWrapText(x, sN, IW - 40, 12).forEach((l, i) => rows.push({ l, first: i === 0 })));
@@ -28635,7 +28653,7 @@ familyStr + `\n` +
             const who = getStaffName() || '';
             T(`${who ? `담당 ${who}` : ''}${who && st.tel ? ' · ' : ''}${st.tel ? `문의 ${st.tel}` : ''}`, L, y + 12, 13, 700, '#111827'); y += 22;
             gdFont(x, 11.5, 500);
-            [`· ${gdDateKo(today)} 개통 기준이에요. 공시지원금 · 요금은 통신사 사정으로 바뀔 수 있어요.`, '· 실제 청구 금액은 통신사 계산(첫 달 일할 · 원 단위 반올림)에 따라 조금 다를 수 있어요.', '· 휴대폰 할부금에는 할부수수료(연 5.9%)가 들어 있어요. 날짜는 오늘 개통 기준이에요.'].forEach(t => { gdWrapText(x, t, IW, 11.5).forEach(l => { T(l, L, y + 10, 11.5, 500, '#6B7280'); y += 17; }); });
+            [`· ${gdDateKo(today)} 개통 기준이에요. 공시지원금 · 요금은 통신사 사정으로 바뀔 수 있어요.`, '· 실제 청구 금액은 통신사 계산(첫 달 일할 · 원 단위 반올림)에 따라 조금 다를 수 있어요.', inst ? '· 휴대폰 할부금에는 할부수수료(연 5.9%)가 들어 있어요. 날짜는 오늘 개통 기준이에요.' : '· 기기값은 오늘 일시불로 내셔서 매달 금액엔 휴대폰 값이 없어요. 날짜는 오늘 개통 기준이에요.'].forEach(t => { gdWrapText(x, t, IW, 11.5).forEach(l => { T(l, L, y + 10, 11.5, 500, '#6B7280'); y += 17; }); });
             y += 4;
             const out = document.createElement('canvas'); out.width = cv.width; out.height = Math.round((y + PD) * scale);
             const o = out.getContext('2d'); o.fillStyle = '#FFFFFF'; o.fillRect(0, 0, out.width, out.height); o.drawImage(cv, 0, 0);
@@ -28647,8 +28665,9 @@ familyStr + `\n` +
             cmpInner.innerHTML = `<div class="relative rounded-2xl overflow-hidden border border-gray-200 bg-white" style="min-height: 200px"><img id="cmpImg" alt="기종 · 요금 비교표" class="hidden w-full cursor-zoom-in"><p id="cmpImgWait" class="py-16 text-center text-sm text-gray-500">비교표를 만드는 중…</p></div>
                 <section class="rounded-2xl border border-gray-200 bg-white p-3 space-y-2">
                     <h3 class="text-[15px] font-bold text-gray-900">고객에게 보내기 ${to ? `<span class="text-[13px] font-medium text-gray-500">· ${escapeHtml(formatPhone(to))}</span>` : ''}</h3>
+                    <div class="flex gap-1 p-1 bg-gray-100 rounded-xl" role="group" aria-label="보낼 내용">${[['both', '⚖️ 둘 다 비교'], ['sel', '선택약정만'], ['pub', '공시지원금만']].map(([v, l]) => `<button type="button" data-cm-show="${v}" aria-pressed="${cmpShow(cmp) === v}" class="flex-1 h-10 rounded-lg text-[13px] font-bold ${cmpShow(cmp) === v ? 'bg-white text-indigo-700 shadow' : 'text-gray-600'}">${l}</button>`).join('')}</div>
                     ${!to ? '<p class="text-[13px] font-bold text-amber-700">휴대폰 번호가 없어요 · 카톡 · 공유나 사진 저장은 돼요 (문자는 [다시 고치기]에서 번호를 넣어요)</p>' : ''}
-                    <label class="flex items-center gap-2 text-[14px] font-bold text-gray-800 min-h-[40px]"><input type="checkbox" id="cmpCardOn" class="w-5 h-5 accent-indigo-600 flex-shrink-0" ${gdCardPref() ? 'checked' : ''}>📇 명함 링크도 같이 보내기 <span class="font-normal text-[12px] text-gray-500">(등록 고객일 때)</span></label>
+                    <label class="flex items-center gap-2 text-[14px] font-bold text-gray-800 min-h-[40px]"><input type="checkbox" id="cmpCardOn" class="w-5 h-5 accent-indigo-600 flex-shrink-0" ${gdCardPref() ? 'checked' : ''}>📇 명함 링크도 같이 보내기 <span class="font-normal text-[12px] text-gray-500">(담당 직원 명함)</span></label>
                     ${relay && to ? '<button type="button" data-cm-send="auto" class="w-full h-12 rounded-xl bg-indigo-600 text-white text-[15px] font-bold flex items-center justify-center gap-2"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i>문자로 보내기 (매장 폰에서 바로)</button>' : ''}
                     <div class="grid grid-cols-3 gap-2">
                         <button type="button" data-cm-send="app" class="min-h-[48px] rounded-xl border border-gray-300 bg-white text-[13px] font-bold text-gray-800 flex flex-col items-center justify-center gap-0.5" ${to ? '' : 'disabled'}><i class="fa-solid fa-comment-sms text-indigo-600" aria-hidden="true"></i>문자앱</button>
@@ -28659,12 +28678,14 @@ familyStr + `\n` +
                 </section>`;
             cmpFoot.innerHTML = `<div class="max-w-2xl mx-auto"><button type="button" id="cmpBackEdit" class="w-full h-12 rounded-xl border border-gray-300 bg-white text-[15px] font-bold text-gray-800">← 다시 고치기</button></div>`;
             cmpFoot.querySelector('#cmpBackEdit').onclick = () => { cmpStage = 'edit'; cmpRender(); };
+            cmpInner.querySelectorAll('[data-cm-show]').forEach(b => { b.onclick = () => { cmp.show = b.dataset.cmShow === 'both' ? '' : b.dataset.cmShow; cmpRenderSend(); }; });   /* ⚖️ V517 */
             const ce = document.getElementById('cmpCardOn'); if (ce) ce.onchange = () => { try { localStorage.setItem('gdCardOn', ce.checked ? '1' : '0'); } catch (e) { /* 무시 */ } };
             cmpImage().then(url => { const img = document.getElementById('cmpImg'); if (!img) return; img.src = url; img.classList.remove('hidden'); img.onclick = () => gdZoom(url); const w = document.getElementById('cmpImgWait'); if (w) w.remove(); }).catch(err => { console.warn(err); const w = document.getElementById('cmpImgWait'); if (w) w.textContent = '비교표 그림을 못 만들었어요.'; });
         }
-        async function cmpCardPart() {
+        async function cmpCardPart(ac) {
             const el = document.getElementById('cmpCardOn'); if (!(el ? el.checked : gdCardPref())) return '';
-            const c = customerDB.find(x => x.id === cmp.custId) || gdFindCust(cmp.phone); if (!c) return '';
+            const c = ac || customerDB.find(x => x.id === cmp.custId) || gdFindCust(cmp.phone);
+            if (!c) { const me = { manager: getStaffName() || '' }; return `\n\n📇 ${custStaffName(me) || msgStoreName()} 명함\n${autoCardLink(me)}`; }   /* 📇 V517 등록 안 된 고객도 내 명함 (개인 링크 없이) */
             const cardId = await ensureCardId(c);
             return `\n\n📇 ${custStaffName(c) || msgStoreName()} 명함\n${autoCardLink({ ...c, cardId })}`;
         }
@@ -28674,7 +28695,9 @@ familyStr + `\n` +
             const to = smsMobileDigits(cmp.phone);
             if (btn) btn.disabled = true;
             try {
-                const url = await cmpImage(), card = mode === 'save' ? '' : await cmpCardPart(), text = cmpSmsText(cmp);
+                let ac = null; if (mode !== 'save') { try { ac = await gdAutoCust(cmp.name, cmp.phone, '비교 안내서 보내기'); } catch (e) { console.warn('고객 저장 못 함', e); } }   /* 👤 V517 */
+                if (ac && !cmp.custId) cmp.custId = ac.id;
+                const url = await cmpImage(), card = mode === 'save' ? '' : await cmpCardPart(ac), text = cmpSmsText(cmp);
                 const saveFile = () => { const a = document.createElement('a'); a.href = url; a.download = fname; document.body.appendChild(a); a.click(); a.remove(); };
                 if (mode === 'save') { saveFile(); status('⬇️ 사진으로 저장했어요.', 'green'); return; }
                 if (mode === 'share') {
@@ -28693,7 +28716,7 @@ familyStr + `\n` +
                 let r, fell = false;
                 try { r = await callSms('test', { to, text: mms ? text + card : withLink, ...(mms ? { mmsImage: link } : {}) }); }
                 catch (e) { if (!mms) throw e; r = await callSms('test', { to, text: withLink }); fell = true; }
-                const c = customerDB.find(x => x.id === cmp.custId) || gdFindCust(cmp.phone);
+                const c = ac || customerDB.find(x => x.id === cmp.custId) || gdFindCust(cmp.phone);
                 if (c) txCustomerUpdate(c.id, (cur) => { const now = new Date(), two = (v) => String(v).padStart(2, '0'); return { contactHistory: appendLine(cur.contactHistory, `[${now.getFullYear()}.${two(now.getMonth() + 1)}.${two(now.getDate())} ${two(now.getHours())}:${two(now.getMinutes())}] ⚖️ 비교표 보냄 · ${cmpCalc(cmp).rows.map(x => x.dv.name).filter(Boolean).join(' / ')} (담당: ${getStaffName() || ''})`), ...(card ? { bizCardSentAt: getTodayStr() } : {}), __audit: '⚖️ 비교 안내서' }; }).catch(err => console.warn(err));
                 status(`✅ 보냈어요${mms && !fell ? ' (사진 문자)' : ' (링크 문자)'}${r && r.encrypted ? ' · 🔐' : ''}. 1~2분 안에 ${formatPhone(to)}로 가요.`, 'green');
             } catch (e) { if (!(e && e.name === 'AbortError')) status(`❌ ${e.message || '보내지 못했어요.'}`, 'red'); }
@@ -31944,7 +31967,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V516';
+        const APP_VER = 'V517';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -31952,6 +31975,14 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V517', d: '2026-12-08', items: [
+                ['⚖️ 비교 안내서 일시불이면 \'할부원금\' 대신 \'기기값 · 오늘 일시불\'로 나와요 · 할부수수료(5.9%) 문구도 빠지고 문자에도 기기값 일시불 금액이 들어가요 · 공시지원금 0원도 보여요'],
+                ['📋 안내서 일시불이면 \'할부원금\' 대신 \'기기값\''],
+                ['📇 비교 안내서 · 안내서: 강CRM에 등록 안 된 고객에게 보내도 명함 링크가 같이 가요 (보낸 직원 명함)'],
+                ['⚖️ 비교 안내서 보낼 때 [둘 다 비교 · 선택약정만 · 공시지원금만] 고르기 · 하나만 고르면 그 계산만 크게 (비교 · 추천 없이) · 문자도 그것만'],
+                ['📩 안내서 목록에 [보냄] 버튼: 고객에게 보낸 안내서만 따로 모아 봐요'],
+                ['👤 안내서 · 비교 안내서를 보낸 고객이 강CRM에 없으면 명함 보내기처럼 \'미정\' 고객으로 저장돼요 (담당 = 보낸 직원 · 개인 명함 링크 · 휴지통이면 되돌림)'],
+            ] },
             { v: 'V516', d: '2026-12-08', items: [
                 ['✏️ 예전 개통 [고치기]로 다시 열면 유심비(후납 · 선납 · 매장대납 · 면제) · 유심 종류(일반 / NFC)도 그대로 들어와요 · 예전엔 후납 · 일반으로 돌아가서 그대로 저장하면 정산 · 개통보고가 틀어졌어요', 'm'],
             ] },
