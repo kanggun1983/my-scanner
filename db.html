@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V513">
+    <link rel="stylesheet" href="crm.css?v=V514">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -4486,6 +4486,17 @@ window.kQRCanvas=function(text,px,lv){var m=window.kQR(text,lv),quiet=4,size=m.n
             { id: 't', name: '텔링크(세븐모바일)', match: ['텔링크', 'SK텔링크', '세븐모바일', '7모바일'], keep: 185, down: 185, noCall: '개통 후 3개월 안에 음성통화 10분 이상', doc: 0, short: 31 },
             { id: 'h', name: '헬로모바일', match: ['헬로모바일', 'LG헬로모바일', 'CJ헬로모바일'], keep: 215, down: 0, noCall: '개통 2달째부터 5달째까지 음성통화 합 10분 이상', doc: 0, short: 31 }
         ];
+        /* 💳 V514 유심비: SKT · KT · LG U+ 7,700 고정 · 알뜰폰 KT M모바일 · 세븐모바일(SK7) 6,600 · 유모바일 · 헬로모바일 일반 6,600 / NFC 7,700 (선납 · 비구매는 정산에서 차감) */
+        function joinFeeBrand(brand) { return /세븐모바일|7모바일|텔링크/i.test(String(brand || '').replace(/\s/g, '')); }   // 💳 V514 알뜰폰 가입비는 SK 알뜰 세븐모바일만
+        function usimNfcBrand(brand) { return /유모바일|헬로/.test(String(brand || '').replace(/\s/g, '')); }
+        function usimFeeAuto(carrier, brand, nfc) {
+            const c = String(carrier || '').trim(), b = String(brand || '').replace(/\s/g, '');
+            if (/^(SKT|KT|LG\s*U\+)$/i.test(c)) return 7700;
+            if (!/알뜰/.test(c)) return 0;
+            if (/M모바일|KTM|케이티엠|세븐모바일|7모바일|텔링크/i.test(b)) return 6600;
+            if (usimNfcBrand(b)) return nfc ? 7700 : 6600;
+            return 0;
+        }
         const mvnoNorm = (x) => String(x || '').replace(/\s|\(.*?\)/g, '').toLowerCase();
         // 🏢 V272 알뜰 거래처별: 심코리아(=심커넥트SK/KT/LG) · 고고모바일 — 거래처 이름에 '고고'가 있으면 고고모바일 표, 아니면 심코리아 표
         const MVNO_SETS = [{ id: 'sim', name: '심코리아(심커넥트)', key: 'mvnoRules' }, { id: 'gogo', name: '고고모바일', key: 'mvnoRulesGogo' }];
@@ -23121,7 +23132,8 @@ familyStr + `\n` +
                     ${arSel('ar-term', '약정개월', ['24개월', '12개월', '12+12개월', '무약정'], '24개월')}
                     ${arSel('ar-inst', '단말기할부', ['24개월', '36개월', '30개월', '48개월', '12개월', '일시불'], '24개월')}
                     ${arSel('ar-usimfee', '유심비', ['후납', '선납', '면제'], '후납')}
-                    <div data-mvno class="${isMvno(car0) ? '' : 'hidden'} col-span-2 grid grid-cols-2 gap-2">${arMoney('ar-joinamt', '가입비 (알뜰폰 · 다르면 직접)', 9900)}${arSel('ar-joinpay', '가입비 처리', ['분납', '면제', '매장지원', '고객선납'], '분납')}</div>   ${''/* 💳 V462 */}
+                    <div data-usimnfc class="${usimNfcBrand(isMvno(car0) ? (c.mvnoBrand || '') : '') ? '' : 'hidden'} min-w-0">${arSel('ar-usimnfc', '유심 종류', ['일반 6,600', 'NFC 7,700'], '일반 6,600')}</div>
+                    <div data-joinfee class="${isMvno(car0) && joinFeeBrand(c.mvnoBrand) ? '' : 'hidden'} col-span-2 grid grid-cols-2 gap-2">${arMoney('ar-joinamt', '가입비 (세븐모바일 · 다르면 직접)', 9900)}${arSel('ar-joinpay', '가입비 처리', ['분납', '면제', '매장지원', '고객선납'], '분납')}</div>   ${''/* 💳 V462 */}
                     </div>
                     <div data-tg="ar-tg-comb" class="col-span-2 grid grid-cols-2 gap-2 ${tgComb ? '' : 'hidden'}">
                         ${arIn('ar-comb', '결합 · 복지', prefCombo, { ph: '예) 가족결합 / 복지(장애)' })}${arMoney('ar-combdisc', '결합 할인 (월)')}
@@ -23559,7 +23571,7 @@ familyStr + `\n` +
                     (arVal('ar-target') ? `변경 요금제 : ${arVal('ar-target')}${feeOf('ar-targetfee')}${arNum('ar-targetreal') ? ` · 실납부 ${arWon(arNum('ar-targetreal'))}원` : ''}\n` : '') +
                     (arVal('ar-target2') && !document.getElementById('ar-plan2-wrap')?.classList.contains('hidden') ? `2차 변경 : ${arVal('ar-target2')}${feeOf('ar-targetfee2')}${(arKeepPlan().find(k => k.key === 'Plan2') || {}).date ? ` (${formatShortDate(arKeepPlan().find(k => k.key === 'Plan2').date)}~)` : ''}\n` : '') +
                     `유심 일련: ${[arVal('ar-usim'), arVal('ar-usimserial')].filter(Boolean).join(' / ')}\n` +
-                    `유심 선납: ${arVal('ar-usimfee')}\n` + (isMvno(arVal('ar-carrier')) && arNum('ar-joinamt') ? `가입비: ${arWon(arNum('ar-joinamt'))}원 ${arVal('ar-joinpay')}\n` : '') +
+                    `유심 선납: ${arUsimPayTxt()}\n` + /* 💳 V514 금액도 */ (arJoinOn() && arNum('ar-joinamt') ? `가입비: ${arWon(arNum('ar-joinamt'))}원 ${arVal('ar-joinpay')}\n` : '') +
                     `유형: ${typeStr}\n` +
                     `부가 : ${addonNames}\n` +
                     `보험 : ${insNames}\n` +
@@ -23669,7 +23681,7 @@ familyStr + `\n` +
                     repUsedPhone: usedPhoneText(arUsedPhone()), repBranch: arVal('ar-branch'), repSubsidy: arVal('ar-subsidy'), repTargetPlan: arVal('ar-target'),
                     repInternetTv: arVal('ar-inttv'), repCombination: arVal('ar-comb'),
                     repType: arVal('ar-type') + (arVal('ar-prev') ? ` (${arVal('ar-prev')}→${carrierLabel(arVal('ar-carrier'), arVal('ar-mvno'))})` : ''),
-                    repUsim: [arVal('ar-usim'), arVal('ar-usimserial')].filter(Boolean).join(' / '), repUsimPay: arVal('ar-usimfee'), repJoinFee: isMvno(arVal('ar-carrier')) && arNum('ar-joinamt') ? `${arWon(arNum('ar-joinamt'))}원 ${arVal('ar-joinpay')}` : '',
+                    repUsim: [arVal('ar-usim'), arVal('ar-usimserial')].filter(Boolean).join(' / '), repUsimPay: arUsimPayTxt(), repJoinFee: arJoinOn() && arNum('ar-joinamt') ? `${arWon(arNum('ar-joinamt'))}원 ${arVal('ar-joinpay')}` : '',
                     repInstallment: arVal('ar-inst'), repDiscount: r.sup === '공시' ? '공시' : (arVal('ar-term') === '무약정' ? '무약정' : `선약 ${arVal('ar-term')}`)
                 });
                 {   // 📄 V208 미비서류 → 다음 날 '오늘 할 일' (같은 내용을 다시 저장하면 처음 날짜 그대로)
@@ -25804,8 +25816,8 @@ familyStr + `\n` +
         const GD_USIM_PAY = ['선납', '첫 달 청구', '면제', '기존 유심'];
         const GD_JOIN_PAY = ['분납', '면제', '매장지원', '고객선납'];   // 💳 V462 알뜰폰 가입비
         const GD_JOIN_FEE = 9900;   // 💳 V462 알뜰폰 가입비 기본 (다르면 칸에 직접 · 없으면 비우기)
-        function gdJoinOf(g) { const j = g && g.join && typeof g.join === 'object' ? g.join : {}; return { fee: j.fee === undefined ? GD_JOIN_FEE : gdNum(j.fee), pay: GD_JOIN_PAY.includes(j.pay) ? j.pay : '분납' }; }
-        function gdJoinOn(g) { return !!g && g.carrier === '알뜰폰' && gdJoinOf(g).fee > 0; }
+        function gdJoinOf(g) { const j = g && g.join && typeof g.join === 'object' ? g.join : {}; return { fee: !joinFeeBrand(g && g.mvnoName) ? 0 : (j.fee === undefined ? GD_JOIN_FEE : gdNum(j.fee)), pay: GD_JOIN_PAY.includes(j.pay) ? j.pay : '분납' }; }
+        function gdJoinOn(g) { return !!g && g.carrier === '알뜰폰' && joinFeeBrand(g.mvnoName) && gdJoinOf(g).fee > 0; }   // 💳 V514 세븐모바일만
         function gdJoinTxt(g) { const j = gdJoinOf(g), W = `${arWon(j.fee)}원`; return j.pay === '면제' ? `${W} 면제` : (j.pay === '매장지원' ? `${W} 매장 지원` : (j.pay === '고객선납' ? `${W} 고객 선납` : `${W} 분납`)); }
         const GD_WELFARE = [['', '없음'], ['basic', '기초생활 (생계·의료급여)'], ['near', '주거·교육급여 · 차상위'], ['pension', '기초연금 (만 65세↑)'], ['disabled', '장애인'], ['merit', '국가유공자'], ['etc', '기타 복지']];
         // 🤝 V238 복지할인 공식 기준 (과기정통부 요금감면 · 통신 3사 같음 · 금액은 부가세 포함) · V239 순서: 선택약정 → 결합할인 → 복지할인 (결합까지 뺀 금액에)
@@ -26246,7 +26258,7 @@ familyStr + `\n` +
                 sup: '선약', term: 24,
                 plan: { name: '', fee: 0, welType: '', wel: 0, welAuto: true, welV: 5, combName: '', comb: 0, cardName: '', card: 0 },
                 keep: { code: '', target: '', targetFee: 0 },
-                usim: { fee: Number.isFinite(mem.usimFee) ? mem.usimFee : 7700, pay: usim ? '첫 달 청구' : (GD_USIM_PAY.includes(mem.usimPay) ? mem.usimPay : '선납') },
+                usim: { feeAuto: true, fee: Number.isFinite(mem.usimFee) ? mem.usimFee : 7700, pay: usim ? '첫 달 청구' : (GD_USIM_PAY.includes(mem.usimPay) ? mem.usimPay : '선납') },
                 promises: [], gift: '', createdAt: '', createdBy: getStaffName() || '' };
             if (c) {   // 🎨 V471 기존 고객: 통신사 · 복지할인을 고객카드에서 먼저 채움 (번호이동이면 바꾸면 돼요)
                 const cc = gdCarOf(c.carrier); if (cc) { g.carrier = cc; if (cc === '알뜰폰') { const nt = mvnoNetOf(c.carrier); if (nt) g.mvnoNet = nt; if (String(c.mvnoBrand || '').trim()) g.mvnoName = String(c.mvnoBrand).trim().slice(0, 30); } }
@@ -26767,8 +26779,10 @@ familyStr + `\n` +
         { const prev = window.__actRegBack; window.__actRegBack = () => { if (gdEl.style.display === 'flex') { gdBackStep(true); return true; } return prev ? prev() : false; }; }
         gdEl.querySelector('#gdBack').onclick = () => gdBackStep();
         gdEl.querySelector('#gdDraft').onclick = () => gdSaveDraft();
+        function gdUsimAuto() { try { const u = gd && gd.usim; if (!u || Array.isArray(u) || !u.feeAuto) return false; const a = usimFeeAuto(gd.carrier, gd.mvnoName, u.nfc); if (a && gdNum(u.fee) !== a) { u.fee = a; return true; } } catch (e) { /* 💳 V514 */ } return false; }
         function gdRender() {
             const top = gdEl.querySelector('#gdBody').scrollTop;
+            gdUsimAuto();   // 💳 V514 통신사 · 알뜰 브랜드 · 일반/NFC → 유심비
             try { const p = gd && gd.plan, cp = p && cmbParse(p.combName); if (cp && !cp.g && !(cp.type === 'kttotal' && !(cp.sum > 0)) && gdNum(p.fee) > 0) { const v = cmbAmt(cp, gdNum(p.fee), p.name).amt; if (v !== gdNum(p.comb)) p.comb = v; } } catch (e) { /* 🤝 V502 */ }
             try { const p = gd && gd.plan; if (p && onfTier(p.combName)) { const v = onfAmt(gdNum(p.fee), onfRate(onfTier(p.combName), p.name)) + onfTvOf(p.combName); if (gdNum(p.fee) > 0 && v !== gdNum(p.comb)) p.comb = v; } } catch (e) { /* 🤝 V501 월정액 · 요금제를 바꾸면 온가족할인도 다시 */ }
             if (gdStage === 'edit') gdRenderEdit();
@@ -27047,7 +27061,7 @@ familyStr + `\n` +
                     <div class="grid gap-2" style="grid-template-columns: minmax(0, 1fr) 130px">${gdLbl('2차로 바꿀 요금제', gdInp('keep2.target', g.keep2.target || '', { list: 'gdPlanList', ph: '예) 33 요금제' }))}${gdLbl('2차 월정액', gdInp('keep2.targetFee', g.keep2.targetFee || 0, { money: true }))}</div>
                     <div id="gdKeep2After" class="rounded-xl bg-white/70 px-3 py-2.5">${gdAfterBox(gdAfterPay(g, g.keep2.targetFee), '2차 변경 후 월 요금')}</div>
                 </div>` : `<button type="button" data-gd-k2add class="w-full h-11 rounded-xl border border-dashed border-purple-300 bg-white text-[14px] font-bold text-purple-800"><i class="fa-solid fa-plus mr-1"></i>요금제 변경 한 번 더 (예: 3개월 85 → 그 뒤 저가)</button>`}`);
-            h += gdSec('C · 유심 · 부가 · 보험', `<div class="grid grid-cols-2 gap-2">${gdLbl('유심비', gdInp('usim.fee', g.usim.fee, { money: true }))}${gdLbl('유심 납부', `<select data-gd="usim.pay" class="${gdCls}">${GD_USIM_PAY.map(v => `<option value="${v}" ${g.usim.pay === v ? 'selected' : ''}>${v}</option>`).join('')}</select>`)}${g.carrier === '알뜰폰' ? (() => { const j = gdJoinOf(g); return `${gdLbl('가입비 (알뜰폰)', gdInp('join.fee', j.fee || '', { money: true, ph: '없으면 비움 · 기본 9,900' }))}${gdLbl('가입비 처리', `<select data-gd="join.pay" class="${gdCls}">${GD_JOIN_PAY.map(v => `<option value="${v}" ${j.pay === v ? 'selected' : ''}>${v}</option>`).join('')}</select>`)}`; })() : ''}</div>
+            h += gdSec('C · 유심 · 부가 · 보험', `<div class="grid grid-cols-2 gap-2">${gdLbl('유심비', gdInp('usim.fee', g.usim.fee, { money: true }))}${gdLbl('유심 납부', `<select data-gd="usim.pay" class="${gdCls}">${GD_USIM_PAY.map(v => `<option value="${v}" ${g.usim.pay === v ? 'selected' : ''}>${v}</option>`).join('')}</select>`)}<div id="gdUsimNfc" class="col-span-2 ${g.carrier === '알뜰폰' && usimNfcBrand(g.mvnoName) ? '' : 'hidden'}"><span class="block text-xs font-bold text-gray-600 mb-1">유심 종류 (유모바일 · 헬로모바일)</span>${gdChips('usim.nfc', [['0', '일반 6,600'], ['1', 'NFC 7,700']], g.usim.nfc ? '1' : '0')}</div>${g.carrier === '알뜰폰' ? (() => { const j = gdJoinOf(g); return `<div id="gdJoinBox" class="col-span-2 grid grid-cols-2 gap-2 ${joinFeeBrand(g.mvnoName) ? '' : 'hidden'}">${gdLbl('가입비 (세븐모바일)', gdInp('join.fee', j.fee || '', { money: true, ph: '없으면 비움 · 기본 9,900' }))}${gdLbl('가입비 처리', `<select data-gd="join.pay" class="${gdCls}">${GD_JOIN_PAY.map(v => `<option value="${v}" ${j.pay === v ? 'selected' : ''}>${v}</option>`).join('')}</select>`)}</div>`; })() : ''}</div>
                 <div id="gdProms" class="space-y-1.5">${gdPromRows(g)}</div>
                 <p id="gdAddFee" class="text-[12px] font-bold text-indigo-800">${c.addFee ? `부가 · 보험 매달 +${arWon(c.addFee)}원 (유지 기간 동안 · 위 매달 금액과 따로 안내해요)` : ''}</p>
                 <div class="grid grid-cols-3 gap-1.5"><button type="button" data-gd-padd="부가" class="h-10 rounded-xl border border-indigo-200 bg-indigo-50 text-[13px] font-bold text-indigo-800">+ 부가</button><button type="button" data-gd-padd="보험" class="h-10 rounded-xl border border-emerald-200 bg-emerald-50 text-[13px] font-bold text-emerald-800">+ 보험</button><button type="button" data-gd-padd="기타" class="h-10 rounded-xl border border-gray-300 bg-white text-[13px] font-bold text-gray-700">+ 기타 약속</button></div>
@@ -27107,6 +27121,7 @@ familyStr + `\n` +
                 if (/^money\.parts\./.test(path)) { gdPaySync(gd.money); const t = document.getElementById('gdPayTotal'); if (t) t.textContent = `합계 ${arWon(gd.money.amt)}원 · ${gdPayParts(gd.money).length}번`; }
                 if (path === 'plan.wel') { gd.plan.welAuto = false; const t = document.getElementById('gdWelTag'); if (t) t.textContent = ''; }
                 if (path === 'plan.fee') gd.plan.feeAuto = false;
+                if (path === 'usim.fee') gd.usim.feeAuto = false;   // 💳 V514 직접 고친 유심비는 그대로
                 if (path === 'dev.price') gd.dev.priceAuto = false;
                 if (path === 'dev.pub') gd.dev.pubAuto = false;
                 if (path === 'dev.extra' && !gd.keepTouched) { const kc = gdKeepDefault(gd); if (kc !== gd.keep.code) { gd.keep.code = kc; const ks = gdInner.querySelector('[data-gd="keep.code"]'); if (ks) { ks.innerHTML = gdKeepOpts(kc); ks.value = kc; } } }   // 📅 V212 유통망지원금 → 189일
@@ -27121,6 +27136,7 @@ familyStr + `\n` +
                 const c = gdFindCust(gd.phone); gd.custId = c ? c.id : '';
                 if (c && c.name && !gd.name) { gd.name = String(c.name).slice(0, 30); gdPutInput('name', gd.name); }
             }
+            if (path === 'mvnoName') { const nb = document.getElementById('gdUsimNfc'); if (nb) nb.classList.toggle('hidden', !(gd.carrier === '알뜰폰' && usimNfcBrand(gd.mvnoName))); if (gdUsimAuto()) gdPutInput('usim.fee', gd.usim.fee); const jb = document.getElementById('gdJoinBox'); if (jb) { const on = joinFeeBrand(gd.mvnoName); jb.classList.toggle('hidden', !on); if (on) gdPutInput('join.fee', gdJoinOf(gd).fee || ''); } }   // 💳 V514 · 가입비는 세븐모바일만
             if (path === 'plan.name') { const f = gdPlanFee(gd.carrier, gd.plan.name); if (f && (!gd.plan.fee || gd.plan.feeAuto)) { gd.plan.fee = f; gd.plan.feeAuto = true; gdPutInput('plan.fee', f); } }
             if (path === 'keep.target') { const f = gdPlanFee(gd.carrier, gd.keep.target); if (f && (!gd.keep.targetFee || gd.keep.feeAuto)) { gd.keep.targetFee = f; gd.keep.feeAuto = true; gdPutInput('keep.targetFee', f); } }
             if (path === 'keep2.target') { const f = gdPlanFee(gd.carrier, gd.keep2.target); if (f && (!gd.keep2.targetFee || gd.keep2.feeAuto)) { gd.keep2.targetFee = f; gd.keep2.feeAuto = true; gdPutInput('keep2.targetFee', f); } }   // 📶 V368
@@ -27186,6 +27202,7 @@ familyStr + `\n` +
                 gdDirty = true;
                 if (k === 'kind') { gd.kind = v === 'usim' ? 'usim' : 'dev'; if (gd.kind === 'usim' && gd.sup === '공시') gd.sup = '선약'; if (gd.kind === 'dev' && gd.sup === '없음') gd.sup = '선약'; }
                 else if (k === 'carrier') { gd.carrier = v; if (!gd.keepTouched) gd.keep.code = gdKeepDefault(gd); const d = dealerByName(gd.dealer); if (d && gdCarOf(d.carrier) && gdCarOf(d.carrier) !== v) gdApplyDealer(gd, ''); }
+                else if (k === 'usim.nfc') { gd.usim.nfc = v === '1'; gd.usim.feeAuto = true; }   // 💳 V514
                 else if (k === 'term') gd.term = v === '12+12' ? '12+12' : (Number(v) || 24);   // 📄 V234 12+12
                 else if (k === 'money.kind') {   // 💸 V330 · V396 나눠서 대납 · 🛠 V451 대납 · 송금은 따로 (바꿔도 금액 · 날짜가 안 넘어감 · 다시 고르면 적던 것 그대로)
                     const o = gd.money || {}, saved = { ...(o.saved || {}) }, F = ['date', 'amt', 'bank', 'holder', 'acct', 'car', 'what', 'target', 'how', 'card', 'parts'];
@@ -27816,6 +27833,7 @@ familyStr + `\n` +
             set('ar-term', g.sup === '없음' ? '무약정' : `${g.term || 24}개월`);
             const sup = document.querySelector(`input[name="ar-sup"][value="${g.sup === '공시' ? '공시' : '선약'}"]`); if (sup && !sup.checked) { sup.checked = true; sup.dispatchEvent(new Event('change', { bubbles: true })); }
             set('ar-usimfee', g.usim.pay === '선납' ? '선납' : (g.usim.pay === '첫 달 청구' ? '후납' : '면제'));
+            set('ar-usimnfc', g.usim && g.usim.nfc ? 'NFC 7,700' : '일반 6,600'); try { arUsimNfcSync(false); } catch (e) { /* 💳 V514 */ }
             if (gdJoinOn(g)) { const j = gdJoinOf(g); money('ar-joinamt', j.fee); set('ar-joinpay', j.pay); } else if (g.carrier === '알뜰폰') { const je = document.getElementById('ar-joinamt'); if (je) { je.value = ''; je.dispatchEvent(new Event('input', { bubbles: true })); } }   // 💳 V462 알뜰폰 가입비 (안내서에서 비웠으면 개통등록도 비움)
             if (usim) set('ar-inst', '일시불');   // 💳 V459 유심 안내서 → 할부 없음
             if (!usim) {
@@ -28797,6 +28815,17 @@ familyStr + `\n` +
             el.textContent = same ? '💳 이 개통에서 유심 재고는 이미 1개 뺐어요' : (it ? `💳 저장하면 유심 재고에서 1개 빠져요 · ${it.dealer} ${it.model}${it.memo ? ' (' + it.memo + ')' : ''} · 남은 ${Number(it.qty) || 0}개` : '');
         }
         arEl.addEventListener('input', (e) => { if (e.target.id === 'ar-usim') arUsimNote(); });
+        // 💳 V514 유심비 금액 (통신사 · 알뜰 브랜드 · 일반/NFC) → 개통보고 '유심 선납: 선납 (6,600원)'
+        function arJoinOn() { return isMvno(arVal('ar-carrier')) && joinFeeBrand(arVal('ar-mvno')); }   // 💳 V514 가입비는 세븐모바일만
+        function arUsimAmt() { return usimFeeAuto(arVal('ar-carrier'), arVal('ar-mvno'), /NFC/i.test(arVal('ar-usimnfc'))); }
+        function arUsimPayTxt() { const pay = arVal('ar-usimfee'), a = pay && pay !== '면제' ? arUsimAmt() : 0; return `${pay}${a ? ` (${arWon(a)}원)` : ''}`; }
+        function arUsimNfcSync(fromUsim) {
+            { const jw = arEl.querySelector('[data-joinfee]'); if (jw) jw.classList.toggle('hidden', !arJoinOn()); }
+            const w = arEl.querySelector('[data-usimnfc]'); if (!w) return;
+            const on = isMvno(arVal('ar-carrier')) && usimNfcBrand(arVal('ar-mvno')); w.classList.toggle('hidden', !on);
+            const sel = document.getElementById('ar-usimnfc'); if (on && fromUsim && sel && /NFC/i.test(arVal('ar-usim'))) sel.value = 'NFC 7,700';
+        }
+        ['input', 'change'].forEach(t => arEl.addEventListener(t, (e) => { if (['ar-carrier', 'ar-mvno', 'ar-usim'].includes(e.target.id)) arUsimNfcSync(e.target.id === 'ar-usim'); }));
         arEl.addEventListener('change', (e) => { if (['ar-usim', 'ar-store-sel', 'ar-store', 'ar-carrier', 'ar-date'].includes(e.target.id)) arUsimNote(); });
 
         /* 💰 V448 정산정보 상자 (모바일 탭 · 유선 탭 같이 씀 · wired면 고객의 모바일 정책 줄은 안 섞음) */
@@ -31901,7 +31930,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V513';
+        const APP_VER = 'V514';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -31909,6 +31938,11 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V514', d: '2026-12-08', items: [
+                ['💳 유심비 자동: SKT · KT · LG U+ 7,700원 · 알뜰폰 KT M모바일 · 세븐모바일 6,600원 · 유모바일 · 헬로모바일은 [일반 6,600] [NFC 7,700] 고르기 (안내서 · 직접 고치면 그대로)', 'a'],
+                ['💳 알뜰폰 가입비(9,900원)는 SK 알뜰 세븐모바일만: 안내서 · 개통등록에서 브랜드가 세븐모바일일 때만 가입비 칸이 나오고 안내 · 개통보고에 들어가요 (다른 알뜰 브랜드는 가입비 없음)', 'm'],
+                ['📋 개통보고 \'유심 선납\' 줄에 금액도: 예) 유심 선납: 선납 (6,600원) · 개통등록에서 유모바일 · 헬로모바일이면 [유심 종류] 칸 (유심 이름에 NFC가 있으면 자동)', 'a'],
+            ] },
             { v: 'V513', d: '2026-12-07', items: [
                 ['🩹 재고표(사진 · 엑셀) 가져오기: 다른 매장에서 개통된 단말이 \'🆕 새\'로 보이고 저장하면 재고로 되살아나던 것 고침 → \'✅ 개통됨\'으로 보이고 기본은 빼요 · 다른 매장 재고에 있던 단말은 \'🏬 다른 매장 재고 → 이 매장으로\'라고 보여 줘요', 'm'],
             ] },
