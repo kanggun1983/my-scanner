@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V519">
+    <link rel="stylesheet" href="crm.css?v=V520">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -26307,14 +26307,15 @@ familyStr + `\n` +
             const addFee = (g.promises || []).filter(x => x && (x.kind === '부가' || x.kind === '보험')).reduce((t, x) => t + gdNum(x.fee), 0);   // 부가·보험 월 금액 (유지 기간 동안 · 별도)
             return { price, pub, icard, loan, n, month, fee, pfee, sel, wel, comb, card, planRaw, planNet, addFee, total: month + planNet };
         }
-        function gdAfterPay(g, fee) {   // 📶 V377 바꾼 요금제의 매달 내실 금액 (휴대폰 할부는 그대로 · 선약 → 결합 → 복지 → 요금 할인 카드 순서는 지금 요금과 같게)
+        function gdAfterPay(g, fee, tName) {   /* 🛠 V520 tName = 2차로 바꿀 요금제 이름 (없으면 1차) */   // 📶 V377 바꾼 요금제의 매달 내실 금액 (휴대폰 할부는 그대로 · 선약 → 결합 → 복지 → 요금 할인 카드 순서는 지금 요금과 같게)
             fee = gdNum(fee); if (!(fee > 0) || !g || g.kind === 'wired') return null;
-            const off = g.keep && g.keep.target ? (planTableFee(g.carrier, g.keep.target) || gdPlanFee(g.carrier, g.keep.target)) : 0;
-            if (off && fee !== off && fee === gdNum(g.keep.targetFee)) { const C0 = gdCalc(g);   // 🛠 V383 요금표 월정액(off)과 다르게 적었으면 — 적으면 할인 뒤 요금, 크면 매달 내실 금액(할부 포함)으로 적은 것 (또 빼면 461원처럼 됨)
+            const two = tName !== undefined, tn = two ? String(tName || '').trim() : String((g.keep && g.keep.target) || '').trim();
+            const off = tn ? (planTableFee(g.carrier, tn) || gdPlanFee(g.carrier, tn)) : 0;
+            if (off && fee !== off && (two || fee === gdNum(g.keep.targetFee))) { const C0 = gdCalc(g);   // 🛠 V383 요금표 월정액(off)과 다르게 적었으면 — 적으면 할인 뒤 요금, 크면 매달 내실 금액(할부 포함)으로 적은 것 (또 빼면 461원처럼 됨)
                 if (fee < off) return { fee, sel: 0, comb: 0, wel: 0, card: 0, planNet: fee, inst: C0.month, total: C0.month + fee, net: true, off };
                 return { fee, sel: 0, comb: 0, wel: 0, card: 0, planNet: Math.max(0, fee - C0.month), inst: C0.month, total: fee, tot: true, off }; }   // 🛠 V383 요금표 월정액(off)보다 적게 적었으면 할인 뒤 금액으로 봄 (또 빼면 461원처럼 됨)
             const C = gdCalc(g), p = g.plan || {}, sel = g.sup === '선약' ? Math.round(fee * 0.25) : 0, after = Math.max(0, fee - sel);
-            const CD = combDetail(p.combName, gdNum(p.comb), gdNum(p.fee), p.name, fee, (g.keep && g.keep.target) || '');   // 🤝 V501 온가족할인은 새 요금제 월정액 × %
+            const CD = combDetail(p.combName, gdNum(p.comb), gdNum(p.fee), p.name, fee, tn);   // 🤝 V501 온가족할인은 새 요금제 월정액 × %
             const comb = CD.amt, wb = gdWelBase(g, after, comb), wa = gdWelAutoOn(g) ? gdWelAuto(p.welType, wb, gdWelVer(g)) : (p.welType ? gdNum(p.wel) : 0);
             const wel = Math.min(wb, wa || 0), card = gdNum(p.card), planNet = Math.max(0, after - wel - comb - card);
             return { fee, sel, comb, wel, card, planNet, inst: C.month, total: C.month + planNet, onf: CD.how === 'onf' || CD.how === 'ratio' || CD.how === 'cmb' ? CD : null };
@@ -26688,7 +26689,7 @@ familyStr + `\n` +
                 { const A = gdAfterPay(g, g.keep.targetFee); if (A) { ls.push(`바꾼 뒤 ${gdAfterLine(A)}`); if (A.onf && A.onf.warn) ls.push(`⚠️ ${A.onf.warn}`); } }   // 📶 V377 변경 후 실납부 · 🛠 V519 결합이 바뀌면 알려줌
                 const piK = g.keep.target ? gdPiOf(g, 'keep') : null;   // 📶 V236
                 if (piK) ls.push(`바꿀 요금제 기본 제공: ${[piLab('음성', piK.v), piLab('문자', piK.s), piLab('데이터', piK.d), piK.x, piK.sh].filter(Boolean).join(' · ')}`);
-                const k2 = gdK2(g); if (k2 && (k2.date || k2.target)) { ls.push(`2차 변경: ${k2.date ? `${gdDot(k2.date)}부터 ` : ''}${gdK2Txt(k2, W)}${k2.date ? '로 바꿀 수 있어요' : ''}`); const A2 = gdAfterPay(g, k2.fee); if (A2) ls.push(`2차 뒤 ${gdAfterLine(A2)}`); }   // 📶 V368 · V377
+                const k2 = gdK2(g); if (k2 && (k2.date || k2.target)) { ls.push(`2차 변경: ${k2.date ? `${gdDot(k2.date)}부터 ` : ''}${gdK2Txt(k2, W)}${k2.date ? '로 바꿀 수 있어요' : ''}`); const A2 = gdAfterPay(g, k2.fee, k2.target); if (A2) { ls.push(`2차 뒤 ${gdAfterLine(A2)}`); if (A2.onf && A2.onf.warn) ls.push(`⚠️ ${A2.onf.warn}`); } }   // 📶 V368 · V377
                 panel(gdMvTxt(g) ? '가입 유지 · 변경 안내' : '요금제 유지 · 변경 안내', ls, { fill: '#EEF2FF', stroke: '#C7D2FE', titleColor: '#312E81', color: '#1E1B4B' });
             }
             const pl = (g.promises || []).filter(p => String(p.name || '').trim() || p.code || gdNum(p.fee)).map(p => { const d = p.code ? computeKeepDate(g.date, p.code) : ''; return `${p.kind} ${String(p.name || '').trim() || '(이름 없음)'}${gdNum(p.fee) ? ` (월 ${W(gdNum(p.fee))})` : ''}${p.code ? ` · ${keepLabel(p.code)} 유지${d ? ` (${gdDot(d)}부터 해지 가능)` : ''}` : ''}`; });
@@ -27064,7 +27065,7 @@ familyStr + `\n` +
                     <div class="grid gap-2 items-end" style="grid-template-columns: minmax(0, 1fr) auto auto">${gdLbl('2차 변경 시기 <span class="font-normal text-gray-500">(개통일부터)</span>', `<select data-gd="keep2.code" class="${gdCls}">${gdKeepOpts(g.keep2.code || '')}</select>`)}<p id="gdKeep2Date" class="pb-3 text-[13px] font-bold text-purple-800">${gdK2(g) && gdK2(g).date ? `${gdDot(gdK2(g).date)}부터` : ''}</p><button type="button" data-gd-k2del aria-label="2차 변경 빼기" class="mb-1 w-11 h-11 rounded-xl border border-purple-200 bg-white text-purple-700"><i class="fa-solid fa-xmark"></i></button></div>
                     <p id="gdKeep2Warn" class="hidden -mt-1 text-[12px] font-bold text-red-600">⚠ 2차 날짜가 1차 변경일보다 빠르거나 같아요</p>
                     <div class="grid gap-2" style="grid-template-columns: minmax(0, 1fr) 130px">${gdLbl('2차로 바꿀 요금제', gdInp('keep2.target', g.keep2.target || '', { list: 'gdPlanList', ph: '예) 33 요금제' }))}${gdLbl('2차 월정액', gdInp('keep2.targetFee', g.keep2.targetFee || 0, { money: true }))}</div>
-                    <div id="gdKeep2After" class="rounded-xl bg-white/70 px-3 py-2.5">${gdAfterBox(gdAfterPay(g, g.keep2.targetFee), '2차 변경 후 월 요금')}</div>
+                    <div id="gdKeep2After" class="rounded-xl bg-white/70 px-3 py-2.5">${gdAfterBox(gdAfterPay(g, g.keep2.targetFee, g.keep2.target || ''), '2차 변경 후 월 요금')}</div>
                 </div>` : `<button type="button" data-gd-k2add class="w-full h-11 rounded-xl border border-dashed border-purple-300 bg-white text-[14px] font-bold text-purple-800"><i class="fa-solid fa-plus mr-1"></i>요금제 변경 한 번 더 (예: 3개월 85 → 그 뒤 저가)</button>`}`);
             h += gdSec('C · 유심 · 부가 · 보험', `<div class="grid grid-cols-2 gap-2">${gdLbl('유심비', gdInp('usim.fee', g.usim.fee, { money: true }))}${gdLbl('유심 납부', `<select data-gd="usim.pay" class="${gdCls}">${GD_USIM_PAY.map(v => `<option value="${v}" ${g.usim.pay === v ? 'selected' : ''}>${v}</option>`).join('')}</select>`)}<div id="gdUsimNfc" class="col-span-2 ${g.carrier === '알뜰폰' && usimNfcBrand(g.mvnoName) ? '' : 'hidden'}"><span class="block text-xs font-bold text-gray-600 mb-1">유심 종류 (유모바일 · 헬로모바일)</span>${gdChips('usim.nfc', [['0', '일반 6,600'], ['1', 'NFC 7,700']], g.usim.nfc ? '1' : '0')}</div><p id="gdUsimUnk" class="col-span-2 ${gdUsimUnknown(g) ? '' : 'hidden'} text-[12px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">💳 이 알뜰 브랜드는 유심비 금액을 몰라요 · 위 유심비가 맞는지 확인해 주세요</p>${g.carrier === '알뜰폰' ? (() => { const j = gdJoinOf(g); return `<div id="gdJoinBox" class="col-span-2 grid grid-cols-2 gap-2 ${joinFeeBrand(g.mvnoName) ? '' : 'hidden'}">${gdLbl('가입비 (세븐모바일)', gdInp('join.fee', j.fee || '', { money: true, ph: '없으면 비움 · 기본 9,900' }))}${gdLbl('가입비 처리', `<select data-gd="join.pay" class="${gdCls}">${GD_JOIN_PAY.map(v => `<option value="${v}" ${j.pay === v ? 'selected' : ''}>${v}</option>`).join('')}</select>`)}</div>`; })() : ''}</div>
                 <div id="gdProms" class="space-y-1.5">${gdPromRows(g)}</div>
@@ -27088,7 +27089,7 @@ familyStr + `\n` +
             if (w && gdWelAutoOn(gd) && document.activeElement !== w) w.value = c.wel ? arWon(c.wel) : '';
             const kd = gd.keep.code ? computeKeepDate(gd.date, gd.keep.code) : '';
             set('gdKeepDate', kd ? `${gdDot(kd)}부터 변경` : '');
-            [['gdKeepAfter', gd.keep && gd.keep.targetFee, '변경 후 월 요금'], ['gdKeep2After', gd.keep2 && gd.keep2.on && gd.keep2.targetFee, '2차 변경 후 월 요금']].forEach(([id, f, t]) => { const el = document.getElementById(id); if (!el) return; el.innerHTML = gdAfterBox(gdAfterPay(gd, f), t); });   // 📶 V377 · 🧮 V437 상자로
+            [['gdKeepAfter', gd.keep && gd.keep.targetFee, '변경 후 월 요금'], ['gdKeep2After', gd.keep2 && gd.keep2.on && gd.keep2.targetFee, '2차 변경 후 월 요금', (gd.keep2 && gd.keep2.target) || '']].forEach(([id, f, t, tn]) => { const el = document.getElementById(id); if (!el) return; el.innerHTML = gdAfterBox(id === 'gdKeep2After' ? gdAfterPay(gd, f, tn) : gdAfterPay(gd, f), t); });   // 📶 V377 · 🧮 V437 상자로
             { const k2 = gdK2(gd); set('gdKeep2Date', k2 && k2.date ? `${gdDot(k2.date)}부터` : ''); const wn = document.getElementById('gdKeep2Warn'); if (wn) wn.classList.toggle('hidden', !(k2 && k2.date && kd && k2.date <= kd)); }   // 📶 V368
             (gd.promises || []).forEach((p, i) => { const el = gdInner.querySelector(`[data-gd-pdate="${i}"]`); if (el) { const d = p.code ? computeKeepDate(gd.date, p.code) : ''; el.innerHTML = d ? `${gdDot(d)}부터<br>해지 가능` : ''; } });
             set('gdAddFee', c.addFee ? `부가 · 보험 매달 +${arWon(c.addFee)}원 (유지 기간 동안 · 위 매달 금액과 따로 안내해요)` : '');
@@ -31972,7 +31973,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V519';
+        const APP_VER = 'V520';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -31980,6 +31981,9 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V520', d: '2026-12-08', items: [
+                ['🛠 안내서 2차 요금제 변경: 바꾼 뒤 요금의 결합 할인을 2차 요금제 기준으로 계산해요 (예전엔 1차 요금제 이름으로 따져서 결합이 남거나 빠졌어요) · 2차에서 결합이 해지되면 ⚠️ 알림'],
+            ] },
             { v: 'V519', d: '2026-12-08', items: [
                 ['📋 안내서: 유심비 금액을 모르는 알뜰 브랜드(예: 티플러스)면 \'유심비가 맞는지 확인해 주세요\' 안내가 떠요 (예전엔 전에 쓴 금액이 말없이 남았어요)'],
                 ['📝 \'비교 안내서\' 이름을 \'상담 견적서\'로 바꿨어요 (버튼 · 견적 사진 · 문자)'],
