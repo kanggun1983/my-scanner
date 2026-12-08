@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V525">
+    <link rel="stylesheet" href="crm.css?v=V526">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -7282,7 +7282,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
               if (hidden) { exportList = exportList.filter(c => !isActProtectedFor(c)); customAlert(`🛡️ 개통 보호 중인 다른 직원 고객 ${hidden}명은 빼고 출력해요.`); }
               if (!exportList.length) return; }
             let csv = '\uFEFF';
-            csv += "고객명,연락처,생년월일,통신사,단말기(상품),모바일개통일,요금제,할인유형,할부정보,요금제 월정액,결합/복지정보,가족정보,인터넷/TV,유선월요금,유선약정일,법정대리인,법대연락처,영업상태,담당자,스캔/방문일,할부기준일,잔여할부(오늘기준),명함설치,개통점,개통거래처,방문목적,등록점,개통종류,월요금,변경후요금제,변경후월요금,단말기일련번호,중고폰,개통기록,최근정산(총매출),최근정산(실마진),이중할부(오늘기준)\n";
+            csv += "고객명,연락처,생년월일,통신사,단말기(상품),모바일개통일,요금제,할인유형,할부정보,요금제 월정액,결합/복지정보,가족정보,인터넷/TV,유선월요금,유선약정일,법정대리인,법대연락처,영업상태,담당자,스캔/방문일,할부기준일,잔여할부(오늘기준),명함설치,개통점,개통거래처,방문목적,등록점,개통종류,월요금,변경후요금제,변경후월요금,단말기일련번호,중고폰,개통기록,최근정산(총매출),최근정산(실마진),이중할부(오늘기준),2차변경요금제,2차변경월요금\n";
 
             // 엑셀이 수식으로 읽지 않게: '- 메모', '=…', '+…', '@…' 로 시작하면 앞에 공백 한 칸
             //   (예전엔 '- 요금제 변경 예정' 같은 메모가 엑셀에서 #NAME? 오류로 보였음)
@@ -7327,7 +7327,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                             escapeCSV(c.usedPhone ? usedPhoneText(c.usedPhone) + (money && c.usedPhone.amount ? ` ${c.usedPhone.amount}원` : '') : (c.repUsedPhone || '')),
                             escapeCSV(acts.map(a => `${a.date} ${a.kind}${a.device ? ' ' + a.device : ''}`).join(' / ')),
                             escapeCSV(money && sv ? sv.gross : ''), escapeCSV(money && sv ? sv.real : ''),
-                            escapeCSV(c.installment2 ? getDynamicInstallment(c.installment2, inst2BaseOf(c)) : '')];
+                            escapeCSV(c.installment2 ? getDynamicInstallment(c.installment2, inst2BaseOf(c)) : ''), escapeCSV(c.repTargetPlan2 || ''), escapeCSV(c.targetPlanFee2 || '')];   /* 🔁 V526 */
                     })()
                 ];
                 csv += row.join(",") + "\n";
@@ -26377,7 +26377,7 @@ familyStr + `\n` +
             };
             customerDB.forEach(c => {
                 if (!c || c.deletedAt) return;
-                see(c.plan, c.planFee, c.carrier, c.activationDate); see(c.repTargetPlan, c.targetPlanFee, c.carrier, c.activationDate);
+                see(c.plan, c.planFee, c.carrier, c.activationDate); see(c.repTargetPlan, c.targetPlanFee, c.carrier, c.activationDate); see(c.repTargetPlan2, c.targetPlanFee2, c.carrier, c.activationDate);
                 (Array.isArray(c.acts) ? c.acts : []).forEach(a => a && !a.canceled && see(a.plan, a.planFee, a.carrier, a.date));
             });
             planFeeBook.c = { db: customerDB, n: customerDB.length, at: Date.now(), map, names: [...cnt.values()].sort((a, b) => b.c - a.c) };
@@ -28212,7 +28212,9 @@ familyStr + `\n` +
             const tFee = Number(c.targetPlanFee) > 0 && String(c.repTargetPlan || '').trim() ? Number(c.targetPlanFee) : 0, cdRaw = planDoneDate(c);
             const chgD = tFee > 0 && tFee !== fee && cdRaw && cdRaw > ad && cdRaw <= today ? cdRaw : '';
             const dd = (a, b) => Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / dayMs));
-            const selDisc = (s0, e0) => (!chgD || chgD >= e0 ? fee * dd(s0, e0) : (chgD <= s0 ? tFee * dd(s0, e0) : fee * dd(s0, chgD) + tFee * dd(chgD, e0))) * 0.25 / (365 / 12);
+            const t2Fee = Number(c.targetPlanFee2) > 0 && String(c.repTargetPlan2 || '').trim() ? Number(c.targetPlanFee2) : 0, cd2Raw = promDoneDate(c, 'Plan2', c.activationDate);   /* 🔁 V526 2차 변경 완료부터는 2차 월정액 */
+            const chg2D = chgD && t2Fee > 0 && cd2Raw && cd2Raw > chgD && cd2Raw <= today ? cd2Raw : '';
+            const selDisc = (s0, e0) => { let tot = 0, cur = s0, f = fee; for (const [dt0, nf] of [[chgD, tFee], [chg2D, t2Fee]].filter(x => x[0])) { if (dt0 <= cur) { f = nf; continue; } if (dt0 >= e0) break; tot += f * dd(cur, dt0); cur = dt0; f = nf; } return (tot + f * dd(cur, e0)) * 0.25 / (365 / 12); };
             const selGot = mode === '선약' && fee > 0 ? Math.round(selDisc(ad, today < end ? today : end)) : 0;   // 받은 할인 (월요금 25% × 쓴 기간)
             const selBack = mode === '선약' && big3 && remDays > 0 && selGot > 0 ? back(selGot, selFree) : 0;
             const dist = Number(c.distSupport) || 0, distBack = back(dist, DIST_KEEP_DAYS);
@@ -28233,7 +28235,7 @@ familyStr + `\n` +
                 } else { termLabel = '12+12개월 (끝)'; end2 = e2; }
             }
             const selAfter = (n) => { const [a1, a2, a3] = selStart.split('-').map(Number), x = new Date(a1, a2 - 1, a3 + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
-            return { term, termLabel, end: end2, remDays: rem2, remMonths: remM2, usedDays, totalDays, mode, car, big3, pub, pubFree, inst, inst2, pubBack, fee, tFee: chgD ? tFee : 0, chgD, selGot: selGot2, selFree, selBack: selBack2, selUsed, dist, distBack, distEnd: dayAfter(DIST_KEEP_DAYS), pubEnd: dayAfter(pubFree), selEnd: selAfter(selFree), plan };
+            return { term, termLabel, end: end2, remDays: rem2, remMonths: remM2, usedDays, totalDays, mode, car, big3, pub, pubFree, inst, inst2, pubBack, fee, tFee: chgD ? tFee : 0, chgD, t2Fee: chg2D ? t2Fee : 0, chg2D, selGot: selGot2, selFree, selBack: selBack2, selUsed, dist, distBack, distEnd: dayAfter(DIST_KEEP_DAYS), pubEnd: dayAfter(pubFree), selEnd: selAfter(selFree), plan };
         }
         function promDoneDate(c, key, since) {   // 🔁 V433 약속을 완료 체크한 날 (완료 목록 promDone · since 이후 것만) → 'YYYY-MM-DD'
             const ymd = (iso) => { const x = new Date(iso); return isNaN(x.getTime()) ? '' : `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
@@ -28259,7 +28261,7 @@ familyStr + `\n` +
             if (I.mode === '선약') rows.push(['선택약정 할인반환금', I.remDays <= 0 ? '반환금 없어요' : (!I.big3 ? `<span class="text-gray-500">통신사 조회</span>${sub('알뜰폰은 통신사마다 달라요')}` : (I.fee > 0 && !(I.selGot > 0)
                 ? `<b>0원</b>${sub(`아직 받은 할인이 없어요 (월 ${arWon(I.fee)}원 × 25% · 쓴 날만큼 늘어요)`)}`   /* 🩹 V433 오늘 개통 → 받은 할인 0원 (예전엔 '월요금을 넣으면'으로 잘못 보임) */
                 : I.selGot > 0
-                ? `${amt(I.selBack)}${sub(`받은 할인 약 ${wonMan(I.selGot)} (월 ${arWon(I.fee)}원${I.chgD ? ` → ${gdDot(I.chgD)} 변경 완료부터 ${arWon(I.tFee)}원` : ''} × 25%${I.termLabel && /두 번째/.test(I.termLabel) ? ' · 두 번째 12개월' : ''}) · ${(I.selUsed ?? I.usedDays) < I.selFree ? `${I.selFree === 180 ? 6 : 3}개월 안이라 전액` : `${I.selFree}일 지나 남은 기간 비례`}`)}`
+                ? `${amt(I.selBack)}${sub(`받은 할인 약 ${wonMan(I.selGot)} (월 ${arWon(I.fee)}원${I.chgD ? ` → ${gdDot(I.chgD)} 변경 완료부터 ${arWon(I.tFee)}원` : ''}${I.chg2D ? ` → ${gdDot(I.chg2D)} 2차 변경부터 ${arWon(I.t2Fee)}원` : ''} × 25%${I.termLabel && /두 번째/.test(I.termLabel) ? ' · 두 번째 12개월' : ''}) · ${(I.selUsed ?? I.usedDays) < I.selFree ? `${I.selFree === 180 ? 6 : 3}개월 안이라 전액` : `${I.selFree}일 지나 남은 기간 비례`}`)}`
                 : ((unknown = ' + 선택약정 할인반환금'), '<span class="text-gray-500">월요금을 넣으면 계산돼요</span>')))]);
             if (I.dist > 0) rows.push(['유통망지원금 위약금', I.distBack > 0 ? `${I.usedDays < DIST_KEEP_DAYS ? `<b>${arWon(I.distBack)}원</b>` : amt(I.distBack)}${sub(`유통망 ${wonMan(I.dist)} · ${I.usedDays < DIST_KEEP_DAYS ? `${gdDot(I.distEnd)}까지 전액 (${DIST_KEEP_DAYS}일)` : `${DIST_KEEP_DAYS}일 지나 남은 기간 비례`}`)}` : `없어요${sub(`유통망 ${wonMan(I.dist)} · 약정 끝`)}`]);
             if (I.plan) rows.push(['요금제 유지', I.plan.left > 0 ? `${gdDot(I.plan.date)}까지 <b>D-${I.plan.left}</b><br><span class="text-[11px] text-gray-500">그 전엔 요금제를 낮추면 안 돼요</span>` : '끝났어요 · 낮춰도 돼요']);
@@ -31999,7 +32001,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V525';
+        const APP_VER = 'V526';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -32007,6 +32009,10 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V526', d: '2026-12-08', items: [
+                ['🛠 위약금 계산: 2차 요금제 변경을 완료 체크하면 그날부터 받은 선약 할인을 2차 월정액으로 계산해요 (예전엔 1차 월정액으로 계속 계산)'],
+                ['📤 고객 엑셀(CSV) 내보내기에 \'2차변경요금제 · 2차변경월요금\' 칸 추가 · 요금제 이름을 쓰면 월정액이 저절로 채워지는 목록에도 2차 요금제가 들어가요'],
+            ] },
             { v: 'V525', d: '2026-12-08', items: [
                 ['✏️ 고객 수정 화면에서도 2차 변경 요금제 · 2차 월정액을 넣고 고칠 수 있어요 (변경 후 요금제 칸 아래 · 2차 날짜는 약속 \'요금제2\' 칸)'],
             ] },
