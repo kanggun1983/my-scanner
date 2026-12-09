@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V528">
+    <link rel="stylesheet" href="crm.css?v=V529">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -16973,7 +16973,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             const draftEl1 = document.getElementById('aiSmsDraft');
             draftEl1.value = fillMsgPlaceholders(draftEl1.value);
             if (!draftEl1.value.trim()) return setAiSmsStatus('보낼 문자를 먼저 써주세요.', 'red');
-            const text = withCardLink(draftEl1.value.trim(), c);
+            const text = aiSmsWithOptout(withCardLink(draftEl1.value.trim(), c), c);
             if (!smsMobileDigits(c.phone)) return setAiSmsStatus('이 고객은 휴대폰 번호가 없어서 예약할 수 없어요.', 'red');
             const v = document.getElementById('aiSmsSchedAt').value;
             const at = v ? new Date(v).getTime() : 0;
@@ -17462,17 +17462,18 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
         //    (예전엔 상세카드 안에 있었고, 복사 → 문자앱에서 붙여넣기를 따로 해야 했음)
         // ═════════════════════════════════════════════
         const SMS_TYPE_INSTRUCTIONS = {
-            birthday: "생일 축하 메시지 및 매장 방문 시 소정의 사은품 증정 안내",
-            contract: "휴대폰 약정 만료 임박 알림 및 최신폰 교체 혜택 상담 권유",
+            /* 🛠 V529 확정되지 않은 혜택(사은품 · 선착순 · 최고가 보상 · 현금)을 AI가 약속하지 않게 · 혜택은 '매장에서 안내' */
+            birthday: "생일 축하 메시지 (사은품 · 선물 약속은 하지 말 것 · 따뜻한 축하 위주)",
+            contract: "휴대폰 약정이 끝나가는(또는 끝난) 시기 알림 및 교체 · 요금 점검 상담 권유 (고객 정보의 약정 끝나는 날을 참고, 날짜가 없으면 날짜를 지어내지 말 것)",
             family: "가족결합 할인 점검을 통한 통신비 절감 상담 권유",
-            newPhone: "최신 스마트폰 출시 소식 및 기존 폰 최고가 보상 기기변경 혜택 안내",
-            internet: "인터넷/TV 재약정 또는 신규가입 시 현금/사은품 최대 혜택 지원 안내",
+            newPhone: "최신 스마트폰 출시 소식 및 기기변경 상담 안내 (보상 금액 · '최고가' 같은 약속은 하지 말 것)",
+            internet: "인터넷/TV 재약정 또는 신규가입 상담 안내 (현금 · 사은품 금액은 약속하지 말고 혜택은 매장에서 안내)",
             greeting: "사용 중인 기기와 요금제에 불편함은 없는지 묻는 친절하고 따뜻한 안부 인사",
-            promo: "단골 고객 한정 특별 단말기 할인 행사 선착순 안내",
-            change: "현재 단말기를 오래 사용하셨으니 가장 좋은 조건으로 기변할 수 있는 적절한 시기임을 안내",
-            iphone: "아이폰 최신 모델 사전예약 및 즉시개통 혜택(사은품 등) 안내",
-            galaxy: "갤럭시 최신 모델 사전예약 및 즉시개통 혜택(사은품 등) 안내",
-            mvno: "통신비 절감을 위한 무약정 저렴한 알뜰유심 요금제 추천 및 상담 안내"
+            promo: "단골 고객께 드리는 매장 행사 소식과 방문 권유 (선착순 · 할인 금액 같은 조건은 지어내지 말고 자세한 혜택은 매장에서 안내)",
+            change: "현재 단말기를 오래 사용하셨으니 기기변경을 알아보기 좋은 시기임을 안내 (조건은 매장에서 안내)",
+            iphone: "아이폰 최신 모델 사전예약 · 개통 상담 안내 (사은품 · 혜택은 지어내지 말고 매장에서 안내)",
+            galaxy: "갤럭시 최신 모델 사전예약 · 개통 상담 안내 (사은품 · 혜택은 지어내지 말고 매장에서 안내)",
+            mvno: "통신비 절감을 위한 무약정 알뜰유심 요금제 상담 안내 (요금 숫자는 지어내지 말 것)"
         };
 
         const aiSmsSheet = document.getElementById('aiSmsSheet');
@@ -17629,6 +17630,8 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
         let aiSmsTone = localStorage.getItem('aiSmsTone') || 'friendly';
         if (!AI_TONES[aiSmsTone]) aiSmsTone = 'friendly';
         let aiSmsLastType = null;
+        const AI_SMS_PROMO_TYPES = new Set(['contract', 'family', 'newPhone', 'internet', 'promo', 'change', 'iphone', 'galaxy', 'mvno']);   /* 🛠 V529 홍보성 문자는 맨 끝에 수신거부 안내 (다른 홍보 문자와 똑같이) */
+        function aiSmsWithOptout(text, c) { return AI_SMS_PROMO_TYPES.has(aiSmsLastType) && !/수신\s*거부/.test(text) ? `${text}\n${optoutLines(c)}` : text; }
         let aiSmsLastInstruction = '';
         let aiSmsVariants = [];
         let aiSmsChosen = -1;
@@ -17671,6 +17674,9 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             }
             if (ok(c.carrier)) lines.push(`- 통신사: ${c.carrier}`);
             if (ok(c.discountType)) lines.push(`- 약정: ${c.discountType}`);
+            try { const I = changeNowInfo(c); if (I && I.term && I.end) lines.push(`- 약정 끝나는 날: ${formatShortDate(I.end)}${I.remDays > 0 ? ` (약 ${I.remMonths}개월 남음)` : ' (이미 끝남)'}`); } catch (e) { /* 🛠 V529 */ }
+            if (c.promPlanDate && !c.promPlanChk) lines.push(`- 요금제 변경 가능일: ${formatShortDate(c.promPlanDate)}${ok(c.repTargetPlan) ? ` (${c.repTargetPlan}로 바꾸기로 함)` : ''}`);
+            if (c.promPlan2Date && !c.promPlan2Chk) lines.push(`- 2차 요금제 변경일: ${formatShortDate(c.promPlan2Date)}${ok(c.repTargetPlan2) ? ` (${c.repTargetPlan2})` : ''}`);
             if (ok(c.installment) && !String(c.installment).includes('완납')) {
                 const dyn = String(getDynamicInstallment(c.installment, getInstallmentBaseDate(c)) || '');
                 lines.push(`- 할부: ${dyn.includes('완납') ? '완납' : '남아 있음'}`);
@@ -17750,6 +17756,7 @@ ${AI_TONES[aiSmsTone]}
 - 필요하면 마무리에 "${msgStoreName()}${getStaffName() ? ' ' + getStaffName() : ''} 드림"처럼 보내는 사람을 자연스럽게 넣어도 좋아
 - 금액·할인율·날짜·사은품 이름 같은 구체적인 조건은 지어내지 말 것 (필요하면 "자세한 혜택은 매장에서 안내드릴게요"처럼)
 - 스팸처럼 보이지 않게, 담당 직원이 직접 쓴 것처럼 자연스럽게
+- "(광고)" 표시나 수신거부 문구는 쓰지 말 것 (필요하면 앱이 맨 끝에 자동으로 붙임)
 - 이모지는 버전마다 0~2개만
 - ${lengthRule}
 - 설명·제목·번호 없이 문자 내용만, JSON 문자열 배열로 3개 출력`;
@@ -17833,7 +17840,9 @@ ${AI_TONES[aiSmsTone]}
             draftEl0.value = fillMsgPlaceholders(draftEl0.value);
             const c = customerDB.find(x => x.id === aiSmsCustomerId);
             if (!c) return;
-            const text = withCardLink(document.getElementById('aiSmsDraft').value.trim(), c);
+            if (!document.getElementById('aiSmsDraft').value.trim()) return setAiSmsStatus('보낼 문자를 먼저 써주세요.', 'red');
+            if (c.marketingDeny && !(await customConfirm('이 고객은 마케팅 수신 거부예요.\n광고가 아닌 안내 문자일 때만 보내주세요. 보낼까요?'))) return;   /* 🛠 V529 예약 보내기처럼 */
+            const text = aiSmsWithOptout(withCardLink(document.getElementById('aiSmsDraft').value.trim(), c), c);
             if (aiSmsImg) return aiSmsSendWithImg(c, text);   // 📷 V219 사진은 공유로 문자 안에
             saveAiSmsDraft();   // 저장은 뒤에서 진행 (기다리면 느린 인터넷에서 문자앱이 안 열릴 수 있음)
             markCardSent(c);
@@ -32015,7 +32024,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V528';
+        const APP_VER = 'V529';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -32023,6 +32032,11 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V529', d: '2026-12-09', items: [
+                ['✨ AI 문자: 정해지지 않은 사은품 · 선착순 · 최고가 보상 · 현금 같은 혜택을 AI가 약속하지 않게 바꿨어요 (혜택은 \'매장에서 안내\')'],
+                ['✨ AI 문자: 고객의 약정 끝나는 날 · 요금제 변경 가능일(1차 · 2차)을 AI가 알고 써요 (예: 약정 만료 안내에 실제 날짜)'],
+                ['✨ AI 문자: 홍보성 문자(약정 · 기변 · 신제품 · 인터넷 · 행사 · 알뜰 · 가족결합)는 보낼 때 맨 끝에 수신거부 안내가 자동으로 붙어요 · 수신 거부 고객은 [보내기]에서도 한 번 물어봐요'],
+            ] },
             { v: 'V528', d: '2026-12-09', items: [
                 ['🏷️ AI 이미지: \'할인·재고떨이\' 종류 추가 · \'무엇을 그릴까요\'에 쓴 문구대로 종류와 큰 글씨가 바뀌어요 (예: \'연말 재고 떨이\' → 할인 그림 · \'재고 떨이 특가\') · 직접 고른 종류나 직접 쓴 큰 글씨는 그대로'],
                 ['📱 ChatGPT·Gemini 요청 문구: 적은 문구를 주제로 먼저 · 정사각형/가로 비율과 맨 아래 매장 띠를 꼭 지키라고 한 번 더 말해요'],
