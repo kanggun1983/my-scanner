@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V529">
+    <link rel="stylesheet" href="crm.css?v=V530">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -15040,7 +15040,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                         items.push(...autoItemsFor(c, { id: M.id, to: phone, name: c.name || '', auto: true, sendAt: M.sendAt, text: mText }, { heading: '📞 전화 드렸어요', text: mText }).filter(it => !skip.has(it.id)));
                     }
                 }
-                if (bdayOn && !c.marketingDeny) {
+                if (bdayOn && !c.marketingDeny && c.salesStatus !== '고객거부') {   /* 🛠 V530 다른 자동 문자처럼 고객거부는 빼기 */
                     const left = getDaysUntilBirthday(c.dob);
                     if (left === null || left > SMS_AUTO_WINDOW_DAYS) return;
                     const bd = new Date(now.getFullYear(), now.getMonth(), now.getDate() + left);
@@ -16987,8 +16987,8 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                 if (aiSmsImg) {   // 📷 V219 사진: 매장 폰 사진 문자(설정 켜짐) → 안 되면 링크 문자 · 꺼져 있으면 링크
                     setAiSmsStatus('사진을 올리는 중…', 'gray');
                     const link = await aiSmsUploadImg();
-                    pic = mmsActive() ? { mmsImage: link, linkText: `${text}\n👉 ${link}` } : {};
-                    if (!mmsActive()) { pic.text = `${text}\n👉 ${link}`; logText = pic.text; } else logText = `${text}\n📷 (사진 1장)`;
+                    pic = mmsActive() ? { mmsImage: link, linkText: aiSmsAddLink(text, link, c) } : {};
+                    if (!mmsActive()) { pic.text = aiSmsAddLink(text, link, c); logText = pic.text; } else logText = `${text}\n📷 (사진 1장)`;
                 }
                 const r = await callSms('schedule', { items: [{ to: c.phone, text, sendAt: Math.max(at, Date.now() + 60 * 1000), name: c.name || '', ...pic }] });
                 if (!r.added) throw new Error((r.errors && r.errors[0]) || '예약하지 못했어요.');
@@ -17514,7 +17514,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                 try { setAiSmsStatus('사진을 올리는 중…', 'gray'); link = await aiSmsUploadImg(); }
                 catch (e) { return setAiSmsStatus(`사진을 올리지 못했어요. ${e.message || ''}`.trim(), 'red'); }
                 saveAiSmsDraft(); markCardSent(c); closeAiSmsSheet();
-                return logActionAndCall(c.id, 'sms', c.phone, '', `${text}\n👉 ${link}`);
+                return logActionAndCall(c.id, 'sms', c.phone, '', aiSmsAddLink(text, link, c));
             }
             if (!protectGate(c)) return;
             if (!(await lockGate(c, '문자', 'contact'))) return;
@@ -17632,6 +17632,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
         let aiSmsLastType = null;
         const AI_SMS_PROMO_TYPES = new Set(['contract', 'family', 'newPhone', 'internet', 'promo', 'change', 'iphone', 'galaxy', 'mvno']);   /* 🛠 V529 홍보성 문자는 맨 끝에 수신거부 안내 (다른 홍보 문자와 똑같이) */
         function aiSmsWithOptout(text, c) { return AI_SMS_PROMO_TYPES.has(aiSmsLastType) && !/수신\s*거부/.test(text) ? `${text}\n${optoutLines(c)}` : text; }
+        function aiSmsAddLink(text, link, c) { const o = optoutLines(c); return text.endsWith(o) ? `${text.slice(0, -o.length).trimEnd()}\n👉 ${link}\n${o}` : `${text}\n👉 ${link}`; }   /* 🛠 V530 사진 링크는 수신거부 안내 앞에 */
         let aiSmsLastInstruction = '';
         let aiSmsVariants = [];
         let aiSmsChosen = -1;
@@ -20181,7 +20182,7 @@ familyStr + `\n` +
                         if (c[`prom${t.key}Chk`] && date >= getTodayStr()) return;   // 오늘·앞으로 약속인데 이미 처리됨 → 안 보냄 (자동 발송 규칙과 같게)
                         add(`ap-${safeId}-${t.key}-${date.replace(/-/g, '')}`);
                     });
-                    if (bdayOn && !c.marketingDeny) {
+                    if (bdayOn && !c.marketingDeny && c.salesStatus !== '고객거부') {
                         const b = parseBirth(c.dob);
                         if (!b) return;
                         for (let yr = Number(from.slice(0, 4)); yr <= Number(to.slice(0, 4)); yr++) {
@@ -32024,7 +32025,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V529';
+        const APP_VER = 'V530';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -32032,6 +32033,10 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V530', d: '2026-12-09', items: [
+                ['🛠 생일 자동 문자: 영업 상태가 \'고객거부\'인 고객에게는 안 보내요 (다른 자동 문자처럼)'],
+                ['🛠 AI 문자에 사진을 넣으면 사진 링크가 수신거부 안내보다 앞에 오게 정리했어요']
+            ] },
             { v: 'V529', d: '2026-12-09', items: [
                 ['✨ AI 문자: 정해지지 않은 사은품 · 선착순 · 최고가 보상 · 현금 같은 혜택을 AI가 약속하지 않게 바꿨어요 (혜택은 \'매장에서 안내\')'],
                 ['✨ AI 문자: 고객의 약정 끝나는 날 · 요금제 변경 가능일(1차 · 2차)을 AI가 알고 써요 (예: 약정 만료 안내에 실제 날짜)'],
