@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V534">
+    <link rel="stylesheet" href="crm.css?v=V535">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -7665,16 +7665,19 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                             const now = new Date(), two = (x) => String(x).padStart(2, '0'), who = getStaffName() || '담당자미상';
                             const goAct = pick.status === 'act' && stKeyOf(c.salesStatus) !== '판매성공';
                             const to = pick.status && pick.status !== 'act' ? pick.status : '';
-                            let changedTo = '';
+                            let changedTo = '', mDone = null;
+                            const mk = PROM_MONEY_KEYS.includes(key.slice(4)) ? key.slice(4) : '';   /* 💸 V535 대납 · 송금 */
                             await txCustomerUpdate(id, (cur) => {
-                                const out = { [key + 'Chk']: true, updatedAt: now.toISOString(), __audit: '오늘 할 일 ✓ 끝' };
+                                mDone = mk ? moneyDoneUp(cur, mk) : null;
+                                const out = { ...(mDone ? mDone.up : { [key + 'Chk']: true }), updatedAt: now.toISOString(), __audit: '오늘 할 일 ✓ 끝' };
                                 const from = String(cur.salesStatus || '미정');
                                 changedTo = to && stKeyOf(to) !== stKeyOf(from) ? to : '';
                                 if (changedTo) out.salesStatus = changedTo;
-                                out.contactHistory = appendLine(cur.contactHistory, `[${now.getFullYear()}.${two(now.getMonth() + 1)}.${two(now.getDate())} ${two(now.getHours())}:${two(now.getMinutes())}] ✓ ${label} 끝${changedTo ? ` · 영업상태 ${stLabelOf(from)} → ${stLabelOf(changedTo)}` : ''}${goAct ? ' · 개통등록으로' : ''} (담당: ${who})`);
+                                out.contactHistory = appendLine(cur.contactHistory, `[${now.getFullYear()}.${two(now.getMonth() + 1)}.${two(now.getDate())} ${two(now.getHours())}:${two(now.getMinutes())}] ✓ ${label} ${mDone && mDone.n ? `${mDone.part}/${mDone.n}회차 처리` : '끝'}${changedTo ? ` · 영업상태 ${stLabelOf(from)} → ${stLabelOf(changedTo)}` : ''}${goAct ? ' · 개통등록으로' : ''} (담당: ${who})`);
                                 return out;
                             });
-                            c[key + 'Chk'] = true; todoMarkDone(fin.dataset.todoDone);
+                            if (mDone) { Object.assign(c, mDone.up); if (mDone.all) afterSendDone(c, mk); } else c[key + 'Chk'] = true;
+                            todoMarkDone(fin.dataset.todoDone);
                             openTodoSheet(); renderTodoRow();
                             if (goAct) { sh.remove(); setTimeout(() => openActReg(customerDB.find(x => x.id === id) || c, 'mobile'), 0); }
                             else stockToast(changedTo ? `✓ 끝 · 영업상태 '${stLabelOf(changedTo)}'(으)로 바꿨어요` : '✓ 약속 끝 (영업상태는 그대로)');
@@ -11637,6 +11640,14 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
         }
         // 💸 V396 나눠서 대납: promPayParts = [{ d, a, done, at, by }] (2줄 이상일 때만) · 고객 수정 화면에서 추가 · 고치기 · 날짜마다 처리 체크
         function promPartsOf(c, k) { const P = Array.isArray(c && c[`prom${k}Parts`]) ? c[`prom${k}Parts`].filter(x => x && typeof x === 'object' && (x.d || x.a)) : []; return P.length >= 2 ? P : []; }
+        function moneyDoneUp(c, k) {   /* 💸 V535 대납 · 송금 처리: 나눠서 대납이면 이번 회차만 처리 (다 끝나야 약속 처리 · 누가 언제) */
+            const who = getStaffName() || '', at = new Date().toISOString(), P = promPartsOf(c, k).map(x => ({ ...x }));
+            if (!P.length) return { up: { [`prom${k}Chk`]: true, [`prom${k}DoneBy`]: who, [`prom${k}DoneAt`]: at }, all: true, part: 0, n: 0 };
+            const due = String(c[`prom${k}Date`] || '').slice(0, 10), x = P.find(y => !y.done && String(y.d || '') === due) || P.find(y => !y.done);
+            if (x) Object.assign(x, { done: true, at, by: who });
+            const all = P.every(y => y.done);
+            return { up: { [`prom${k}Parts`]: P, [`prom${k}Date`]: promPartsNext(P), [`prom${k}Chk`]: all, [`prom${k}DoneBy`]: all ? who : '', [`prom${k}DoneAt`]: all ? at : '' }, all, part: x ? P.indexOf(x) + 1 : 0, n: P.length };
+        }
         function promPartsNext(P) { const open = P.filter(x => !x.done).map(x => String(x.d || '')).filter(Boolean).sort(); return open[0] || P.map(x => String(x.d || '')).filter(Boolean).sort().pop() || ''; }
         function ppRender(k, P) {
             const box = document.querySelector(`[data-pp="${k}"]`); if (!box) return;
@@ -13013,7 +13024,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             const base = date || getTodayStr();
             const move = (n) => promSave(c, { [`prom${key}Date`]: addDaysStr(base, n), [`prom${key}Chk`]: false }, '약속 날짜 바꾸기');
             openActionSheet(`${def.label}${date ? ' · ' + date : ''}`, [
-                { icon: 'fa-solid fa-check', label: money ? '처리 완료' : '완료 (칸 비우고 달력에 남기기)', sub: money ? '' : '고객 카드 · 약속 달력의 \'완료한 약속\'에서 볼 수 있어요', onClick: async () => { if (await promSave(c, { [`prom${key}Chk`]: true, ...(money ? { [`prom${key}DoneBy`]: getStaffName() || '', [`prom${key}DoneAt`]: new Date().toISOString() } : {}) }, '약속 처리') && money) afterSendDone(c, key); } },
+                { icon: 'fa-solid fa-check', label: money ? '처리 완료' : '완료 (칸 비우고 달력에 남기기)', sub: money ? '' : '고객 카드 · 약속 달력의 \'완료한 약속\'에서 볼 수 있어요', onClick: async () => { const mDone = money ? moneyDoneUp(c, key) : null; if (await promSave(c, mDone ? mDone.up : { [`prom${key}Chk`]: true }, '약속 처리') && mDone && mDone.all) afterSendDone(c, key); } },   /* 💸 V535 나눠서 대납은 이번 회차만 */
                 { icon: 'fa-solid fa-forward', label: '내일로 미루기', sub: addDaysStr(base, 1), onClick: () => move(1) },
                 { icon: 'fa-solid fa-forward-fast', label: '1주 뒤로 미루기', sub: addDaysStr(base, 7), onClick: () => move(7) },
                 { icon: 'fa-regular fa-calendar', label: '날짜 고르기', onClick: () => promPickDate(date, (v) => promSave(c, { [`prom${key}Date`]: v, [`prom${key}Chk`]: false }, '약속 날짜 바꾸기')) },
@@ -22142,9 +22153,9 @@ familyStr + `\n` +
                 if (!(await lockGate(c, '약속 처리'))) return;
                 b.disabled = true;
                 try {
-                    const on = !c[`prom${key}Chk`], money = PROM_MONEY_KEYS.includes(key);
-                    await saveUpdate(doc(db, 'smart_customers', id), { [`prom${key}Chk`]: on, ...(money ? { [`prom${key}DoneBy`]: on ? (getStaffName() || '') : '', [`prom${key}DoneAt`]: on ? new Date().toISOString() : '' } : {}), updatedAt: new Date().toISOString() });   // 💸 V333 달력에서 체크해도 처리자 기록
-                    if (on) afterSendDone(c, key);   // 💰 V333
+                    const on = !c[`prom${key}Chk`], money = PROM_MONEY_KEYS.includes(key), mDone = on && money ? moneyDoneUp(c, key) : null;   /* 💸 V535 나눠서 대납은 이번 회차만 */
+                    await saveUpdate(doc(db, 'smart_customers', id), { ...(mDone ? mDone.up : { [`prom${key}Chk`]: on, ...(money ? { [`prom${key}DoneBy`]: '', [`prom${key}DoneAt`]: '' } : {}) }), updatedAt: new Date().toISOString() });   // 💸 V333 달력에서 체크해도 처리자 기록
+                    if (on && (!mDone || mDone.all)) afterSendDone(c, key);   // 💰 V333
                 } catch (e) { b.disabled = false; customAlert(koreanError(e, '저장')); }
             });
         }
@@ -32038,7 +32049,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V534';
+        const APP_VER = 'V535';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -32046,6 +32057,10 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V535', d: '2026-12-09', items: [
+                ['🛠 나눠서 대납: 오늘 할 일 [✓ 끝] · 약속 달력 체크 · 약속 [처리 완료]를 누르면 전체가 아니라 이번 회차만 처리돼요 (다음 회차 날짜로 넘어가고, 다 끝나야 약속 완료)'],
+                ['🛠 오늘 할 일에서 대납 · 송금을 끝내도 누가 언제 처리했는지 남고, 고객송금이면 송금 완료 알림 문자도 물어봐요 (송금 목록과 같게)']
+            ] },
             { v: 'V534', d: '2026-12-09', items: [
                 ['💸 고객 목록 카드: 나눠서 대납하는 약속은 이번에 낼 금액이 보여요 (예: 50,000원 (나눠서 2/3 · 총 150,000원))']
             ] },
