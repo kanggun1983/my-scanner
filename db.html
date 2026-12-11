@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V540">
+    <link rel="stylesheet" href="crm.css?v=V541">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -4810,20 +4810,23 @@ window.kQRCanvas=function(text,px,lv){var m=window.kQR(text,lv),quiet=4,size=m.n
         /* 🔒 V540 예전 알뜰폰 '가입 유지' 기타 약속 → 고객카드 '회선 유지일' 칸으로 옮기기 (한 번만 · 완료 체크 안 한 자동 약속만) */
         let lineKeepMigrating = false;
         function migrateLineKeep() {
-            if (!db || !dbLoaded || !settingsLoaded || !isSuperAdmin || lineKeepMigrating || appSettings.lineKeepMigrated === true) return;   /* 👑 대표만 (전 매장 고객이 다 보일 때) */
+            if (!db || !dbLoaded || !settingsLoaded || !isSuperAdmin || lineKeepMigrating || appSettings.lineKeepMigrated2 === true) return;   /* V541 요금제 칸에 들어간 것도 (직접 잡은 기타 약속이 있던 고객) */   /* 👑 대표만 (전 매장 고객이 다 보일 때) */
             lineKeepMigrating = true;
             const jobs = [];
             customerDB.forEach(c => {
-                const memo = String(c.promOtherMemo || ''), d = String(c.promOtherDate || '').slice(0, 10);
-                if (c.promOtherChk || !/^자동: 알뜰폰 가입 유지 끝/.test(memo) || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
-                const m = /^자동: 알뜰폰 가입 유지 끝 \(([^)]*)\)/.exec(memo), brand = String(c.mvnoBrand || '').trim();
-                const upd = { promOtherDate: '', promOtherMemo: '', promOtherChk: false, updatedAt: new Date().toISOString() };
-                if (!c.lineKeepDate) Object.assign(upd, { lineKeepDate: d, lineKeepMemo: `알뜰폰 가입 유지${m ? ' ' + m[1] : ''}${brand ? ' · ' + brand : ''}` });
-                jobs.push(saveDoc(doc(db, 'smart_customers', c.id), upd, { merge: true }));
+                const upd = {};
+                ['Other', 'Plan'].forEach(k => {
+                    const memo = String(c[`prom${k}Memo`] || ''), d = String(c[`prom${k}Date`] || '').slice(0, 10);
+                    if (c[`prom${k}Chk`] || !/^자동: 알뜰폰 가입 유지 끝/.test(memo) || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+                    const m = /^자동: 알뜰폰 가입 유지 끝 \(([^)]*)\)/.exec(memo), brand = String(c.mvnoBrand || '').trim();
+                    Object.assign(upd, { [`prom${k}Date`]: '', [`prom${k}Memo`]: '', [`prom${k}Chk`]: false });
+                    if (!c.lineKeepDate && !upd.lineKeepDate) Object.assign(upd, { lineKeepDate: d, lineKeepMemo: `알뜰폰 가입 유지${m ? ' ' + m[1] : ''}${brand ? ' · ' + brand : ''}` });
+                });
+                if (Object.keys(upd).length) jobs.push(saveDoc(doc(db, 'smart_customers', c.id), { ...upd, updatedAt: new Date().toISOString() }, { merge: true }));
             });
             Promise.all(jobs)
-                .then(() => saveDoc(doc(db, 'smart_global', 'settings'), { lineKeepMigrated: true }, { merge: true }))
-                .then(() => { appSettings = { ...appSettings, lineKeepMigrated: true }; })
+                .then(() => saveDoc(doc(db, 'smart_global', 'settings'), { lineKeepMigrated: true, lineKeepMigrated2: true }, { merge: true }))
+                .then(() => { appSettings = { ...appSettings, lineKeepMigrated: true, lineKeepMigrated2: true }; })
                 .catch(e => console.error('회선 유지일 옮기기 실패:', e))
                 .finally(() => { lineKeepMigrating = false; });
         }
@@ -32127,7 +32130,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V540';
+        const APP_VER = 'V541';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -32135,6 +32138,9 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V541', d: '2026-12-11', items: [
+                ['↩ 예전 알뜰폰 가입 유지가 기타 대신 요금제 칸에 들어가 있던 고객 (그때 직접 잡은 기타 약속이 있던 경우)도 회선 유지일 칸으로 옮겨요', 'a']
+            ] },
             { v: 'V540', d: '2026-12-11', items: [
                 ['🔒 고객카드에 \'회선 유지일\' 칸이 새로 생겼어요 (무선 · 유선 따로 · 요금제 유지와 별도) · 고객 목록 카드에 \'🔒 무선 회선 유지 D-215\'처럼 보여요'],
                 ['📶 개통등록: SK · KT · LG는 \'🔒 회선 유지\'를 따로 골라요 · 알뜰폰 가입 유지는 이제 기타 약속이 아니라 회선 유지일로 들어가요'],
