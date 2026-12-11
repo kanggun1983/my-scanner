@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V541">
+    <link rel="stylesheet" href="crm.css?v=V542">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -9151,7 +9151,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                         const items = Array.isArray(cur.wiredItems) && cur.wiredItems.length ? cur.wiredItems : [cur.internetProd ? '인터넷' : '', cur.tvProd ? 'TV' : ''].filter(Boolean);
                         const type = String(cur.wiredApplyType || '신규3년');
                         const upd = { wiredStatus: '완료', wiredDate: d, salesStatus: '판매성공', salesStatusAt: d, wiredType: type.replace(/3년$/, ''), wiredPrevCar: /^원스탑/.test(type) ? (cur.wiredPrevCar || '') : '', updatedAt: now };
-                        const rec = { shopId: (Array.isArray(cur.shops) && cur.shops[0]) || saveShopFor(), date: d, kind: '유선', actType: type.replace(/3년$/, ''), staff: cur.wiredApplyManager || cur.wiredRepManager || me, store: cur.wiredOpenStore || '', device: items.join('+'), plan: [cur.internetProd, cur.tvProd].filter(Boolean).join(' + '), src: '홈상품', at: now, by: me, ...(cur.wiredSettle ? { settle: cur.wiredSettle } : {}) };
+                        const rec = { shopId: (Array.isArray(cur.shops) && cur.shops[0]) || saveShopFor(), date: d, kind: '유선', actType: type.replace(/3년$/, ''), staff: cur.wiredApplyManager || cur.wiredRepManager || me, store: cur.wiredOpenStore || '', device: items.join('+'), plan: [cur.internetProd, cur.tvProd].filter(Boolean).join(' + '), src: '홈상품', at: now, by: me, ...(cur.wiredSettle ? { settle: cur.wiredSettle } : {}), ...(Number(cur.wiredLineMonths) > 0 ? { lk: addMonthsDay(d, Number(cur.wiredLineMonths)) } : {}) };   /* 🔒 V542 */
                         upd.acts = storableActs(mergeAct(actsOf(cur), rec));
                         const m = Number(cur.wiredPlanMonths) || 0;
                         { const lm = Number(cur.wiredLineMonths) || 0; if (lm > 0) Object.assign(upd, { wLineKeepDate: addMonthsDay(d, lm), wLineKeepMemo: `설치 ${lm}개월` }); }   /* 🔒 V540 유선 회선 유지일 */
@@ -9456,7 +9456,9 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                     const lp = latestPoncle(list); patch.poncle = lp || { 미입력: true };
                     const keepKeys = new Set(list.filter(x => !x.canceled && x.id !== t.id && x.date >= t.date).flatMap(x => x.promKeys || []));   // 남은 개통이 쓰는 약속은 그대로
                     (t.promKeys || []).forEach(k => { if (!keepKeys.has(k) && !cur[`prom${k}Chk`] && String(cur[`prom${k}Memo`] || '').startsWith('자동')) { patch[`prom${k}Date`] = ''; patch[`prom${k}Memo`] = ''; } });
-                    if (patch.promPlan2Date === '' && (t.promKeys || []).includes('Plan2')) { patch.repTargetPlan2 = ''; patch.targetPlanFee2 = ''; }   /* 🛠 V524 2차 약속을 지우면 2차 요금제도 (매달 내실 금액에 남지 않게) */
+                    if (patch.promPlan2Date === '' && (t.promKeys || []).includes('Plan2')) { patch.repTargetPlan2 = ''; patch.targetPlanFee2 = ''; }
+                    { const f = t.kind === '유선' ? 'wLineKeep' : 'lineKeep';   /* 🔒 V542 이 개통으로 잡힌 회선 유지일도 지움 (남은 개통이 같은 날짜를 쓰면 그대로) */
+                      if (t.lk && cur[`${f}Date`] === t.lk && !list.some(x => !x.canceled && x.id !== t.id && x.lk === t.lk)) Object.assign(patch, { [`${f}Date`]: '', [`${f}Memo`]: '', ...(f === 'lineKeep' ? { lineKeepCode: '' } : {}) }); }   /* 🛠 V524 2차 약속을 지우면 2차 요금제도 (매달 내실 금액에 남지 않게) */
                     patch.contactHistory = appendLine(cur.contactHistory, `[${getTodayStr().replace(/-/g, '.')} ${nowHHMM()}] ↩ ` + `[개통취소 ${t.date.slice(5).replace('-', '/')}] ${[t.kind, t.device || t.plan].filter(Boolean).join(' · ')} (${now.getMonth() + 1}/${now.getDate()} ${two(now.getHours())}:${two(now.getMinutes())} ${getStaffName() || ''})`);
                     return patch;
                 });
@@ -23866,7 +23868,7 @@ familyStr + `\n` +
                 if (usimHit && !(sameAct && sameAct.usimStockId)) usimNewId = usimHit.id;
                 const actRec = { shopId: saveShopFor(), date: d, kind: '무선', staff: arVal('ar-manager') || getStaffName() || '', store: arVal('ar-store'), shop: arVal('ar-shop'), carrier: arVal('ar-carrier'), mvno: (isMvno(arVal('ar-carrier')) && arVal('ar-mvno').slice(0, 30)) || undefined, actType: arVal('ar-type'), plan: arVal('ar-plan'), model: model || undefined, color: model ? arVal('ar-color') || undefined : undefined,
                     planFee: arNum('ar-planfee') || undefined, device: model ? [model, arVal('ar-color')].filter(Boolean).join(' ') : (arVal('ar-usim') ? `유심 ${arVal('ar-usim')}` : ''), serial: usimOnly ? '' : arVal('ar-serial'), usim: arVal('ar-usim'), usimSn: usimSn(arVal('ar-usimserial')) || undefined, cardAmt: arNum('ar-cardamt') || undefined,
-                    used: arUsedPhone() || undefined, promKeys: arKeepPlan().map(k => k.key), dist: arNum('ar-dist') || undefined,
+                    used: arUsedPhone() || undefined, promKeys: arKeepPlan().map(k => k.key), lk: (arLineKeep() || {}).date || undefined, dist: arNum('ar-dist') || undefined,
                     stockId: arStockHit && !usimOnly && stockSerialMatch(arStockHit.serial, arVal('ar-serial')) ? arStockHit.id : undefined,
                     usimStockId: (sameAct && sameAct.usimStockId) || (usimHit ? usimHit.id : undefined), src: '개통등록', at: now, by: getStaffName() || '' };
                 if (canSeeSettle() && !settleBlank) actRec.settle = { 기본정책: arNum('ar-base'), 추가정책: arNum('ar-add'), ...(arNum('ar-oral1') ? { 구두추가1: arNum('ar-oral1') } : {}), ...(arNum('ar-oral2') ? { 구두추가2: arNum('ar-oral2') } : {}), 수수료: arNum('ar-fee'), ...(r.usimDed ? { 유심대납: r.usimDed } : {}), 할인금액: arNum('ar-disc'), 유통망지원금: arNum('ar-dist'), 정산금액: r.settle, 판매마진: r.margin, 정산부가세: r.vat, 실판매마진: r.real, 중고폰: r.used };
@@ -23956,6 +23958,7 @@ familyStr + `\n` +
                 if (done && /^\d{4}-\d{2}-\d{2}$/.test(arVal('hr-date'))) {   // 📜 유선 개통 기록 (V192)
                     const rec = { shopId: saveShopFor(), date: arVal('hr-date'), kind: '유선', actType: arVal('hr-type').replace(/3년$/, ''), staff: arVal('hr-manager') || getStaffName() || '', store: arVal('hr-store'), device: items.join('+'), plan: [arVal('hr-internet'), arVal('hr-tv')].filter(Boolean).join(' + '), src: '홈상품', at: now, by: getStaffName() || '' };
                     if (upd.wiredSettle) rec.settle = upd.wiredSettle;
+                    if (upd.wLineKeepDate) rec.lk = upd.wLineKeepDate;   /* 🔒 V542 취소하면 회선 유지일도 */
                     upd.acts = storableActs(mergeAct(cur ? actsOf(cur) : [], rec));
                 }
                 note = `[홈상품 ${arVal('hr-status')} ${(arVal('hr-date') || arVal('hr-apply')).slice(5).replace('-', '/')}] ${arVal('hr-kind')} · ${items.join('+')} · ${arVal('hr-store')}${arVal('hr-memo') ? ' / ' + arVal('hr-memo') : ''}`;
@@ -32130,7 +32133,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V541';
+        const APP_VER = 'V542';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -32138,6 +32141,9 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V542', d: '2026-12-11', items: [
+                ['🛠 개통을 취소하면 그 개통으로 잡힌 회선 유지일도 같이 지워요 (무선 · 유선 · 예전 기타 약속처럼) · 직접 고친 날짜는 그대로']
+            ] },
             { v: 'V541', d: '2026-12-11', items: [
                 ['↩ 예전 알뜰폰 가입 유지가 기타 대신 요금제 칸에 들어가 있던 고객 (그때 직접 잡은 기타 약속이 있던 경우)도 회선 유지일 칸으로 옮겨요', 'a']
             ] },
