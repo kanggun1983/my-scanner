@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V543">
+    <link rel="stylesheet" href="crm.css?v=V544">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -13067,15 +13067,31 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             try { await saveUpdate(doc(db, 'smart_customers', c.id), { ...patch, ...accAutoLink(c, patch), updatedAt: new Date().toISOString() }); return true; }
             catch (e) { customAlert(koreanError(e, '저장')); return false; }
         }
+        /* 🛠 V544 약속 날짜 고르기: 숨긴 칸 + 폰 달력은 달력이 열리자마자 칸이 사라져서 (blur → 0.3초 뒤 지움) [확인]을 눌러도 안 바뀌었음
+             → 화면에 보이는 날짜 창 (빠른 버튼 · 달력 칸 · [이 날짜로]) · 폰 [뒤로] = 취소 */
         function promPickDate(cur, done) {
-            const inp = document.createElement('input');
-            inp.type = 'date'; inp.value = cur || getTodayStr();
-            inp.style.cssText = 'position:fixed;left:50%;top:50%;opacity:0;width:1px;height:1px';
-            document.body.appendChild(inp);
-            const fin = () => { const v = inp.value; inp.remove(); if (v && v !== cur) done(v); };
-            inp.addEventListener('change', fin, { once: true });
-            inp.addEventListener('blur', () => setTimeout(() => { if (document.body.contains(inp)) inp.remove(); }, 300), { once: true });
-            try { inp.showPicker(); } catch (e) { inp.focus(); inp.click(); }
+            const b = /^\d{4}-\d{2}-\d{2}$/.test(String(cur || '')) ? String(cur) : getTodayStr(), t = getTodayStr();
+            const w = document.createElement('div'); w.id = 'keepPickSheet'; w.className = 'fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center p-3'; w.style.zIndex = '10000';
+            w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', '약속 날짜 고르기');
+            const btn = 'h-10 rounded-xl border border-gray-300 bg-white text-[14px] font-bold text-gray-800';
+            w.innerHTML = `<div class="w-full max-w-sm bg-white rounded-2xl p-4 space-y-3 shadow-xl">
+                <div><p class="text-[16px] font-bold text-gray-900">약속 날짜 고르기</p><p class="text-xs text-gray-500">지금 ${escapeHtml(gdDot(b))}</p></div>
+                <div class="grid grid-cols-4 gap-1.5">${[[t, '오늘'], [addDaysStr(t, 1), '내일'], [addDaysStr(t, 7), '1주 뒤'], [addDaysStr(t, 14), '2주 뒤']].map(([d, l]) => `<button type="button" data-pq="${d}" class="${btn}">${l}</button>`).join('')}</div>
+                <label class="block"><span class="block text-xs font-bold text-gray-600 mb-1">달력에서 날짜 고르기</span><input data-pqf type="date" value="${b}" class="w-full h-11 px-3 border border-gray-300 rounded-xl text-[15px] text-gray-900 bg-white"></label>
+                <p data-pqp class="min-h-[20px] text-[14px] font-bold text-purple-800"></p>
+                <div class="grid grid-cols-2 gap-2"><button type="button" data-pqx data-pick-cancel class="${btn} h-11">취소</button><button type="button" data-pqo class="h-11 rounded-xl bg-indigo-600 text-white text-[14px] font-bold disabled:opacity-40">이 날짜로</button></div></div>`;
+            document.body.appendChild(w);
+            const f = w.querySelector('[data-pqf]'), pv = w.querySelector('[data-pqp]'), ok = w.querySelector('[data-pqo]');
+            const show = () => { const v = f.value, good = /^\d{4}-\d{2}-\d{2}$/.test(v); pv.textContent = good ? `→ ${gdDot(v)}${v === b ? ' (지금과 같아요)' : ''}` : '날짜를 골라 주세요'; ok.disabled = !good || v === b; };
+            const close = () => w.remove();
+            w.addEventListener('click', (e) => {
+                const q = e.target.closest('[data-pq]'); if (q) { f.value = q.dataset.pq; show(); return; }
+                if (e.target.closest('[data-pqx]') || e.target === w) return close();
+                if (e.target.closest('[data-pqo]') && !ok.disabled) { const v = f.value; close(); done(v); }
+            });
+            f.addEventListener('input', show); f.addEventListener('change', show);
+            w.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+            show();
         }
         function promQuickEdit(c, key) {
             const def = PROMISE_DEFS.find(t => t.key === key); if (!c || !def) return;
@@ -32135,7 +32151,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V543';
+        const APP_VER = 'V544';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -32143,6 +32159,9 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V544', d: '2026-12-11', items: [
+                ['🛠 고객카드 약속 [완료 · 날짜 · 내용] → \'날짜 고르기\'에서 달력으로 날짜를 골라도 안 바뀌던 것 고침 · 이제 날짜 창(오늘 · 내일 · 1주 뒤 · 2주 뒤 · 달력)에서 고르고 [이 날짜로]']
+            ] },
             { v: 'V543', d: '2026-12-11', items: [
                 ['🛠 취소한 개통을 되살리면 그때 지운 회선 유지일도 다시 채워요 (칸이 비어 있을 때만)']
             ] },
