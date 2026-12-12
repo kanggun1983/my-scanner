@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V556">
+    <link rel="stylesheet" href="crm.css?v=V557">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -29027,10 +29027,28 @@ familyStr + `\n` +
             if (arPrefillVals.__usedTg) { const tg = document.getElementById('ar-tg-used'); const anyLeft = ['ar-up-model', 'ar-up-color', 'ar-up-serial', 'ar-up-buyer', 'ar-used'].some(id => (document.getElementById(id) || {}).value); if (tg && tg.checked && !anyLeft) { tg.checked = false; tg.dispatchEvent(new Event('change', { bubbles: true })); } }
             { const fe = document.getElementById('ar-fee'); if (fe && 'ar-fee' in arPrefillVals && !fe.value) fe.dataset.manual = ''; }   /* 📱 V211 고치던 개통 수수료를 비우면 다시 MNP 자동 */
             if (arPrefillVals.__items && arItemsBefore) { arItems = arItemsBefore; arItemsBefore = null; try { renderArItems(); } catch (e) { /* 무시 */ } }
+            [['__inst', 'ar-inst'], ['__term', 'ar-term'], ['__prev', 'ar-prev']].forEach(([k, id]) => { const o = arPrefillVals[k], el = document.getElementById(id); if (o && el && el.value === o.put) { el.value = o.prev; el.dispatchEvent(new Event('change', { bubbles: true })); } });   /* ✏️ V556 */
+            if (arPrefillVals.__sup) { const o = arPrefillVals.__sup, rb = document.querySelector(`input[name="ar-sup"][value="${o.prev}"]`); if (rb && arSupNow() === o.put) { rb.checked = true; rb.dispatchEvent(new Event('change', { bubbles: true })); } }
             [['__usimfee', 'ar-usimfee'], ['__usimnfc', 'ar-usimnfc']].forEach(([k, id]) => { const o = arPrefillVals[k], el = document.getElementById(id); if (o && el && el.value === o.put) el.value = o.prev; });   /* 💳 V516 '새로 남기기'로 바꾸면 원래대로 */
             if (arPrefillVals.__kline) { const kl = document.getElementById('ar-k-line'); if (kl && kl.dataset.auto === '0') { kl.dataset.auto = '1'; try { arSyncVis(); } catch (e) { /* 무시 */ } } }   /* 🔒 V547 '새로 남기기'면 다시 기본값 */
             arPrefillVals = {};
             if (arMgrPrefill) { const mg = document.getElementById('ar-manager'); if (mg && mg.value === arMgrPrefill.put) mg.value = arMgrPrefill.prev; arMgrPrefill = null; }
+        }
+        function arPrefillMoney(c) {   /* ✏️ V556 고객카드에 저장된 마지막 개통 금액 → 개통등록 칸 (빈 칸만) · 다 채웠으면 true (실납부금은 다시 자동 계산) */
+            const putM = (id, v) => { const el = document.getElementById(id), n = Number(v) || 0; if (el && n > 0 && !arNum(id)) { el.value = arWon(n); arPrefillVals[id] = el.value; } };
+            const putT = (id, v) => { const el = document.getElementById(id); if (el && v && !String(el.value || '').trim()) { el.value = String(v); arPrefillVals[id] = el.value; } };
+            const putSel = (id, v, key) => { const el = document.getElementById(id); if (el && v && el.value !== v && [...el.options].some(o => o.value === v)) { arPrefillVals[key] = { put: v, prev: el.value }; el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); } };
+            const wantPub = /공시/.test(String(c.discountType || '')), rb = document.querySelector(`input[name="ar-sup"][value="${wantPub ? '공시' : '선약'}"]`);
+            if (rb && !rb.checked && (wantPub || /선택약정/.test(String(c.discountType || '')))) { arPrefillVals.__sup = { put: rb.value, prev: arSupNow() }; rb.checked = true; rb.dispatchEvent(new Event('change', { bubbles: true })); }
+            if (c.contractTerm) putSel('ar-term', String(c.contractTerm), '__term');
+            putM('ar-price', c.devicePrice); putM('ar-pub', c.publicSupport); putM('ar-switch', c.switchSupport); putM('ar-dist', c.distSupport); putM('ar-tradein', c.tradeInDiscount); putM('ar-etcdisc', c.etcDiscount);
+            putT('ar-icardname', c.instCardName); putM('ar-icard', c.instCardDiscount); putM('ar-prepay', c.prepay); putM('ar-cash', c.cashPay); putM('ar-cardpay', c.cardPay); putM('ar-unpaid', c.unpaid);
+            if (c.prevCarrier) putSel('ar-prev', String(c.prevCarrier), '__prev');   /* 전통신사 (번호이동) */
+            if (c.discountCard || Number(c.discountCardAmt) > 0) { const tg = document.getElementById('ar-tg-comb'); if (tg && !tg.checked) { tg.checked = true; tg.dispatchEvent(new Event('change', { bubbles: true })); } }
+            putT('ar-card', c.discountCard); putM('ar-cardamt', c.discountCardAmt); putM('ar-cardreq', c.discountCardReq); putT('ar-subsidy', c.repSubsidy);   /* 💳 제휴카드 · 지원금(보고서용) */
+            const inst = String(c.installment || ''), im = inst.match(/(\d+)\s*개월/);
+            if (im) putSel('ar-inst', im[1] + '개월', '__inst'); else if (/완납|일시불/.test(inst) && Number(c.devicePrice) > 0) putSel('ar-inst', '일시불', '__inst');
+            return Number(c.devicePrice) > 0 && (!!im || /완납|일시불/.test(inst));
         }
         function arPrefillFrom(act) {
             if (act && act.staff) {   // 👤 V197: 고치는 개통의 개통자 그대로 (내 이름이 기본으로 들어가 있으면 바꿔 줌)
@@ -29100,7 +29118,8 @@ familyStr + `\n` +
                 arActPrefilled = eff;   // 먼저 (채우면서 생기는 change → 다시 여기로 들어와도 안 돌게)
                 ['ar-realpay', 'ar-targetreal'].forEach(id => { const f = document.getElementById(id); if (f) { f.dataset.manual = ''; f.value = ''; } });   // 💳 V347
                 if (eff !== 'new') arPrefillFrom(list.find(a => a.id === eff));
-                if (eff !== 'new' && arCust) { const last = custLastAct(arCust); if (last && last.id === eff) [['ar-realpay', arCust.realPay], ['ar-targetreal', arCust.targetRealPay]].forEach(([id, v]) => { const f = document.getElementById(id); if (f && Number(v) > 0) { f.value = arWon(Number(v)); f.dataset.manual = '1'; f.dataset.auto = ''; } }); }   // 💳 V347 예전 개통을 고칠 땐 고객카드 실납부금 그대로 (지우면 다시 자동)
+                const moneyBack = eff !== 'new' && arCust && (custLastAct(arCust) || {}).id === eff ? arPrefillMoney(arCust) : false;   /* ✏️ V556 마지막 개통을 고칠 땐 출고가 · 지원금 · 할부 · 약정도 그대로 (예전엔 빈칸 → 저장하면 할부가 '완납'으로 덮였음) */
+                if (eff !== 'new' && arCust && !moneyBack) { const last = custLastAct(arCust); if (last && last.id === eff) [['ar-realpay', arCust.realPay], ['ar-targetreal', arCust.targetRealPay]].forEach(([id, v]) => { const f = document.getElementById(id); if (f && Number(v) > 0) { f.value = arWon(Number(v)); f.dataset.manual = '1'; f.dataset.auto = ''; } }); }   // 💳 V347 예전 개통을 고칠 땐 고객카드 실납부금 그대로 (지우면 다시 자동)
                 arRecalc();
             }
         }
@@ -32270,7 +32289,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V556';
+        const APP_VER = 'V557';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -32278,6 +32297,9 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V557', d: '2026-12-12', items: [
+                ['✏️ 개통 고치기: 마지막 개통의 출고가 · 지원금 · 할부 개월 · 공시/선약 · 약정 · 전통신사 · 제휴카드 · 지원금(보고서용)을 그대로 불러와요 → 실납부금도 결합 할인까지 다시 계산 (예전엔 빈칸이라 그대로 저장하면 할부가 \'완납\'으로 바뀔 수 있었어요)'],
+            ] },
             { v: 'V556', d: '2026-12-12', items: [
                 ['✏️ 개통 고치기: 홈상품 탭에 저장한 내용(구분 · 상태 완료 · 거래처 · 개통일 · 상품 체크 · 유형)이 그대로 나와요 (예전엔 설치 완료한 홈상품은 빈 칸)'],
                 ['🤝 개통등록: 결합 이름(참 쉬운 가족 결합 · 투게더 등)이 있으면 결합 할인(월)을 자동으로 채워요 (고치기로 열면 0원이던 것 · 직접 적은 금액은 그대로)'],
