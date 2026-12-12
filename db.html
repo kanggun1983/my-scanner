@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V549">
+    <link rel="stylesheet" href="crm.css?v=V550">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -12146,7 +12146,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             if (/프리미엄가족|프리미엄결합/.test(t)) return { type: 'ktprem', keep: /유지/.test(t) };
             if (/우리가족무선/.test(t)) return { type: 'ktwoori' };
             const prem = /프리미엄요금할인/.test(t), sig = /시그니처가족|130가족/.test(t), sigOld = sig && /기존33|33,?000/.test(t);   // 🤝 V504 LG 프리미엄 요금할인 (85,000원 이상 · 월 5,250) · 시그니처(플러스플랜130) 가족할인 (자녀 회선 · 월 15,000)
-            if (/참쉬운/.test(t)) return { type: 'lgeasy', g: g(/\d+회선/), lines: Math.min(4, Math.max(1, num(/(\d+)회선/, 2))), prem, sig: sig && !sigOld, sigOld };
+            if (/참쉬운/.test(t)) return { type: 'lgeasy', g: g(/\d+회선/), lines: Math.min(4, Math.max(1, num(/(\d+)회선/, 2))), one: /1인지정\(다른/.test(t) ? 'other' : (/1인지정/.test(t) ? 'pick' : 'each'), oth: ((t.match(/다른가족([\d,+]+)/) || [])[1] || '').split('+').map(x => Number(x.replace(/,/g, '')) || 0).filter(n => n > 0).slice(0, 9), prem, sig: sig && !sigOld, sigOld };
             if (/투게더/.test(t)) return { type: 'lgtog', g: g(/\d~?\d?인/), ppl: Math.min(4, Math.max(2, num(/(\d)~?\d?인/, 2))), youth: /청소년/.test(t), prem, sig: sig && !sigOld, sigOld };
             if (prem || sig) return { type: 'lgprem', prem, sig: sig && !sigOld, sigOld };
             return null;
@@ -12159,7 +12159,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             if (p.type === 'ktprem') return `프리미엄 가족결합 (2번째 회선부터)${p.keep ? ' · 기존 할인유지' : ''}`;
             if (p.type === 'ktsingle') return `프리미엄 싱글결합${p.keep ? ' · 기존 할인유지' : ''}`;
             if (p.type === 'ktwoori') return '우리가족 무선결합';
-            if (p.type === 'lgeasy') return `참 쉬운 가족 결합 ${p.lines >= 4 ? '4회선 이상' : p.lines + '회선'}`;
+            if (p.type === 'lgeasy') return `참 쉬운 가족 결합 ${p.lines >= 4 ? '4회선 이상' : p.lines + '회선'}${p.one === 'pick' ? ' · 1인 지정(이 회선)' + (p.oth && p.oth.length ? ` · 다른 가족 ${p.oth.map(n => applyComma(String(n))).join('+')}` : '') : (p.one === 'other' ? ' · 1인 지정(다른 회선)' : '')}`;
             if (p.type === 'lgtog') return `U+투게더 ${p.ppl >= 4 ? '4~5인' : p.ppl + '인'}${p.youth ? ' + 청소년' : ''}`;
             return '';
         }
@@ -12188,7 +12188,19 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             }
             if (p.type === 'ktprem' || p.type === 'ktsingle') { const min = p.keep ? 65800 : 77000; return fee >= min ? { amt: r10(fee * 0.25), label: '프리미엄 25%' } : { amt: 0, label: '프리미엄', warn: `월정액 ${applyComma(String(min))}원 미만이라 KT 총액결합으로 바뀌어요 (KT 버튼 → 총액결합에 가족 요금 넣기)` }; }
             if (p.type === 'ktwoori') return { amt: fee < 29700 ? 1100 : (fee < 54890 ? 3300 : (fee < 73700 ? 5500 : (fee < 84700 ? 7700 : 11000))), label: '우리가족 무선' };
-            if (p.type === 'lgeasy') { if ((p.lines || 0) < 2) return { amt: 0, label: '참 쉬운 가족', warn: '휴대폰 1회선은 휴대폰 할인이 없어요' }; const i = fee >= 88000 ? 2 : (fee >= 69000 ? 1 : 0); return { amt: CMB_LG_EASY[Math.min(4, p.lines)][i], label: `참 쉬운 ${Math.min(4, p.lines) >= 4 ? '4회선+' : p.lines + '회선'}` }; }
+            if (p.type === 'lgeasy') {
+                if ((p.lines || 0) < 2) return { amt: 0, label: '참 쉬운 가족', warn: '휴대폰 1회선은 휴대폰 할인이 없어요' };
+                const tier = (f) => f >= 88000 ? 2 : (f >= 69000 ? 1 : 0), L = Math.min(4, p.lines), one = CMB_LG_EASY[L][tier(fee)], nm = `참 쉬운 ${L >= 4 ? '4회선+' : L + '회선'}`;
+                /* 🤝 V550 1인 지정 (LG 화면 '지정할인-대표'): 가족 회선마다 자기 요금 구간 할인을 더해 대표 1회선에 몰기 · 다른 회선 = 0
+                     (대표님 2회선 확인: 플러스플랜115 대표 4,400 + 다른 회선 2,200 = 6,600) · 다른 가족 월정액을 안 넣으면 가장 낮은 구간으로 */
+                if (p.one === 'other') return { amt: 0, label: `${nm} · 다른 회선 지정` };
+                if (p.one === 'pick') {
+                    const oth = (p.oth || []).slice(0, Math.max(1, (p.lines >= 4 ? 9 : p.lines - 1))), n = Math.max(p.lines >= 4 ? 3 : p.lines - 1, oth.length), R = CMB_LG_EASY[Math.min(4, n + 1)];
+                    let a = R[tier(fee)]; for (let k = 0; k < n; k++) a += R[oth[k] ? tier(oth[k]) : 0];
+                    return { amt: a, label: `${nm} · 이 회선 지정`, warn: oth.length < n ? '다른 가족 월정액을 넣으면 정확해요 (안 넣은 회선은 6.9만 미만 구간으로 계산)' : '' };
+                }
+                return { amt: one, label: nm };
+            }
             if (p.type === 'lgtog') { const ok = !String(plan || '').trim() || /시그니처|프리미어|플래티넘|5G\s*프리미엄|5G\s*스페셜|5G\s*스마트|플러스\s*플랜|데이터\s*플랜\s*MAX/i.test(String(plan)); return ok ? { amt: (p.ppl >= 4 ? 20000 : (p.ppl === 3 ? 14000 : 10000)) + (p.youth ? 10000 : 0), label: `투게더 ${p.ppl >= 4 ? '4~5인' : p.ppl + '인'}${p.youth ? ' + 청소년' : ''}` } : { amt: 0, label: 'U+투게더', warn: 'U+투게더 대상 요금제가 아니라 결합이 해지돼요' }; }
             return { amt: 0 };
         }
@@ -12211,14 +12223,14 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                         + (p.sum ? `<p class="text-[11.5px] text-sky-900">합계 ${applyComma(String(p.sum))}원 → 모바일 할인 총 ${applyComma(String(r.total || 0))}원 · 이 회선 <b>${applyComma(String(r.amt))}원</b></p>` : '');
                 }
             }
-            else if (carrier === 'LG U+') body = row('참 쉬운 가족 결합 회선', [[2, '2'], [3, '3'], [4, '4~10']].map(([n, l]) => B('lgeasy', 'lines', n, l, p.type === 'lgeasy' && p.lines === n)).join('')) + row('U+투게더', [[2, '2인'], [3, '3인'], [4, '4~5인']].map(([n, l]) => B('lgtog', 'ppl', n, l, p.type === 'lgtog' && p.ppl === n)).join('') + B('lgtog', 'youth', p.youth ? 0 : 1, '청소년 +1만 (26.12.1 전 가입만)', p.type === 'lgtog' && !!p.youth)) + row('요금', B(p.type && /^lg/.test(p.type) ? p.type : 'lgprem', 'prem', p.prem ? 0 : 1, '프리미엄 요금할인 5,250 (8.5만~)', !!p.prem)) + row('자녀', B(p.type && /^lg/.test(p.type) ? p.type : 'lgprem', 'sig', p.sig ? 0 : 1, '130 가족할인 15,000 (자녀 회선)', !!p.sig) + B(p.type && /^lg/.test(p.type) ? p.type : 'lgprem', 'sigOld', p.sigOld ? 0 : 1, '기존 가입 33,000 (부모 회선)', !!p.sigOld)) + (p.sig || p.sigOld ? '<p class="text-[11px] text-gray-500">부모가 130 요금제(플러스플랜130 · 구 5G 시그니처) + 법정대리인 등록 · 만 18세 이하 자녀(월정액 33,000원 이상) · 만 20세까지 · 신규는 자녀 회선 15,000 · 축소 전 가입자는 부모 회선 33,000 그대로</p>' : '') + (p.type === 'lgtog' ? '<p class="text-[11px] text-gray-500">청소년 할인(만 18세 이하 월 10,000원 · 만 20세까지)은 <b>2026.12.1부터 신규 가입 종료</b> · 그 전에 받던 고객만 유지</p>' : '');
+            else if (carrier === 'LG U+') body = row('참 쉬운 가족 결합 회선', [[2, '2'], [3, '3'], [4, '4~10']].map(([n, l]) => B('lgeasy', 'lines', n, l, p.type === 'lgeasy' && p.lines === n)).join('')) + row('할인 받는 회선', [['each', '각 회선'], ['pick', '1인 지정 (이 회선)'], ['other', '1인 지정 (다른 회선)']].map(([k, l]) => B('lgeasy', 'one', k, l, p.type === 'lgeasy' && (p.one || 'each') === k)).join('')) + (p.type === 'lgeasy' && p.one === 'pick' ? `<div class="flex flex-wrap gap-1 items-center"><span class="text-[11.5px] font-bold text-gray-700 mr-0.5">다른 가족 월정액</span><input type="text" inputmode="text" data-cmb-in="lgoth" data-cmb-src="${src}" class="h-8 w-full px-2 rounded-lg border border-gray-300 text-[12.5px]" placeholder="예) 55000+69000 (이 회선 빼고)" value="${(p.oth || []).map(n => applyComma(String(n))).join('+')}"></div>` : '') + row('U+투게더', [[2, '2인'], [3, '3인'], [4, '4~5인']].map(([n, l]) => B('lgtog', 'ppl', n, l, p.type === 'lgtog' && p.ppl === n)).join('') + B('lgtog', 'youth', p.youth ? 0 : 1, '청소년 +1만 (26.12.1 전 가입만)', p.type === 'lgtog' && !!p.youth)) + row('요금', B(p.type && /^lg/.test(p.type) ? p.type : 'lgprem', 'prem', p.prem ? 0 : 1, '프리미엄 요금할인 5,250 (8.5만~)', !!p.prem)) + row('자녀', B(p.type && /^lg/.test(p.type) ? p.type : 'lgprem', 'sig', p.sig ? 0 : 1, '130 가족할인 15,000 (자녀 회선)', !!p.sig) + B(p.type && /^lg/.test(p.type) ? p.type : 'lgprem', 'sigOld', p.sigOld ? 0 : 1, '기존 가입 33,000 (부모 회선)', !!p.sigOld)) + (p.sig || p.sigOld ? '<p class="text-[11px] text-gray-500">부모가 130 요금제(플러스플랜130 · 구 5G 시그니처) + 법정대리인 등록 · 만 18세 이하 자녀(월정액 33,000원 이상) · 만 20세까지 · 신규는 자녀 회선 15,000 · 축소 전 가입자는 부모 회선 33,000 그대로</p>' : '') + (p.type === 'lgtog' ? '<p class="text-[11px] text-gray-500">청소년 할인(만 18세 이하 월 10,000원 · 만 20세까지)은 <b>2026.12.1부터 신규 가입 종료</b> · 그 전에 받던 고객만 유지</p>' : '');
             if (!body) return `<div data-cmb-box="${src}" class="hidden col-span-2"></div>`;
             return `<div data-cmb-box="${src}" class="col-span-2 rounded-xl border border-sky-100 bg-sky-50/50 px-2.5 py-2 space-y-1.5"><p class="text-[11.5px] font-bold text-sky-900">${escapeHtml(carrier)} 결합 <span class="font-normal text-gray-600">(고르면 결합 이름 · 할인 자동 · 요금제를 바꾸면 다시 계산)</span></p>${body}</div>`;
         }
         function cmbPick(el, text, fee, plan) {   // 누른 버튼 → { name, amt, warn }
             const type = el.dataset.cmb, k = el.dataset.cmbK, v = el.dataset.cmbV, cur = cmbParse(text);
             const p = cur && cur.type === type ? { ...cur } : { type, lines: 2, net: 'none', ppl: 2, sum: 0, split: 'contrib', slim: false, term: 3, prem: !!(cur && cur.prem && /^lg/.test(type)), sig: !!(cur && cur.sig && /^lg/.test(type)), sigOld: !!(cur && cur.sigOld && /^lg/.test(type)) };   // LG 종류를 바꿔도 프리미엄 요금할인 · 시그니처 가족할인은 그대로
-            if (k) p[k] = k === 'net' || k === 'split' ? v : (k === 'slim' || k === 'keep' || k === 'youth' || k === 'prem' || k === 'sig' || k === 'sigOld' ? v === '1' : Number(v));
+            if (k) p[k] = k === 'net' || k === 'split' || k === 'one' ? v : (k === 'slim' || k === 'keep' || k === 'youth' || k === 'prem' || k === 'sig' || k === 'sigOld' ? v === '1' : Number(v));
             if (k === 'sig' && p.sig) p.sigOld = false; if (k === 'sigOld' && p.sigOld) p.sig = false;   // 신규 15,000 · 기존 33,000 중 하나
             if (p.type === 'lgprem' && !p.prem && !p.sig && !p.sigOld) return { name: '', amt: 0, warn: '' };   // 요금할인만 있다가 다 끄면 비움
             const r = cmbAmt(p, fee, plan), yEnd = k === 'youth' && p.youth && getTodayStr() >= '2026-12-01' ? 'U+투게더 청소년 할인은 2026.12.1부터 신규 가입이 끝났어요 (그 전에 받던 고객만 유지)' : '';   // 🤝 V504
@@ -12248,6 +12260,14 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             return null;
         }
         function cmbCtxFee(src) { try { const C = cmbCtx(src); return C ? C.fee : 0; } catch (e) { return 0; } }
+        document.addEventListener('change', (e) => {   // 🤝 V550 LG 참 쉬운 1인 지정: 다른 가족 월정액 칸
+            const el = e.target.closest && e.target.closest('[data-cmb-in="lgoth"]'); if (!el) return;
+            const C = cmbCtx(el.dataset.cmbSrc); if (!C) return;
+            const p = { ...(cmbParse(C.text) || { type: 'lgeasy', lines: 2 }), type: 'lgeasy', one: 'pick' };
+            p.oth = String(el.value || '').split(/[+\s/]+/).map(x => Number(x.replace(/[^\d]/g, '')) || 0).filter(n => n > 0).slice(0, 9);
+            if (p.oth.length >= 1) p.lines = Math.min(4, Math.max(p.lines || 2, p.oth.length + 1));
+            const r = cmbAmt(p, C.fee, C.plan); if (r.warn) stockToast('⚠ ' + r.warn); C.set(cmbName(p), r.amt);
+        });
         document.addEventListener('change', (e) => {   // 🤝 V503 총액결합 가족 월정액 칸: '37000+45000' → 합계 · 회선 수
             const el = e.target.closest && e.target.closest('[data-cmb-in="sum"]'); if (!el) return;
             const C = cmbCtx(el.dataset.cmbSrc); if (!C) return;
@@ -32221,7 +32241,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V549';
+        const APP_VER = 'V550';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -32229,6 +32249,9 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V550', d: '2026-12-12', items: [
+                ['🤝 LG 참 쉬운 가족 결합: \'할인 받는 회선\' 새로 · 각 회선 / 1인 지정 (이 회선) / 1인 지정 (다른 회선 = 0원)', '1인 지정(대표): 가족 회선마다 요금 구간 할인을 더해 한 회선에 (예: 2회선 115요금 4,400 + 가족 2,200 = 6,600) · \'다른 가족 월정액\' 칸에 넣으면 정확 · 안내서 · 개통등록 · 고객카드 수정 다 같이']
+            ] },
             { v: 'V549', d: '2026-12-11', items: [
                 ['🍌 AI로 만들기 (자동 문자 · 홍보 · 생일 사진): \'복사 + 구글 플로우 열기\' 새로 · 나노바나나로 무료 (구글 계정) · 만든 사진 저장 → [만든 사진 가져오기]']
             ] },
