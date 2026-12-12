@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V555">
+    <link rel="stylesheet" href="crm.css?v=V556">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -11653,7 +11653,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                 if (x.dataset.paction === 'actsettle') return openActSettle(cid, aid);
                 if (x.dataset.paction === 'actview') return openActView(cid, aid);   // 📜 V285
                 if (x.dataset.paction === 'actundoedit') { if (!can('cancelAct')) return noPerm('개통 고치기 되돌리기'); return undoActEdit(cid, aid); }   // ↩ V304
-                if (x.dataset.paction === 'actedit') { const cc = customerDB.find(y => y.id === cid), aa = cc && actsOf(cc).find(y => y.id === aid); if (!cc || !aa) return; if (!(await lockGate(cc, '개통 고치기'))) return; try { if (profileModal.style.display && profileModal.style.display !== 'none') closeProfileCard(); } catch (err) { /* 없음 */ } openActReg(cc, 'mobile'); setTimeout(() => arGoAct(aid, aa.date), 150); return; }   // ✏️ V298 그 개통을 불러와서 고치기
+                if (x.dataset.paction === 'actedit') { const cc = customerDB.find(y => y.id === cid), aa = cc && actsOf(cc).find(y => y.id === aid); if (!cc || !aa) return; if (!(await lockGate(cc, '개통 고치기'))) return; try { if (profileModal.style.display && profileModal.style.display !== 'none') closeProfileCard(); } catch (err) { /* 없음 */ } if (aa.kind === '유선') { openActReg(cc, 'home', { edit: true }); return; } openActReg(cc, 'mobile', { edit: true }); setTimeout(() => arGoAct(aid, aa.date), 150); return; }   // ✏️ V298 그 개통을 불러와서 고치기
                 if (x.dataset.paction === 'actundocard') { if (!can('cancelAct')) return noPerm('개통 취소 · 되살리기'); return undoActCard(cid, aid, false); } if (x.dataset.paction === 'actredocard') { if (!can('cancelAct')) return noPerm('개통 취소 · 되살리기'); return redoActCard(cid, aid); }   // 🛠 V381   // ↩ V284
                 if (!can('cancelAct')) return noPerm('개통 취소 · 되살리기');   // 🎖 V247
                 if (c && !(await lockGate(c, x.dataset.paction === 'actcancel' ? '개통 취소' : '개통 되살리기'))) return;
@@ -11757,11 +11757,11 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
         const hasMobileInfo = (c) => [c.device, c.plan, c.fee, c.activationDate, c.installment, c.usage].some(v => v && String(v).trim() && String(v).trim() !== '-');
         // 📺 V351 TV 추가 단말: 따로 칸 없이 tvProd에 '주 TV (추가 단말)'로 저장 (개통보고 TV(부)와 같은 모양 · 유선계산기가 '추가'를 보고 TV 2대로 계산)
         function tvSplit(v) {
-            const str = String(v || '').trim(), m = str.match(/^(.*?)\s*\(추가\s*([^()]*)\)\s*$/);
+            const str = String(v || '').trim(), m = str.match(/^(.*?)\s*\(추가\s*((?:[^()]|\([^()]*\))*)\)\s*$/);   /* 📺 V556 추가 TV 이름에 괄호가 있어도 ('기본형 TV (222ch)') */
             return m ? { main: m[1].trim(), extra: m[2].trim() || '1대' } : { main: str, extra: '' };
         }
         function tvJoin(main, extra) {
-            const a = String(main || '').trim(), x = String(extra || '').trim().replace(/^\(?추가\s*/, '').replace(/\)$/, '');
+            const a = String(main || '').trim(), r0 = String(extra || '').trim(), x = /^\(추가/.test(r0) ? r0.replace(/^\(추가\s*/, '').replace(/\)$/, '') : r0.replace(/^추가\s*/, '');   /* 📺 V556 '(222ch)'의 ')'는 지우지 않게 */
             return x ? `${a || 'TV'} (추가 ${x})` : a;
         }
         const hasWiredInfo = (c) => [c.internetProd, c.tvProd, c.wiredFee, c.wiredDate].some(v => v && String(v).trim() && String(v).trim() !== '-' && !String(v).includes('해당없음'));
@@ -22997,8 +22997,9 @@ familyStr + `\n` +
             });
         }
 
+        let arEditing = false;   /* ✏️ V556 고치기로 연 개통등록 (홈상품 탭도 저장된 내용으로) */
         function openActReg(c, mode, opts = {}) {
-            arHomeDone = !!opts.homeDone; clearTimeout(arDraftT);
+            arHomeDone = !!opts.homeDone; arEditing = !!opts.edit; clearTimeout(arDraftT);
             arItems = []; arPickerOpen = false; arPresetEdit = false; arDealer = null; arPlanSrc = 'auto'; arUsimTouched = false; arAutoOff = new Set();
             arStockHit = null; arStockAddMiss = false; arStockAuto = { model: '', color: '' }; arStockPickOpen = false; arStockPickAll = false;   // 📦 재고 (V189)
             arCust = c || null;
@@ -23435,21 +23436,21 @@ familyStr + `\n` +
                     ${driveOn ? `<label data-tg="ar-tg-file" class="hidden block"><span class="block text-xs font-bold text-gray-600 mb-1">☁️ 서류 첨부 <span class="font-normal text-gray-500">(저장할 때 구글 드라이브로 올라가요)</span></span><input type="file" id="ar-files" multiple accept="image/*,application/pdf" class="w-full text-sm text-gray-700 file:mr-2 file:h-10 file:px-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:text-indigo-700 file:font-bold"></label>` : ''}`,
                     arTogs([['ar-tg-acc', '🌸 악세 예약', accOpen], ['ar-missing', '미비서류', false], ...(driveOn ? [['ar-tg-file', '☁️ 서류 첨부', false]] : [])]));
             } else {
-                const hp = c.wiredStatus && c.wiredStatus !== '완료' ? c : null;   // 🏠 V422 신청 · 예약만 해 둔 홈상품 → 그 내용 그대로 이어서
+                const hp = c.wiredStatus && (c.wiredStatus !== '완료' || arEditing) ? c : null, hpDone = !!hp && hp.wiredStatus === '완료';   // 🏠 V422 신청 · 예약만 해 둔 홈상품 → 그 내용 그대로 이어서 · ✏️ V556 고치기로 열면 설치 완료한 것도
                 html += (arHomeDone ? `<p class="rounded-xl border border-teal-300 bg-teal-50 px-3 py-2.5 text-[13px] font-bold text-teal-900">🏠 설치가 끝났으면 <u>개통일(설치한 날)</u>을 넣고 저장하세요 · 위약금 · 약정 만료일이 이 날짜로 계산돼요</p>` : '') + arSec('가입정보', `<div class="grid grid-cols-2 gap-2">
                     ${arSel('hr-kind', '구분', ['단품판매', '결합판매', '동시판매'], (hp && hp.wiredKind) || '단품판매', { req: true })}
                     ${arSel('hr-status', '상태', ['예약', '신청', '완료'], arHomeDone ? '완료' : ((hp && hp.wiredStatus) || '신청'), { req: true })}
                     ${arIn('hr-store', '거래처', (hp && hp.wiredOpenStore) || '', { list: 'arStores', req: true })}
                     ${arIn('hr-manager', '개통직원', (hp && hp.wiredRepManager) || getStaffName() || '')}
                     ${arIn('hr-apply', '신청일', (hp && /^\d{4}-\d{2}-\d{2}$/.test(String(hp.wiredApplyDate || ''))) ? hp.wiredApplyDate : today, { type: 'date', req: true })}
-                    ${arIn('hr-date', '개통일 (완료 시)', '', { type: 'date' })}
+                    ${arIn('hr-date', '개통일 (완료 시)', hpDone && /^\d{4}-\d{2}-\d{2}$/.test(String(hp.wiredDate || '')) ? hp.wiredDate : '', { type: 'date' })}
                     ${arIn('hr-name', '고객명', c.name || '', { req: true })}
                     ${arIn('hr-phone', '연락처', c.phone || '', { req: true, type: 'tel', ph: '010-0000-0000' })}
                     ${arIn('hr-addr', '주소', c.repAddress || c.address || '', { span: true })}
                     ${arIn('ar-jumin', '주민번호 (앞 7자리만 저장)', c.repJumin || '', { ph: '900101-1', span: true })}
                     </div>${legalHtml}`);
-                html += arSec('상품선택', `<div class="grid grid-cols-3 gap-1.5">${AR_HOME_ITEMS.map(it => `<label class="h-11 rounded-xl border border-gray-300 flex items-center justify-center gap-1 text-[13px] font-bold cursor-pointer has-[:checked]:border-teal-600 has-[:checked]:bg-teal-50 has-[:checked]:text-teal-800"><input type="checkbox" name="hr-item" value="${it}" ${hp && Array.isArray(hp.wiredItems) && hp.wiredItems.includes(it) ? 'checked' : ''} class="accent-teal-600">${it}</label>`).join('')}</div>
-                    <div class="grid grid-cols-2 gap-2">${arSel('hr-type', '유형', ['신규3년', '재약정3년', '약정갱신3년', '원스탑3년'], (hp && ['신규3년', '재약정3년', '약정갱신3년', '원스탑3년'].includes(hp.wiredApplyType)) ? hp.wiredApplyType : '신규3년')}${arIn('hr-prevcar', '기존 통신사 (원스탑일 때)', '', { ph: '예) SK · KT · LG' })}
+                html += arSec('상품선택', `<div class="grid grid-cols-3 gap-1.5">${AR_HOME_ITEMS.map(it => `<label class="h-11 rounded-xl border border-gray-300 flex items-center justify-center gap-1 text-[13px] font-bold cursor-pointer has-[:checked]:border-teal-600 has-[:checked]:bg-teal-50 has-[:checked]:text-teal-800"><input type="checkbox" name="hr-item" value="${it}" ${hp && (Array.isArray(hp.wiredItems) && hp.wiredItems.length ? hp.wiredItems : [hp.internetProd ? '인터넷' : '', hp.tvProd ? 'TV' : ''].filter(Boolean)).includes(it) ? 'checked' : ''} class="accent-teal-600">${it}</label>`).join('')}</div>
+                    <div class="grid grid-cols-2 gap-2">${arSel('hr-type', '유형', ['신규3년', '재약정3년', '약정갱신3년', '원스탑3년'], (hp && ['신규3년', '재약정3년', '약정갱신3년', '원스탑3년'].includes(hp.wiredApplyType)) ? hp.wiredApplyType : (hpDone && ['신규', '재약정', '약정갱신', '원스탑'].includes(hp.wiredType) ? hp.wiredType + '3년' : '신규3년'))}${arIn('hr-prevcar', '기존 통신사 (원스탑일 때)', hpDone ? (hp.wiredPrevCar || '') : '', { ph: '예) SK · KT · LG' })}
                     <p id="hr-type-hint" class="col-span-2 -mt-1 text-[11px] font-bold text-teal-800"></p>
                     ${arIn('hr-internet', '요금제 (인터넷)', c.internetProd || '', { ph: '예) 와이파이기본_기가 안심 1G' })}${arIn('hr-wifi', '상품 (와이파이 등)', '', { ph: '예) wifi(무료)' })}
                     ${arIn('hr-tv', 'TV (주)', hp ? tvSplit(c.tvProd).main : (c.tvProd || ''), { ph: '예) 프리미엄 방송패스' })}${arIn('hr-stb', '셋탑 (주)', c.wiredStb || '', { ph: '예) UHD4' })}
@@ -23494,6 +23495,7 @@ familyStr + `\n` +
             body.querySelectorAll('input, select').forEach(el => el.addEventListener('change', arRecalc));
             body.addEventListener('input', (e) => {
                 if (e.target.id === 'ar-fee') { e.target.dataset.manual = '1'; e.target.dataset.auto = ''; }
+                if (e.target.id === 'ar-combdisc' && e.isTrusted) e.target.dataset.manual = String(e.target.value).trim() ? '1' : '';   // 🤝 V556 직접 적은 결합 할인은 그대로 (비우면 다시 자동)
                 if (e.target.id === 'ar-realpay' || e.target.id === 'ar-targetreal') { e.target.dataset.manual = String(e.target.value).trim() ? '1' : ''; e.target.dataset.auto = ''; }   // 💳 V341 비우면 다시 자동   // 📱 V211 손으로 고친 수수료는 그대로
                 if (e.target.id === 'ar-card' || e.target.id === 'ar-icardname') { clearTimeout(arRecalc.t); arRecalc.t = setTimeout(arRecalc, 250); }   // 💳 카드를 적는 대로 카드 유치 줄
             }, true);
@@ -23723,8 +23725,14 @@ familyStr + `\n` +
             const vat = Math.round(settle / 11);
             return { settle, margin, vat, real: margin - vat };
         }
+        function arCombAuto() {   /* 🤝 V556 개통등록: 결합 이름(참 쉬운 · 투게더 · 총액 등)이 있으면 결합 할인(월)을 규칙대로 채움 (고치기로 열었을 때 0원이던 것 · 손으로 적은 금액은 그대로) */
+            const de = document.getElementById('ar-combdisc'); if (!de || de.dataset.manual === '1') return;
+            const cp = String(arVal('ar-comb')).split('/').map(x => cmbParse(x.trim())).find(Boolean); if (!cp || cp.g || (cp.type === 'kttotal' && !(cp.sum > 0))) return;
+            const fee = arNum('ar-planfee'); if (!(fee > 0)) return;
+            const a = cmbAmt(cp, fee, arVal('ar-plan')).amt, v = a ? applyComma(String(a)) : ''; if (de.value !== v) de.value = v;
+        }
         function arRecalc() {
-            if (arMode === 'mobile') { try { arFeeAuto(); arDealerAutoItems(); arAutoPlan(); } catch (e) { console.warn(e); } try { arRealAuto(); } catch (e) { console.warn(e); } }   // 🏢📱 V211 · 💳 V341
+            if (arMode === 'mobile') { try { arFeeAuto(); arDealerAutoItems(); arAutoPlan(); } catch (e) { console.warn(e); } try { arCombAuto(); } catch (e) { console.warn(e); } try { arRealAuto(); } catch (e) { console.warn(e); } }   // 🏢📱 V211 · 💳 V341
             const r = arCalc();
             const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = arWon(v); };
             if (arMode === 'mobile') {
@@ -26999,7 +27007,14 @@ familyStr + `\n` +
             <div id="gdFoot" class="flex-shrink-0 bg-white border-t border-gray-200 px-3 pt-2.5" style="padding-bottom: max(10px, env(safe-area-inset-bottom));"></div>`;
         document.body.appendChild(gdEl);
         const gdInner = gdEl.querySelector('#gdInner'), gdFoot = gdEl.querySelector('#gdFoot');
-        function gdOpen(stage) { gdStage = stage; gdEl.style.display = 'flex'; if (!gdPushed) { pushAppState({ guide: true }); gdPushed = true; } gdRender(); }
+        function gdwRefreshDisc(g) {   /* 🔁 V556 고치러 연 유선 안내서: 결합할인을 지금 요금표로 다시 (계산기를 고친 뒤 예전 금액이 남던 것 · 바뀌면 알려 줘요) */
+            try { const w = g && g.kind === 'wired' && g.w; if (!w || !w.bundleId || !window.WiredCalc || !window.WiredCalc.bundleDiscounts) return; const L = gdwLists(g); if (!L) return;
+                const it = L.ints.find(x => x.id === w.intId), tv = L.tvs.find(x => x.id === w.tvId), bd = L.bundles.find(x => x.id === w.bundleId); if (!it || !bd) return;
+                const D = window.WiredCalc.bundleDiscounts(bd, it), nw = (D.wire || 0) + (tv && tv.id !== 'none' ? (bd.tvBundleDisc || 0) : 0), old = gdNum(w.wireDisc);
+                if (nw !== old) { w.wireDisc = nw; gdDirty = true; setTimeout(() => stockToast(`🔁 결합할인을 새 요금표로 고쳤어요 (${arWon(old)} → ${arWon(nw)}원)`), 300); }
+            } catch (e) { console.warn(e); }
+        }
+        function gdOpen(stage) { gdStage = stage; if (stage === 'edit') gdwRefreshDisc(gd); gdEl.style.display = 'flex'; if (!gdPushed) { pushAppState({ guide: true }); gdPushed = true; } gdRender(); }
         function gdClose(fromPop = false) {
             if (gdEl.style.display !== 'flex') return;
             gdEl.style.display = 'none'; gd = null; gdStage = ''; gdPad = null; gdDirty = false;
@@ -29213,7 +29228,7 @@ familyStr + `\n` +
             if (x.dataset.paction === 'actsettle') return openActSettle(cid, aid);
                 if (x.dataset.paction === 'actview') return openActView(cid, aid);   // 📜 V285
                 if (x.dataset.paction === 'actundoedit') { if (!can('cancelAct')) return noPerm('개통 고치기 되돌리기'); return undoActEdit(cid, aid); }   // ↩ V304
-                if (x.dataset.paction === 'actedit') { const cc = customerDB.find(y => y.id === cid), aa = cc && actsOf(cc).find(y => y.id === aid); if (!cc || !aa) return; if (!(await lockGate(cc, '개통 고치기'))) return; try { if (profileModal.style.display && profileModal.style.display !== 'none') closeProfileCard(); } catch (err) { /* 없음 */ } openActReg(cc, 'mobile'); setTimeout(() => arGoAct(aid, aa.date), 150); return; }   // ✏️ V298 그 개통을 불러와서 고치기
+                if (x.dataset.paction === 'actedit') { const cc = customerDB.find(y => y.id === cid), aa = cc && actsOf(cc).find(y => y.id === aid); if (!cc || !aa) return; if (!(await lockGate(cc, '개통 고치기'))) return; try { if (profileModal.style.display && profileModal.style.display !== 'none') closeProfileCard(); } catch (err) { /* 없음 */ } if (aa.kind === '유선') { openActReg(cc, 'home', { edit: true }); return; } openActReg(cc, 'mobile', { edit: true }); setTimeout(() => arGoAct(aid, aa.date), 150); return; }   // ✏️ V298 그 개통을 불러와서 고치기
                 if (x.dataset.paction === 'actundocard') { if (!can('cancelAct')) return noPerm('개통 취소 · 되살리기'); return undoActCard(cid, aid, false); } if (x.dataset.paction === 'actredocard') { if (!can('cancelAct')) return noPerm('개통 취소 · 되살리기'); return redoActCard(cid, aid); }   // 🛠 V381   // ↩ V284
             if (!can('cancelAct')) return noPerm('개통 취소 · 되살리기');   // 🎖 V247
             if (c && !(await lockGate(c, x.dataset.paction === 'actcancel' ? '개통 취소' : '개통 되살리기'))) return;
@@ -29233,7 +29248,7 @@ familyStr + `\n` +
             if (!b || !currentProfileId) return;
             const c = customerDB.find(x => x.id === currentProfileId);
             closeProfileCard();
-            if (b.dataset.paction === 'actregedit') { setTimeout(() => { openActReg(c, 'mobile'); setTimeout(() => arGoAct(b.dataset.aid, b.dataset.date), 150); }, 0); return; }   // ✏️ V299
+            if (b.dataset.paction === 'actregedit') { setTimeout(() => { openActReg(c, 'mobile', { edit: true }); setTimeout(() => arGoAct(b.dataset.aid, b.dataset.date), 150); }, 0); return; }   // ✏️ V299
             setTimeout(() => openActReg(c, 'mobile'), 0);
         });
 
@@ -31041,7 +31056,7 @@ familyStr + `\n` +
             if (!b) return;
             e.preventDefault(); e.stopImmediatePropagation(); e.stopPropagation();
             const c = b.id === 'newReportBtn' ? null : (customerDB.find(x => x.id === currentDetailId) || trashDB.find(x => x.id === currentDetailId) || null);
-            if (b.id === 'openReportBtn' && b.dataset.editAct && c) { const [aid, date] = b.dataset.editAct.split('|'); openActReg(c, 'mobile'); setTimeout(() => arGoAct(aid, date), 150); return; }   // ✏️ V299 최근 개통 고치기
+            if (b.id === 'openReportBtn' && b.dataset.editAct && c) { const [aid, date] = b.dataset.editAct.split('|'); openActReg(c, 'mobile', { edit: true }); setTimeout(() => arGoAct(aid, date), 150); return; }   // ✏️ V299 최근 개통 고치기
             openActReg(c, AR_REDIRECT[b.id]);
         }, true);
     
@@ -32255,7 +32270,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V555';
+        const APP_VER = 'V556';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -32263,6 +32278,11 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V556', d: '2026-12-12', items: [
+                ['✏️ 개통 고치기: 홈상품 탭에 저장한 내용(구분 · 상태 완료 · 거래처 · 개통일 · 상품 체크 · 유형)이 그대로 나와요 (예전엔 설치 완료한 홈상품은 빈 칸)'],
+                ['🤝 개통등록: 결합 이름(참 쉬운 가족 결합 · 투게더 등)이 있으면 결합 할인(월)을 자동으로 채워요 (고치기로 열면 0원이던 것 · 직접 적은 금액은 그대로)'],
+                ['🔁 인터넷 · TV 안내서를 고치러 열면 결합할인을 새 요금표로 다시 계산해요 (바뀌면 알려 줘요)'],
+            ] },
             { v: 'V555', d: '2026-12-12', items: [
                 ['📱 고객 목록: 인터넷 + TV 이름이 길면 화면이 옆으로 밀려 잘리던 것 고침 (넘치는 글자는 … 로 · 전체는 고객카드에서)'],
                 ['📺 LG 참 쉬운 가족결합: TV도 있으면 인터넷 요금에서 5,500원 더 할인 (LG 청약 안내서와 같게) — 예전에 저장한 고객카드 유선 월요금은 유선 안내를 다시 저장하면 바뀌어요'],
