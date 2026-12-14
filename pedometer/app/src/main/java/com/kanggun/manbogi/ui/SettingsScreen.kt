@@ -31,6 +31,8 @@ fun SettingsScreen(
     onChange: ((UserSettings) -> UserSettings) -> Unit,
     onOpenPrivacy: () -> Unit,
     onOpenAppSettings: () -> Unit,
+    showAdPrivacy: Boolean = false,
+    onOpenAdPrivacy: () -> Unit = {},
 ) {
     Column(
         Modifier
@@ -132,11 +134,19 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 shape = RoundedCornerShape(16.dp),
             ) { Text("개인정보처리방침", style = MaterialTheme.typography.labelLarge) }
+            if (showAdPrivacy) {
+                OutlinedButton(
+                    onClick = onOpenAdPrivacy,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                    shape = RoundedCornerShape(16.dp),
+                ) { Text("광고 개인정보 설정", style = MaterialTheme.typography.labelLarge) }
+            }
             Text(
                 "버전 $versionName",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        com.kanggun.manbogi.Ads.Banner()
     }
 }

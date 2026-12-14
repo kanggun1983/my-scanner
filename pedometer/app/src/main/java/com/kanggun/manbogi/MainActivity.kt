@@ -51,6 +51,8 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        Ads.start(this)
+
         val hasSensor = StepService.hasStepSensor(this)
         val versionName = runCatching {
             packageManager.getPackageInfo(packageName, 0).versionName
@@ -60,6 +62,7 @@ class MainActivity : ComponentActivity() {
             val settings by StepStore.settings.collectAsStateWithLifecycle()
             val history by StepStore.history.collectAsStateWithLifecycle()
             val today by StepStore.today.collectAsStateWithLifecycle()
+            val adPrivacy by Ads.privacyOptionsRequired.collectAsStateWithLifecycle()
             val status = when {
                 !hasSensor -> StepStatus.NO_SENSOR
                 !hasPermission -> StepStatus.NEED_PERMISSION
@@ -90,6 +93,8 @@ class MainActivity : ComponentActivity() {
                         openUrl(PRIVACY_URL)
                     },
                     onOpenAppSettings = { openAppSettings() },
+                    showAdPrivacy = adPrivacy,
+                    onOpenAdPrivacy = { Ads.showPrivacyOptions(this) },
                 )
             }
         }

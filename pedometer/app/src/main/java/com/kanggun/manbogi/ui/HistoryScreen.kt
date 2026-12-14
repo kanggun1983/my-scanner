@@ -88,6 +88,7 @@ fun HistoryScreen(today: LocalDate, history: Map<LocalDate, Int>, goal: Int) {
                 HorizontalDivider()
             }
         }
+        item { com.kanggun.manbogi.Ads.Banner() }
     }
 }
 

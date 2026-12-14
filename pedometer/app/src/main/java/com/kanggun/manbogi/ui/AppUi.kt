@@ -53,6 +53,8 @@ fun ManbogiApp(
     onChangeSettings: ((UserSettings) -> UserSettings) -> Unit,
     onOpenPrivacy: () -> Unit,
     onOpenAppSettings: () -> Unit,
+    showAdPrivacy: Boolean = false,
+    onOpenAdPrivacy: () -> Unit = {},
 ) {
     if (!settings.onboarded) {
         Scaffold { pad -> Onboarding(Modifier.padding(pad), onStart) }
@@ -91,6 +93,8 @@ fun ManbogiApp(
                     onChange = onChangeSettings,
                     onOpenPrivacy = onOpenPrivacy,
                     onOpenAppSettings = onOpenAppSettings,
+                    showAdPrivacy = showAdPrivacy,
+                    onOpenAdPrivacy = onOpenAdPrivacy,
                 )
             }
         }
@@ -124,7 +128,7 @@ private fun Onboarding(modifier: Modifier, onStart: () -> Unit) {
             Text("✔ 큰 글씨로 한눈에", style = MaterialTheme.typography.titleMedium)
             Text("✔ 걸음 수를 소리로 읽어 드려요", style = MaterialTheme.typography.titleMedium)
             Text("✔ 기록은 휴대폰 안에만 저장", style = MaterialTheme.typography.titleMedium)
-            Text("✔ 회원가입·광고 없음", style = MaterialTheme.typography.titleMedium)
+            Text("✔ 회원가입 없이 바로 사용", style = MaterialTheme.typography.titleMedium)
         }
         Text(
             "다음 화면에서 '신체 활동'과 '알림'을 허용해 주세요.\n그래야 걸음을 셀 수 있어요.",

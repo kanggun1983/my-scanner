@@ -15,6 +15,13 @@ val keystoreProps = Properties().apply {
 fun signingValue(key: String, env: String): String? =
     keystoreProps.getProperty(key) ?: System.getenv(env)
 
+// AdMob: gradle.properties의 ADMOB_APP_ID / ADMOB_BANNER_ID에 '만보기용' ID를 넣으면 실제 광고가 나옵니다.
+// 비어 있으면 앱은 광고 없이 동작합니다 (디버그 빌드는 항상 구글 테스트 광고).
+val admobAppId = (findProperty("ADMOB_APP_ID") as String?).orEmpty()
+val admobBannerId = (findProperty("ADMOB_BANNER_ID") as String?).orEmpty()
+val testAppId = "ca-app-pub-3940256099942544~3347511713"
+val testBannerId = "ca-app-pub-3940256099942544/9214589741"
+
 android {
     namespace = "com.kanggun.manbogi"
     compileSdk = 36
@@ -25,6 +32,9 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0.0"
+        // 앱 ID가 없으면 SDK가 앱을 멈추므로 테스트 앱 ID를 대신 넣고, 광고는 띄우지 않습니다.
+        manifestPlaceholders["admobAppId"] = admobAppId.ifEmpty { testAppId }
+        buildConfigField("String", "ADMOB_BANNER_ID", "\"${if (admobAppId.isEmpty()) "" else admobBannerId}\"")
     }
 
     signingConfigs {
@@ -40,6 +50,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            manifestPlaceholders["admobAppId"] = testAppId
+            buildConfigField("String", "ADMOB_BANNER_ID", "\"$testBannerId\"")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -57,6 +71,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -76,5 +91,7 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("com.google.android.gms:play-services-ads:24.4.0")
+    implementation("com.google.android.ump:user-messaging-platform:3.2.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
