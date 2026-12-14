@@ -34,9 +34,13 @@ class StepService : Service(), SensorEventListener {
         override fun run() {
             StepStore.refreshDate()
             Notifications.updateSteps(this@StepService)
+            StepWidget.update(this@StepService, force = true)
             scheduleMidnight()
         }
     }
+
+    /** 걷다가 멈췄을 때 마지막 걸음 수가 위젯에 반영되도록 한 번 더 갱신 */
+    private val widgetTrailing = Runnable { StepWidget.update(this, force = true) }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -84,12 +88,16 @@ class StepService : Service(), SensorEventListener {
         StepStore.onSensorValue(event.values[0].toLong())
         Notifications.updateSteps(this)
         Notifications.maybeNotifyGoal(this)
+        StepWidget.update(this)
+        handler.removeCallbacks(widgetTrailing)
+        handler.postDelayed(widgetTrailing, 21_000)
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
     override fun onDestroy() {
         handler.removeCallbacks(midnightTick)
+        handler.removeCallbacks(widgetTrailing)
         sensorManager?.unregisterListener(this)
         registered = false
         super.onDestroy()

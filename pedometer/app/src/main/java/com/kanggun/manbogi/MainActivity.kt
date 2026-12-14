@@ -35,6 +35,7 @@ class MainActivity : ComponentActivity() {
     ) {
         hasPermission = StepService.hasPermission(this)
         if (hasPermission) StepService.start(this) else deniedOnce = true
+        StepWidget.update(this, force = true)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -83,6 +84,7 @@ class MainActivity : ComponentActivity() {
                     onChangeSettings = { t ->
                         StepStore.updateSettings(t)
                         Notifications.updateSteps(this)
+                        StepWidget.update(this, force = true)
                     },
                     onOpenPrivacy = {
                         openUrl(PRIVACY_URL)
@@ -98,6 +100,12 @@ class MainActivity : ComponentActivity() {
         StepStore.refreshDate()
         hasPermission = StepService.hasPermission(this)
         if (StepStore.settings.value.onboarded) StepService.start(this)
+        StepWidget.update(this, force = true)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        StepWidget.update(this, force = true)
     }
 
     override fun onDestroy() {
