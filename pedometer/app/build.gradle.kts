@@ -92,6 +92,8 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("com.google.android.gms:play-services-ads:24.4.0")
+    // 광고 SDK가 끌어오는 오래된 fragment 대신 권한 요청(ActivityResult)과 맞는 버전
+    implementation("androidx.fragment:fragment-ktx:1.8.6")
     implementation("com.google.android.ump:user-messaging-platform:3.2.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
