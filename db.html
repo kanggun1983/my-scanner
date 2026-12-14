@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V558">
+    <link rel="stylesheet" href="crm.css?v=V559">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -26471,7 +26471,7 @@ familyStr + `\n` +
                     stb2Id: s2 ? s2.id : '', stb2Name: s2 ? s2.name : '', stb2Fee: s2 ? Math.round(s2.price * 0.5) : 0 });
             }
             const D = bd && it && window.WiredCalc.bundleDiscounts ? window.WiredCalc.bundleDiscounts(bd, it) : { wire: 0, mobile: 0 };
-            w.wireDisc = (D.wire || 0) + (bd && tv && tv.id !== 'none' && it ? (bd.tvBundleDisc || 0) : 0); w.mobileDisc = gdwMobileByLines(bd, it, w) ?? (D.mobile || 0);   // 📱 V455 SK 요즘가족은 휴대폰 회선 수로   // 📺 V450 결합 TV 할인 (SK 요즘가족 1,100)도 결합할인 칸에
+            w.wireDisc = (D.wire || 0) + (bd && tv && tv.id !== 'none' && it ? gdwTvBundle(bd, it) : 0); w.mobileDisc = gdwMobileByLines(bd, it, w) ?? (D.mobile || 0);   // 📱 V455 SK 요즘가족은 휴대폰 회선 수로   // 📺 V450 결합 TV 할인 (SK 요즘가족 1,100)도 결합할인 칸에
             if (w.instAuto !== false) gdwInstAuto(g);   // 🔧 V303
         }
         function gdwCalc(g) { const w = g.w || {}, base = gdNum(w.intFee) + gdNum(w.wifiFee) + gdNum(w.tvFee) + gdNum(w.stbFee) + gdNum(w.tv2Fee) + gdNum(w.stb2Fee), disc = gdNum(w.wireDisc) + gdNum(w.etcDisc); return { base, disc, total: Math.max(0, base - disc), mobile: gdNum(w.mobileDisc), price: 0, pub: 0, icard: 0, loan: 0, n: 0, month: 0, fee: 0, pfee: 0, sel: 0, wel: 0, comb: 0, card: 0, planRaw: 0, planNet: 0, addFee: 0 }; }
@@ -27001,10 +27001,14 @@ familyStr + `\n` +
             <div id="gdFoot" class="flex-shrink-0 bg-white border-t border-gray-200 px-3 pt-2.5" style="padding-bottom: max(10px, env(safe-area-inset-bottom));"></div>`;
         document.body.appendChild(gdEl);
         const gdInner = gdEl.querySelector('#gdInner'), gdFoot = gdEl.querySelector('#gdFoot');
+        function gdwTvBundle(bd, it) {   /* 📺 V559 TV 결합 인터넷 할인 (LG 5,500은 500M 이상만 · 계산기 tvBundleOf) */
+            const W = window.WiredCalc; if (W && W.tvBundleOf) return W.tvBundleOf(bd, it) || 0;
+            if (!bd || !bd.tvBundleDisc) return 0; if (bd.tvBundleMinSpeed && ((it && it.speed) || 500) < bd.tvBundleMinSpeed) return 0; return bd.tvBundleDisc;
+        }
         function gdwRefreshDisc(g) {   /* 🔁 V556 고치러 연 유선 안내서: 결합할인을 지금 요금표로 다시 (계산기를 고친 뒤 예전 금액이 남던 것 · 바뀌면 알려 줘요) */
             try { const w = g && g.kind === 'wired' && g.w; if (!w || !w.bundleId || !window.WiredCalc || !window.WiredCalc.bundleDiscounts) return; const L = gdwLists(g); if (!L) return;
                 const it = L.ints.find(x => x.id === w.intId), tv = L.tvs.find(x => x.id === w.tvId), bd = L.bundles.find(x => x.id === w.bundleId); if (!it || !bd) return;
-                const D = window.WiredCalc.bundleDiscounts(bd, it), nw = (D.wire || 0) + (tv && tv.id !== 'none' ? (bd.tvBundleDisc || 0) : 0), old = gdNum(w.wireDisc);
+                const D = window.WiredCalc.bundleDiscounts(bd, it), nw = (D.wire || 0) + (tv && tv.id !== 'none' ? gdwTvBundle(bd, it) : 0), old = gdNum(w.wireDisc);
                 if (nw !== old) { w.wireDisc = nw; gdDirty = true; setTimeout(() => stockToast(`🔁 결합할인을 새 요금표로 고쳤어요 (${arWon(old)} → ${arWon(nw)}원)`), 300); }
             } catch (e) { console.warn(e); }
         }
@@ -32283,7 +32287,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V558';
+        const APP_VER = 'V559';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -32291,6 +32295,9 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V559', d: '2026-12-14', items: [
+                ['📺 LG 인터넷 100M · 200M 결합할인을 LG 가입 화면대로 고쳤어요 — U+투게더 · 결합 미적용은 0원, 참 쉬운 가족결합은 5,500원 (TV 결합 5,500은 500M 이상만)']
+            ] },
             { v: 'V558', d: '2026-12-14', items: [
                 ['📋 고객 목록 카드에서 🔒 최소 회선 유지 줄을 뺐어요 (칸을 많이 먹어서) — 고객카드에서 무선은 모바일 탭 · 유선은 유선 탭에 그대로 보여요'],
             ] },
