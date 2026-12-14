@@ -90,7 +90,7 @@ object Ads {
         val adView = remember(widthDp) {
             AdView(context).apply {
                 adUnitId = bannerId
-                setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerSize(context, widthDp))
+                setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(context, widthDp))
                 loadAd(AdRequest.Builder().build())
             }
         }
