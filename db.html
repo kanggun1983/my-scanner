@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V567">
+    <link rel="stylesheet" href="crm.css?v=V568">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -6320,15 +6320,15 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
         });
 
         /* 🗂 V253 스캔 화면: 통신사 · 결합 · 복지 버튼, 접는 칸, 약정 끝나는 날, 나이, 기변 시기 */
-        const SC_COMB = [['none', '없음'], ['family', '가족결합'], ['net', '인터넷 결합'], ['unk', '모름']];
+        const SC_COMB = [['none', '없음'], ['family', '결합 있음'], ['unk', '모름']];   // 🤝 V568 '가족결합' · '인터넷 결합'이 같은 칸이라 '결합 있음' 하나로 (예전 '인터넷 결합' 값도 여기 켜짐 · 무슨 결합인지는 아래 통신사별 버튼)
         const SC_LINES = [['2', '2'], ['3', '3'], ['4', '4'], ['5', '5+']];
         const SC_WEL = [['', '없음'], ['pension', '기초연금'], ['disabled', '장애인'], ['merit', '국가유공자'], ['basic', '기초생활 (생계·의료)'], ['near', '주거·교육·차상위']];
         const scEl = (id) => document.getElementById(id);
         function scChipBtns(boxId, list, hiddenId, onPick) {
             const box = scEl(boxId); if (!box) return;
-            const cur = scEl(hiddenId) ? scEl(hiddenId).value : '';
+            const cur0 = scEl(hiddenId) ? scEl(hiddenId).value : '', cur = hiddenId === 'val-comb-type' && cur0 === 'net' ? 'family' : cur0;   // 🤝 V568
             box.innerHTML = list.map(([v, l]) => `<button type="button" class="sc-cbtn${cur === v && (v || hiddenId === 'val-wel-type') ? ' on' : ''}" data-v="${escapeHtml(v)}" aria-pressed="${cur === v}">${escapeHtml(l)}</button>`).join('');
-            box.querySelectorAll('button').forEach(b => b.onclick = () => { const h = scEl(hiddenId); h.value = (h.value === b.dataset.v && hiddenId !== 'val-wel-type') ? '' : b.dataset.v; if (onPick) onPick(); scSync(); document.getElementById('saveDbBtn').classList.remove('hidden'); });
+            box.querySelectorAll('button').forEach(b => b.onclick = () => { const h = scEl(hiddenId); h.value = (cur === b.dataset.v && hiddenId !== 'val-wel-type') ? '' : (hiddenId === 'val-comb-type' && b.dataset.v === 'family' && cur0 === 'net' ? 'net' : b.dataset.v); if (onPick) onPick(); scSync(); document.getElementById('saveDbBtn').classList.remove('hidden'); });
         }
         function scSync() {
             const sel = scEl('val-carrier'), carBox = scEl('scCarChips');
@@ -12220,7 +12220,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                 }
                 return { amt: one, label: nm };
             }
-            if (p.type === 'lgtog') { const ok = !String(plan || '').trim() || /시그니처|프리미어|플래티넘|5G\s*프리미엄|5G\s*스페셜|5G\s*스마트|플러스\s*플랜|데이터\s*플랜\s*MAX/i.test(String(plan)); return ok ? { amt: (p.ppl >= 4 ? 20000 : (p.ppl === 3 ? 14000 : 10000)) + (p.youth ? 10000 : 0), label: `투게더 ${p.ppl >= 4 ? '4~5인' : p.ppl + '인'}${p.youth ? ' + 청소년' : ''}` } : { amt: 0, label: 'U+투게더', warn: 'U+투게더 대상 요금제가 아니라 결합이 해지돼요' }; }
+            if (p.type === 'lgtog') { const ok = !String(plan || '').trim() || /시그니처|프리미어|플래티넘|5G\s*프리미엄|LTE\s*프리미엄|5G\s*스페셜|5G\s*스마트|플러스\s*플랜|데이터\s*플랜\s*MAX/i.test(String(plan)); return ok ? { amt: (p.ppl >= 4 ? 20000 : (p.ppl === 3 ? 14000 : 10000)) + (p.youth ? 10000 : 0), label: `투게더 ${p.ppl >= 4 ? '4~5인' : p.ppl + '인'}${p.youth ? ' + 청소년' : ''}` } : { amt: 0, label: 'U+투게더', warn: 'U+투게더 대상 요금제가 아니라 결합이 해지돼요' }; }
             return { amt: 0 };
         }
         // 통신사별 결합 고르기 버튼 (안내서 gd · 개통등록 ar · 고객카드 수정 md)
@@ -32438,7 +32438,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V567';
+        const APP_VER = 'V568';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -32446,6 +32446,10 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V568', d: '2026-12-15', items: [
+                ['🤝 U+투게더: \'LTE 프리미엄 에센셜\'도 투게더 대상 요금제로 계산해요 (예전엔 \'대상 요금제가 아니라 결합이 해지돼요\'로 0원이었어요)'],
+                ['🤝 스캔 \'가족 결합\': \'가족결합\' · \'인터넷 결합\' 버튼이 같은 칸이라 \'결합 있음\' 하나로 합쳤어요 (무슨 결합인지는 아래 통신사별 버튼)'],
+            ] },
             { v: 'V567', d: '2026-12-15', items: [
                 ['🤝 스캔 등록도 개통보고처럼 결합을 넣어요: 통신사별 결합 버튼(LG 참 쉬운 · 투게더 인원 · KT 총액 · SKT 요즘가족 · 온가족)을 누르면 결합 할인(월)이 자동 계산되고, 사진에 결합 할인 금액이 있으면 AI가 읽어 넣어요 → 저장하면 매달 내실 금액에서 결합 할인이 빠져요 (예전엔 스캔으로 등록하면 결합 할인이 빠졌어요)'],
             ] },
