@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V564">
+    <link rel="stylesheet" href="crm.css?v=V565">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -14669,6 +14669,12 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             { key: 'Ins', label: '보험 해지' },
             { key: 'WPlan', label: '인터넷 · TV 상품 변경' }   // 🏠 V435 (설정 → 약속일 안내 · '유선 상품 변경도'로 끄고 켜기)
         ];
+        // 📅 V565 요금제 변경 약속 안내: 어떤 요금제로 바꾸는지 + 매장 방문이 어려우면 114 고객센터
+        function promPlanName(c, t) { return t.key === 'Plan' ? String(c.repTargetPlan || '').trim() : (t.key === 'Plan2' ? String(c.repTargetPlan2 || '').trim() : ''); }
+        function promLabelOf(c, t) { const p = promPlanName(c, t); return p ? `'${p}' 요금제로 변경` : t.label; }
+        function promTailOf(c, t) { if (t.key !== 'Plan' && t.key !== 'Plan2') return ''; const p = promPlanName(c, t), cc = isMvno(c.carrier) ? '가입하신 통신사 고객센터' : '114 고객센터';
+            return `\n\n📞 매장 방문이 어려우시면 휴대폰으로 ${cc}에 전화하셔서 ${p ? `'${p}' 요금제로` : '요금제'} 변경하셔도 돼요.`; }
+        function promSmsText(tpl, c, t) { return fillSmsTemplate(tpl, c, { '약속': promLabelOf(c, t) }) + promTailOf(c, t); }
         const smsPromTypeOn = (t) => t.key !== 'WPlan' || smsSetting('smsPromWPlan') !== false;
         let smsSyncing = false;
         let smsSyncWaitTeam = 0, smsTeamWaitGaveUp = false;   // 👥 V220 공용 명함 정보를 기다리는 중 (1 = 보통 · 2 = 바로) · 20초 넘게 안 오면 그냥 맞춤
@@ -15142,7 +15148,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                     if (sentSame.has(`${t.label}|${date}`)) return;
                     sentSame.add(`${t.label}|${date}`);
                     const id = `ap-${safeId}-${t.key}-${date.replace(/-/g, '')}`;
-                    const promText = fillSmsTemplate(smsSetting('smsTplProm'), c, { '약속': t.label });
+                    const promText = promSmsText(smsSetting('smsTplProm'), c, t);   // 📅 V565
                     items.push(...autoItemsFor(c, { id, to: phone, name: c.name || '', auto: true, sendAt: smsSendAt(date, time), text: withAutoCard(promText, c, 'prom') }, { heading: `📅 ${t.label} 안내`, text: promText }).filter(it => !skip.has(it.id)));
                 });
                 // 🏬 방문 약속 전날 알림 (V177)
@@ -16458,7 +16464,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                 const tpl = smsSetting(K.key);
                 if (kind === 'prom') {
                     const t = SMS_PROMISE_TYPES.find(x => String(c[`prom${x.key}Date`] || '').length === 10 && !c[`prom${x.key}Chk`]) || SMS_PROMISE_TYPES[0];
-                    const text = fillSmsTemplate(tpl, c, { '약속': t.label });
+                    const text = promSmsText(tpl, c, t);   // 📅 V565
                     return { sms: { text: withAutoCard(text, c, 'prom') }, push: { heading: `📅 ${t.label} 안내`, text } };
                 }
                 if (kind === 'bday') {
@@ -32397,7 +32403,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V564';
+        const APP_VER = 'V565';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -32405,6 +32411,9 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V565', d: '2026-12-15', items: [
+                ['📅 요금제 변경 약속 안내 문자: 어떤 요금제로 바꾸는지 들어가고(예: \'데이터플랜5GB\' 요금제로 변경), 맨 아래에 \'매장 방문이 어려우시면 114 고객센터로 변경하셔도 돼요\' 한 줄이 붙어요'],
+            ] },
             { v: 'V564', d: '2026-12-15', items: [
                 ['⭐ 매장이 여럿이면 리뷰 주소를 매장마다 넣어요 (설정 → 매장 관리) — 재경현풍 고객 개통 안부 문자에 진천 리뷰 주소가 가던 문제를 고쳤어요. 그 매장 주소가 비어 있으면 다른 매장 주소 대신 리뷰 줄을 빼요'],
             ] },
