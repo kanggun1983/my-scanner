@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V562">
+    <link rel="stylesheet" href="crm.css?v=V563">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -12358,11 +12358,20 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                 }
                 if (out.changed && out.after && out.after.total === out.total && out.tgt === out.plan) out.after = null;   /* 이미 바꾼 요금제를 '바꾸면'으로 또 보여주지 않게 */
             }
+            if (out.changed) {   /* 🩹 V563 요금제 바꾼 뒤에도 할인 내역 (새 요금 −선약 −결합 −복지 −카드 · 직접 넣은 금액과 남는 차이는 '기타') — 예전엔 '직접 넣은 변경 후 실납부금'만 보여서 복지할인이 안 보였음 */
+                const tp2 = String(c.repTargetPlan2 || '').trim(), fee = (tp2 && out.plan === tp2 && Number(c.targetPlanFee2)) ? Number(c.targetPlanFee2) : (Number(c.targetPlanFee) || 0);
+                if (fee > 0) {
+                    const s2 = sel > 0 ? Math.round(fee * 0.25) : 0, a = fee - s2, cb2 = Math.min(a, combFor(splitCombWel(c.combination).comb, Number(c.combDisc) || 0, pf, c.plan, fee, out.plan) || 0);
+                    const wl2 = wt ? Math.min(a - cb2, gdWelAuto(wt, a - cb2, 5) || 0) : 0, cd2 = Math.min(Math.max(0, a - cb2 - wl2), Number(c.discountCardAmt) || 0);
+                    const net = Math.floor(Math.max(0, a - cb2 - wl2 - cd2) / 10) * 10, etc2 = net - out.planNet;
+                    Object.assign(out, { brk: true, pfee: fee, sel: s2, comb: cb2, wel: wl2, card: cd2, etc: Math.abs(etc2) >= 10 ? Math.round(etc2 / 10) * 10 : 0 });
+                }
+            }
             return payWithAdds(out);
         }
         function payBoxRender(P) {
             const W = (n) => `${Math.round(n).toLocaleString('ko-KR')}원`;
-            const feeTxt = P.changed ? `${escapeHtml(P.plan)} · ${P.afterTxt ? escapeHtml(P.afterTxt) : '안내서 변경 후 금액'}` : `${W(P.pfee)}${P.sel ? ' −선약 ' + W(P.sel) : ''}${P.comb ? ' −결합 ' + W(P.comb) : ''}${P.wel ? ' −복지 ' + W(P.wel) : ''}${P.card ? ' −카드 ' + W(P.card) + (P.cardReq ? ` (전월 ${cardReqTxt(P.cardReq)}↑)` : '') + (P.cardCust ? ' (고객카드 값)' : '') : ''}${P.etc > 0 ? ' −기타 할인 ' + W(P.etc) : (P.etc < 0 ? ' +차이 ' + W(-P.etc) : '')}`;
+            const feeTxt = P.changed && !P.brk ? `${escapeHtml(P.plan)} · ${P.afterTxt ? escapeHtml(P.afterTxt) : '안내서 변경 후 금액'}` : `${P.changed ? escapeHtml(P.plan) + ' · ' : ''}${W(P.pfee)}${P.sel ? ' −선약 ' + W(P.sel) : ''}${P.comb ? ' −결합 ' + W(P.comb) : ''}${P.wel ? ' −복지 ' + W(P.wel) : ''}${P.card ? ' −카드 ' + W(P.card) + (P.cardReq ? ` (전월 ${cardReqTxt(P.cardReq)}↑)` : '') + (P.cardCust ? ' (고객카드 값)' : '') : ''}${P.etc > 0 ? ' −기타 할인 ' + W(P.etc) : (P.etc < 0 ? ' +차이 ' + W(-P.etc) : '')}`;
             if (P.cid) payBoxP.set(P.cid, P);
             return `<div class="dz-pay rounded-2xl border-2 border-indigo-200 bg-indigo-50/60 p-3 mb-3">
                 <div class="flex items-baseline justify-between gap-2"><span class="text-[13px] font-bold text-indigo-900">매달 내실 금액${P.changed ? ' <span class="text-[11px] font-bold text-indigo-700">(요금제 바꾼 뒤)</span>' : ''}</span><span class="text-[22px] font-black text-indigo-800">${W(P.total)}</span></div>
@@ -32360,7 +32369,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V562';
+        const APP_VER = 'V563';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -32368,6 +32377,9 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V563', d: '2026-12-15', items: [
+                ['💳 고객카드 \'매달 내실 금액\': 요금제를 바꾼 뒤에도 할인 내역(선약 · 결합 · 복지 · 카드)이 보여요 — 예) 데이터플랜5GB 37,000원 −복지 12,100원 = 24,900원'],
+            ] },
             { v: 'V562', d: '2026-12-14', items: [
                 ['🖤 AI로 이미지 만들기: \'블랙 골드 전단\' 느낌 · 세로(전단) 모양 · 📋 전단지처럼(부제 · 가격표 · 혜택 · 기간) 칸이 생겼어요 — 적으면 제목 → 빨간 띠 → 폰 → 가격표 → 혜택 4칸 → 기간 띠 순서의 전단으로 그려요 (구글 플로우 · ChatGPT · Gemini)']
             ] },
