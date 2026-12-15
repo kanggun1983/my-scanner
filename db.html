@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V563">
+    <link rel="stylesheet" href="crm.css?v=V564">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -12461,7 +12461,8 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
         }
         // 💬 V429 '매달 내실 금액' 문자 문구
         const payBoxP = new Map();
-        function paySmsText(P, c) {
+        function paySmsText(P, c) { return inShopCtx(c, () => paySmsTextShop(P, c)); }   // 🏬 V564 그 고객 매장 이름
+        function paySmsTextShop(P, c) {
             const W = (n) => `${Math.round(Number(n) || 0).toLocaleString('ko-KR')}원`, L = [];
             L.push(`${msgName(c)}님, ${msgStoreName()} ${getStaffName() || ''}입니다.`.replace(/\s+입니다/, '입니다'), '매달 내시는 금액 안내드려요.');
             if (P.inst) L.push(`· 휴대폰 할부 ${W(P.inst)}${P.left ? ` (${P.left}개월 남음${payInstEnd(P.left) ? ` · ${payInstEnd(P.left)}까지` : ''})` : ''}`);
@@ -12844,7 +12845,8 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             return { amt: Math.max(0, Math.round(K.amt * t1 / t0 / 10) * 10), adj: true };
         }
         function wnChkParts(k) { return k && k.parts ? WN_PARTS.filter(([p]) => k.parts[p] > 0).map(([p, lab]) => `${lab} ${arWon(k.parts[p])}원`) : []; }
-        function wnText(c, I) {
+        function wnText(c, I) { return inShopCtx(c, () => wnTextShop(c, I)); }   // 🏬 V564 그 고객 매장 이름
+        function wnTextShop(c, I) {
             const r = I.r, P = r.p, W = (n) => `${arWon(n)}원`, K = wnChkOf(c), sky = wnIsSky(c);
             const done = r.remainM <= 0 || r.days >= 1095 || (!K && !sky && r.total <= 0), N = wnChkNow(c, I, K), pt = N.adj ? [] : wnChkParts(K);
             return [`[${msgStoreName()}] ${c.name ? `${c.name}님 ` : ''}인터넷 · TV 약정 안내`, `· ${sky ? 'KT스카이라이프' : r.carrierName} · ${gdDot(c.wiredDate)} 가입 · 3년 약정 ${gdDot(r.contractEnd)} 끝`,
@@ -13689,7 +13691,8 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
         /* 💰 V333 고객송금 완료 알림 — 고객송금(Send · Send2)을 처리 체크하면 (설정: 물어보기 / 자동 / 끄기) 고객에게 '보내드렸어요' 문자
              · 예약 번호 'asd-…' (자동 문자 정리에 안 지워지게 auto:false) · 시간: 지금 또는 직원이 고른 시각 · 밤 9시~아침 8시면 아침 9시 */
         const SEND_DONE_TPL = '{이름}님, {매장}입니다 😊\n약속드린 {금액}원을 {은행} {계좌}(으)로 보내드렸어요.\n확인해 보시고 궁금한 점은 편하게 연락 주세요.\n담당 {담당자}';
-        function sendDoneText(c, k) {
+        function sendDoneText(c, k) { return inShopCtx(c, () => sendDoneTextShop(c, k)); }   // 🏬 V564 그 고객 매장 이름
+        function sendDoneTextShop(c, k) {
             const amt = parseInt(String(c[`prom${k}Amt`] || '').replace(/\D/g, ''), 10);
             const acct = String(c[`prom${k}Acct`] || '').trim(); const n = acct.replace(/\D/g, '').length; let i = 0;
             const masked = acct.replace(/\d/g, d => (++i <= 3 || i > n - 4) ? d : '*');
@@ -14630,11 +14633,15 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
         // 모든 문자에 들어가는 매장 이름(매장 공용)과 담당자(설정의 직원 이름)
         let smsShopCtx = '';   // 🏬 V424 자동 문자를 만드는 동안 그 고객 매장 (매장 문구 · {매장} 이름 · 기본 폰)
         function shopSmsOf(id) { const o = (appSettings.shopSms || {})[id]; return o && typeof o === 'object' ? o : null; }
+        function baseStoreName() { return String(appSettings.smsStoreName || '').trim() || DEFAULT_STORE_NAME; }   // 1번 매장 (설정의 매장 이름)
         function msgStoreName() {
-            if (smsShopCtx) { const L = Array.isArray(appSettings.shops) ? appSettings.shops.filter(x => x && x.id) : [];
-                if (L.length > 1 && smsShopCtx !== L[0].id) { const o = shopSmsOf(smsShopCtx), sh = L.find(x => x.id === smsShopCtx); const v = String((o && o.smsStoreName) || (sh && sh.name) || '').trim(); if (v) return v; } }
-            return String(appSettings.smsStoreName || '').trim() || DEFAULT_STORE_NAME;
+            const L = Array.isArray(appSettings.shops) ? appSettings.shops.filter(x => x && x.id && String(x.name || '').trim()) : [];
+            let cx = smsShopCtx;
+            if (!cx && L.length > 1) { try { cx = saveShopFor(); } catch (e) { cx = ''; } }   // 🏬 V564 고객 없이 만드는 문구(명함 보내기 · 견적 · AI 이미지 …)는 내 매장 (대표는 위에서 고른 매장)
+            if (cx && L.length > 1 && cx !== L[0].id) { const o = shopSmsOf(cx), sh = L.find(x => x.id === cx); const v = String((o && o.smsStoreName) || (sh && sh.name) || '').trim(); if (v) return v; }
+            return baseStoreName();
         }
+        function inShopCtx(c, fn) { const pv = smsShopCtx; if (!pv && c && multiShop()) smsShopCtx = custHomeShop(c); try { return fn(); } finally { smsShopCtx = pv; } }   // 🏬 V564 그 고객 매장 이름으로
         function custHomeShop(c) {   // 고객 매장이 여럿이면 담당 직원 매장 → 아니면 첫 매장
             const L = custShops(c); if (L.length < 2) return L[0];
             const own = ownerOf(c), M = own ? staffByEmail() : {}, em = own ? Object.keys(M).find(e => sameStaff(M[e], own)) : '', sh = em ? shopOfEmail(em) : '';
@@ -14734,10 +14741,17 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             } catch (e) { /* 그대로 */ }
             return s0;
         }
-        function reviewUrl() { return normReviewUrl(((typeof calcData !== 'undefined' && calcData) || {}).reviewUrl); }
+        function reviewUrl(shopId) {   // 🏬 V564 매장마다 리뷰 주소 (재경현풍 고객에게 진천 리뷰 주소가 가던 문제)
+            const g = normReviewUrl(((typeof calcData !== 'undefined' && calcData) || {}).reviewUrl), sh = shopId === undefined ? smsShopCtx : shopId;
+            if (!sh || !multiShop()) return g;
+            const o = shopSmsOf(sh), own = normReviewUrl(o && o.reviewUrl);
+            if (own) return own;
+            return shopList()[0].id === sh ? g : '';   // 1번 매장은 명함 설정의 리뷰 주소 · 다른 매장은 그 매장 주소가 없으면 리뷰 줄을 빼요 (다른 매장 주소가 가지 않게)
+        }
         const reviewLine = (rv) => rv ? `\n\n⭐ 리뷰 한 줄 남겨주시면 큰 힘이 돼요!\n${rv}` : '';   // 주소는 따로 한 줄 (문자에서 길게 꺾이지 않게)
         // 🙏 개통 안부 푸시 (V182): 리뷰 주소가 있으면 '⭐ 눌러서 리뷰…' 한 줄 + 알림을 누르면 리뷰 화면 (중계 서버 v10 · 예전 서버면 명함이 열리고 명함의 [⭐ 리뷰 쓰기])
         function actPush(c, tpl, per, rv) {
+            if (rv && rv !== reviewUrl('')) rv = '';   // 🏬 V564 명함의 [⭐ 리뷰 쓰기]는 명함 설정(1번 매장) 주소로 열려서, 다른 매장 고객 푸시에는 리뷰 안내를 빼요 (문자에는 그 매장 주소)
             const body = fillSmsTemplate(tpl, c, { '리뷰': '', '개통기간': per });
             return { heading: `🙏 개통 ${per} 안부`, text: rv ? `${body}\n⭐ 눌러서 리뷰 한 줄 남겨주세요` : body, popBody: rv ? `${body}\n\n남겨주신 리뷰 한 줄이 매장에 큰 힘이 돼요 🙏` : body, rv: !!rv };
         }
@@ -15660,7 +15674,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             ['smsAutoVisitOn', 'smsAutoActOn', 'smsAutoPhoneOn', 'smsAutoMissOn', 'smsAutoWiredOn'].forEach(id => { document.getElementById(id).checked = !!smsSetting(id); });
             document.getElementById('smsVisitNoShow').checked = smsSetting('smsVisitNoShow') !== false;
             document.querySelectorAll('[data-sms-card]').forEach(el => { el.checked = smsCardOn(el.dataset.smsCard); });   // V179 📇 명함 링크
-            { const rv = document.getElementById('smsReviewShow'); if (rv) { const u = reviewUrl(); rv.textContent = u || '없음 (비어 있으면 {리뷰} 줄이 빠져요)'; rv.className = u ? 'text-gray-900' : 'text-red-700'; } }
+            { const rv = document.getElementById('smsReviewShow'); if (rv) { if (multiShop()) { const L = shopList().map(x => ({ n: x.name, u: reviewUrl(x.id) })); rv.textContent = L.map(x => `${x.n}: ${x.u || '없음'}`).join(' · ') + ' (매장 관리에서 매장마다 넣어요)'; rv.className = L.every(x => x.u) ? 'text-gray-900' : 'text-red-700'; } else { const u = reviewUrl(); rv.textContent = u || '없음 (비어 있으면 {리뷰} 줄이 빠져요)'; rv.className = u ? 'text-gray-900' : 'text-red-700'; } } }   // 🏬 V564 매장별
             { const rc = document.getElementById('smsMissRecall'); if (rc) rc.checked = smsSetting('smsMissRecall') !== false; renderMissReasons(); }   // 📵 V228
             { const am = document.getElementById('smsMissAdMark'), at = document.getElementById('smsMissAdToggle'); if (am) { am.checked = smsSetting('smsMissAdMark') !== false; am.disabled = !isSuperAdmin; } if (at) { at.checked = smsSetting('smsMissAdToggle') === true; at.disabled = !isSuperAdmin; } }   // 📢 V229
             ['smsVisitTime', 'smsTplVisit', 'smsActDays', 'smsTplAct', 'smsTplHomeDone', 'smsTplPay', 'smsWiredMonths', 'smsTplWired', 'smsPhoneMonths', 'smsTplPhone', 'smsMissCount', 'smsMissDays', 'smsTplMiss'].forEach(id => { const el = document.getElementById(id); if (document.activeElement !== el) el.value = smsSetting(id) || SMS_AUTO_DEFAULTS[id] || ''; });
@@ -15674,7 +15688,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             document.getElementById('smsPromoAgeUnk').checked = String(smsSetting('smsPromoAgeUnk') || '') === '1';
             promoModeUI = smsSetting('smsPromoMode') === 'now' ? 'now' : 'resv';
             const storeEl = document.getElementById('settingsStoreName');
-            if (document.activeElement !== storeEl) storeEl.value = msgStoreName();
+            if (document.activeElement !== storeEl) storeEl.value = baseStoreName();   // 🏬 V564 설정 칸은 1번 매장 이름 그대로
             renderSmsBdayImage();
             renderPromoImage();
             renderPromoInfo();
@@ -20573,7 +20587,7 @@ familyStr + `\n` +
                     ${!calcSelMode && !calcIsReg(r) && !calcIsVisit(r) && !calcIsStock(r) && !/^🏠/.test(String(r.summary || '')) && (digits || c) ? `<button type="button" data-calc-quote="${escapeHtml(r.id)}" class="w-full h-11 rounded-xl border-2 border-pink-200 bg-pink-50 text-pink-800 text-sm font-bold flex items-center justify-center gap-1.5"><i class="fa-solid fa-calculator"></i> ${r.quoteAt ? '견적 다시 내서 보내기' : '계산기로 견적 내서 보내기'}</button>` : ''}
                     <div class="grid grid-cols-4 gap-1.5 ${calcSelMode ? 'hidden' : ''}">
                         ${digits ? `<a href="tel:${digits}" data-calc-contact="${escapeHtml(r.id)}" class="h-11 rounded-xl bg-indigo-600 text-white text-sm font-bold flex items-center justify-center gap-1"><i class="fa-solid fa-phone"></i>전화</a>
-                        <a href="${smsHref(digits, `${msgName(c ? c : (r.name || ''))}님, ${msgStoreName()} ${getStaffName() || ''}입니다. ${calcSmsText(r)}`)}" data-calc-contact="${escapeHtml(r.id)}" class="h-11 rounded-xl border border-gray-300 bg-white text-sm font-bold text-gray-800 flex items-center justify-center gap-1"><i class="fa-solid fa-comment-dots"></i>문자</a>` : '<span class="col-span-2 text-xs text-gray-500 self-center">연락처가 없어요</span>'}
+                        <a href="${smsHref(digits, `${msgName(c ? c : (r.name || ''))}님, ${inShopCtx(c, msgStoreName)} ${getStaffName() || ''}입니다. ${calcSmsText(r)}`)}" data-calc-contact="${escapeHtml(r.id)}" class="h-11 rounded-xl border border-gray-300 bg-white text-sm font-bold text-gray-800 flex items-center justify-center gap-1"><i class="fa-solid fa-comment-dots"></i>문자</a>` : '<span class="col-span-2 text-xs text-gray-500 self-center">연락처가 없어요</span>'}
                         ${c ? `<button type="button" data-calc-open="${c.id}" class="h-11 rounded-xl border border-gray-300 bg-white text-sm font-bold text-gray-800">고객</button>` : '<span></span>'}
                         <button type="button" data-calc-done="${escapeHtml(r.id)}" class="h-11 rounded-xl ${r.done === 'Y' ? 'border border-gray-300 bg-white text-gray-700' : 'bg-emerald-600 text-white'} text-sm font-bold">${r.done === 'Y' ? '되돌리기' : '완료'}</button>
                     </div>
@@ -26232,7 +26246,9 @@ familyStr + `\n` +
             gdNoteRules().forEach(r => { if (!r.on || !gdNoteApplies(g, r.k) || common.some(l => r.gate.test(l))) return; r.text.split('\n').map(x => x.trim()).filter(Boolean).forEach(x => out.push(gdNoteFill(x, g))); });
             return [...new Set(out)].slice(0, 18);
         }
-        function gdStoreDefault() { const m = gdLS('gdStore', {}) || {}; return { name: String(m.name || appSettings.guideStoreName || msgStoreName() || '').trim().slice(0, 40), tel: String(m.tel || appSettings.guideStoreTel || '').trim().slice(0, 30) }; }
+        function gdShopKey() { try { const sh = multiShop() ? saveShopFor() : ''; return sh && sh !== shopDefId() ? sh : ''; } catch (e) { return ''; } }   // 🏬 V564 1번 매장이 아니면 그 매장 값
+        function gdStoreDefault() { const k = gdShopKey(); if (k) { const m = gdLS('gdStore:' + k, {}) || {}, o = shopSmsOf(k) || {}; return { name: String(m.name || o.guideName || msgStoreName() || '').trim().slice(0, 40), tel: String(m.tel || o.tel || '').trim().slice(0, 30) }; }
+            const m = gdLS('gdStore', {}) || {}; return { name: String(m.name || appSettings.guideStoreName || msgStoreName() || '').trim().slice(0, 40), tel: String(m.tel || appSettings.guideStoreTel || '').trim().slice(0, 30) }; }
         function gdCarLabel(g) { if (!g || g.carrier !== '알뜰폰') return (g && g.carrier) || ''; const b = String(g.mvnoName || '').trim(); return `알뜰폰${g.mvnoNet ? `(${g.mvnoNet})` : ''}${b ? ` ${b}` : ''}`; }   // 📶 알뜰폰(SK) 세븐모바일
         function gdTitle(g) { if (g && g.kind === 'wired') { const w = g.w || {}; return ['인터넷', w.intName, w.tvName ? '+ ' + w.tvName : ''].filter(Boolean).join(' ').slice(0, 80); } return (g.kind === 'usim' ? '유심단독' : (g.dev.name || g.dev.code || '단말기')) + (g.plan && g.plan.name ? ` · ${g.plan.name}` : ''); }
         function gdFindCust(phone) { const d = phoneDigits(phone); if (!/^01\d{8,9}$/.test(d)) return null; return customerDB.find(c => c.id === d || phoneDigits(c.phone) === d) || null; }
@@ -27384,6 +27400,8 @@ familyStr + `\n` +
         function gdPutInput(path, v) { const el = gdInner.querySelector(`[data-gd="${path}"]`); if (el && document.activeElement !== el) el.value = GD_MONEY.has(path) ? (v ? arWon(v) : '') : v; }
         function gdSaveStoreDefault() {
             if (!gd) return;
+            const k = gdShopKey();
+            if (k) { gdLSSet('gdStore:' + k, { name: gd.store.name, tel: gd.store.tel }); if (isSuperAdmin) { const v = { ...(shopSmsOf(k) || {}), guideName: gd.store.name, tel: gd.store.tel }; saveDoc(doc(db, 'smart_global', 'settings'), { shopSms: { [k]: { guideName: v.guideName, tel: v.tel } } }, { merge: true }).then(() => { appSettings = { ...appSettings, shopSms: { ...(appSettings.shopSms || {}), [k]: v } }; }).catch(e => console.warn(e)); } return; }   // 🏬 V564 그 매장 값으로
             gdLSSet('gdStore', { name: gd.store.name, tel: gd.store.tel });
             if (isSuperAdmin) saveDoc(doc(db, 'smart_global', 'settings'), { guideStoreName: gd.store.name, guideStoreTel: gd.store.tel }, { merge: true }).then(() => { appSettings = { ...appSettings, guideStoreName: gd ? gd.store.name : appSettings.guideStoreName, guideStoreTel: gd ? gd.store.tel : appSettings.guideStoreTel }; }).catch(e => console.warn(e));
         }
@@ -31967,9 +31985,14 @@ familyStr + `\n` +
             if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#shopBox') && document.activeElement.matches('input')) return;
             const L = shopList(), cnt = (id) => customerDB.filter(c => custShops(c).includes(id)).length, staffN = (id) => Object.entries(appSettings.staffShop || {}).filter(([, v]) => v === id).length;
             box.innerHTML = `<p class="text-[13px] text-gray-700 leading-relaxed">매장을 2개 이상 만들면 <b>직원은 자기 매장 고객 · 할 일 · 약속 · 실적만</b> 보고, 👑 대표와 '다른 매장 보기' 권한이 있는 직급은 고객 목록 위에서 <b>[🏬 전체 / 매장]</b>을 골라 봐요. 다른 매장 고객도 우리 매장에서 등록하면 두 매장에 다 보여요.</p>
-                ${L.map((x, i) => `<div class="flex items-center gap-2 rounded-xl border border-gray-200 px-3 py-2"><span class="text-[13px] font-bold text-gray-500 w-5">${i + 1}</span>${isSuperAdmin ? `<input data-shop-name="${escapeHtml(x.id)}" value="${escapeHtml(x.name)}" maxlength="20" class="flex-1 min-w-0 h-10 px-2 border border-gray-300 rounded-lg text-[15px] font-bold text-gray-900">` : `<b class="flex-1 text-[15px] text-gray-900">${escapeHtml(x.name)}</b>`}<span class="text-xs text-gray-600 flex-shrink-0">고객 ${cnt(x.id)} · 직원 ${staffN(x.id)}</span>${isSuperAdmin && L.length > 1 && i > 0 && !cnt(x.id) && !staffN(x.id) ? `<button type="button" data-shop-del="${escapeHtml(x.id)}" aria-label="${escapeHtml(x.name)} 지우기" class="w-9 h-9 rounded-lg border border-gray-300 text-gray-500 flex-shrink-0">✕</button>` : ''}</div>`).join('')}
+                ${L.map((x, i) => `<div class="flex items-center gap-2 rounded-xl border border-gray-200 px-3 py-2"><span class="text-[13px] font-bold text-gray-500 w-5">${i + 1}</span>${isSuperAdmin ? `<input data-shop-name="${escapeHtml(x.id)}" value="${escapeHtml(x.name)}" maxlength="20" class="flex-1 min-w-0 h-10 px-2 border border-gray-300 rounded-lg text-[15px] font-bold text-gray-900">` : `<b class="flex-1 text-[15px] text-gray-900">${escapeHtml(x.name)}</b>`}<span class="text-xs text-gray-600 flex-shrink-0">고객 ${cnt(x.id)} · 직원 ${staffN(x.id)}</span>${isSuperAdmin && L.length > 1 && i > 0 && !cnt(x.id) && !staffN(x.id) ? `<button type="button" data-shop-del="${escapeHtml(x.id)}" aria-label="${escapeHtml(x.name)} 지우기" class="w-9 h-9 rounded-lg border border-gray-300 text-gray-500 flex-shrink-0">✕</button>` : ''}</div>${L.length > 1 ? shopReviewRow(x, i) : ''}`).join('')}
                 ${isSuperAdmin ? `<div class="flex gap-2"><input id="shopNewName" maxlength="20" placeholder="새 매장 이름 (예: 성당점)" class="flex-1 min-w-0 h-11 px-3 border border-gray-300 rounded-xl text-[15px] text-gray-900"><button type="button" data-shop-add class="flex-shrink-0 h-11 px-4 rounded-xl bg-indigo-600 text-white text-sm font-bold">매장 추가</button></div>
                 <p class="text-xs text-gray-500 leading-relaxed">첫 매장(1번)은 지금까지의 모든 고객이 속한 매장이에요. 매장을 추가하면 직원 계정마다 🏬 매장을 골라 주세요 (안 고르면 1번 매장).</p>` : '<p class="text-xs font-bold text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">🔒 👑 대표만 바꿀 수 있어요</p>'}`;
+        }
+        function shopReviewRow(x, i) {   // 🏬 V564 매장별 ⭐ 리뷰 주소 (개통 안부 문자 {리뷰})
+            const own = normReviewUrl((shopSmsOf(x.id) || {}).reviewUrl), use = reviewUrl(x.id);
+            const note = use ? (own ? '' : ' · 명함 설정의 리뷰 주소를 써요') : ' · 비어 있으면 이 매장 고객 문자에는 리뷰 줄이 빠져요';
+            return `<div class="-mt-1 mb-1 pl-7">${isSuperAdmin ? `<input data-shop-review="${escapeHtml(x.id)}" type="url" inputmode="url" autocomplete="off" value="${escapeHtml(own)}" placeholder="${i === 0 ? '비우면 명함 설정의 리뷰 주소' : '⭐ 이 매장 네이버 리뷰 주소 (https://…)'}" aria-label="${escapeHtml(x.name)} 리뷰 주소" class="w-full h-10 px-2 border border-gray-300 rounded-lg text-[13px] text-gray-900">` : ''}<p class="text-xs ${use ? 'text-gray-600' : 'text-red-700'} mt-0.5" style="overflow-wrap:anywhere">⭐ ${escapeHtml(x.name)} 리뷰: ${use ? escapeHtml(use) : '없음'}${note}</p>${i > 0 && isSuperAdmin ? `<input data-shop-tel="${escapeHtml(x.id)}" type="tel" inputmode="tel" maxlength="20" autocomplete="off" value="${escapeHtml(String((shopSmsOf(x.id) || {}).tel || ''))}" placeholder="☎ 이 매장 전화 (구매 안내서 · 견적에 들어가요)" aria-label="${escapeHtml(x.name)} 전화" class="mt-1 w-full h-10 px-2 border border-gray-300 rounded-lg text-[13px] text-gray-900">` : ''}</div>`;
         }
         async function saveShops(patch, msg) {
             if (!isSuperAdmin) return customAlert('매장은 👑 대표만 바꿀 수 있어요.');
@@ -31986,6 +32009,11 @@ familyStr + `\n` +
         document.addEventListener('change', (e) => {
             const nm = e.target.closest && e.target.closest('[data-shop-name]'), ss = e.target.closest && e.target.closest('[data-sa-shop]');
             if (nm && isSuperAdmin) { const v = String(nm.value || '').trim().slice(0, 20); if (!v) { renderShopBox(); return; } saveShops({ shops: shopList().map(x => ({ id: x.id, name: x.id === nm.dataset.shopName ? v : x.name })) }, '🏬 매장 이름을 바꿨어요'); }
+            const tlI = e.target.closest && e.target.closest('[data-shop-tel]');
+            if (tlI && isSuperAdmin) { const id = tlI.dataset.shopTel, v = String(tlI.value || '').trim().slice(0, 20); saveShops({ shopSms: { ...(appSettings.shopSms || {}), [id]: { ...(shopSmsOf(id) || {}), tel: v } } }, `☎ ${shopName(id)} 전화를 저장했어요`); }   // 🏬 V564
+            const rvI = e.target.closest && e.target.closest('[data-shop-review]');
+            if (rvI && isSuperAdmin) { const raw = String(rvI.value || '').trim(), v = normReviewUrl(raw).slice(0, 300); if (raw && !v) { customAlert('리뷰 주소는 https:// 로 시작하는 주소를 넣어주세요.'); renderShopBox(); return; }
+                const id = rvI.dataset.shopReview; saveShops({ shopSms: { ...(appSettings.shopSms || {}), [id]: { ...(shopSmsOf(id) || {}), reviewUrl: v } } }, v ? `⭐ ${shopName(id)} 리뷰 주소를 저장했어요` : `${shopName(id)} 리뷰 주소를 지웠어요`).then(() => { try { renderSmsSettings(); } catch (err) { /* 준비 전 */ } if (pushRelayReady()) syncAutoSms({ force: true }); }); }   // 🏬 V564
             if (ss && isSuperAdmin) saveShops({ staffShop: { ...(appSettings.staffShop || {}), [String(ss.dataset.saShop).toLowerCase()]: ss.value } }, '🏬 직원 매장을 바꿨어요');
         });
         function saExtraHtml(em, locked) {
@@ -32369,7 +32397,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V563';
+        const APP_VER = 'V564';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -32377,6 +32405,9 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V564', d: '2026-12-15', items: [
+                ['⭐ 매장이 여럿이면 리뷰 주소를 매장마다 넣어요 (설정 → 매장 관리) — 재경현풍 고객 개통 안부 문자에 진천 리뷰 주소가 가던 문제를 고쳤어요. 그 매장 주소가 비어 있으면 다른 매장 주소 대신 리뷰 줄을 빼요'],
+            ] },
             { v: 'V563', d: '2026-12-15', items: [
                 ['💳 고객카드 \'매달 내실 금액\': 요금제를 바꾼 뒤에도 할인 내역(선약 · 결합 · 복지 · 카드)이 보여요 — 예) 데이터플랜5GB 37,000원 −복지 12,100원 = 24,900원'],
             ] },
