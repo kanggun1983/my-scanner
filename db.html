@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V566">
+    <link rel="stylesheet" href="crm.css?v=V567">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -412,7 +412,9 @@
                             <div class="sc-bd">
                                 <div class="sc-f sc-full"><span class="sc-l">가족 결합</span><div class="sc-chips" id="scCombChips" role="group" aria-label="가족 결합"></div></div>
                                 <label class="sc-f sc-full"><span class="sc-l">결합 상품 · 내용</span><input type="text" id="val-combination" class="sc-in" placeholder="예) 참 쉬운 가족 결합"></label>
+                                <div id="scCmbWrap" class="sc-full space-y-1.5"><!-- 🤝 V567 개통보고처럼 통신사별 결합 버튼 --></div>
                                 <div class="sc-f"><span class="sc-l">결합 회선 (본인 포함)</span><div class="sc-chips" id="scLineChips" role="group" aria-label="결합 회선"></div></div>
+                                <label class="sc-f"><span class="sc-l">결합 할인 (월) <span class="sc-sub">이 회선</span></span><input type="text" id="val-comb-disc" inputmode="numeric" autocomplete="off" class="sc-in" placeholder="예) 10,000원"></label>
                                 <label class="sc-f sc-full"><span class="sc-l">함께 결합한 가족 <span class="sc-sub">(번호를 적으면 저장 뒤 [가족 등록]으로)</span></span><input type="text" id="val-comb-fam" class="sc-in" autocomplete="off" placeholder="예) 딸 010-9876-5432 · 남편 KT"></label>
                                 <div class="sc-f sc-full"><span class="sc-l">복지 할인</span><div class="sc-chips" id="scWelChips" role="group" aria-label="복지 할인"></div></div>
                                 <label class="sc-f sc-full"><span class="sc-l">복지 상세 · 기타</span><input type="text" id="val-welfare" class="sc-in" placeholder="예) 장애 3급 · 감면 등록 완료"></label>
@@ -5316,6 +5318,8 @@ window.kQRCanvas=function(text,px,lv){var m=window.kQR(text,lv),quiet=4,size=m.n
             if (existing.discountType && existing.discountType !== '미정' && (!curBase || existing.discountType.startsWith(curBase))) {
                 restoreDiscountTypeUI(existing.discountType); // 같은 유형이면 저장된 약정개월(예: 24개월)까지 복원
             }
+            if (Number(existing.combDisc) > 0) fillIfBlank('val-comb-disc', Number(existing.combDisc).toLocaleString('ko-KR') + '원');   // 🤝 V567
+            try { scCmbRender(); } catch (e) { /* 무시 */ }
             if (Number(existing.publicSupport) > 0) fillIfBlank('val-pub-support', Number(existing.publicSupport).toLocaleString('ko-KR'));   // 🏷 V225
             if (Number(existing.distSupport) > 0) fillIfBlank('val-dist-support', Number(existing.distSupport).toLocaleString('ko-KR'));
             fillIfBlank('val-interest', existing.interestModel); fillIfBlank('val-comb-fam', existing.combFam);   // 🗂 V253
@@ -6796,7 +6800,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             
             const radios = document.getElementsByName('discountType'); for (let r of radios) r.checked = false;
             toggleSelectContractOptions(false);
-            ['val-pub-support', 'val-dist-support'].forEach(id => { document.getElementById(id).value = ''; }); syncSubsidyInputs();
+            ['val-pub-support', 'val-dist-support', 'val-comb-disc'].forEach(id => { document.getElementById(id).value = ''; }); document.getElementById('val-comb-disc').dataset.manual = ''; syncSubsidyInputs(); try { scCmbRender(); } catch (e) { /* 무시 */ }
         };
 
         // 스캔 실패 이유를 원인별로 알려주기 (예전엔 원인과 상관없이 영어 오류문 + '키를 새로 발급' 안내만 떴음)
@@ -6904,13 +6908,14 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
 6. installment: 반드시 '잔여(남은)' 할부원금과 '잔여' 개월수만 추출. 괄호 안의 전체 개월수(24,30등)는 무시. (예: 332,220원 / 6개월. 할부가 없으면 '완납')
 7. carrier: 화면의 로고나 텍스트를 보고 "SKT", "KT", "LG U+", "알뜰폰(SK)", "알뜰폰(KT)", "알뜰폰(LG)" 중 하나로 정확히 추출. (알 수 없으면 "미정")
 8. installment2: 단말 할부가 2건(이중할부)이면 두 번째(예전 단말) 할부의 '잔여' 할부원금 / '잔여' 개월 (예: 150,000원 / 4개월). 할부가 1건뿐이면 빈 문자열.
-항목: name, phone, dob, carrier, device, installment, installment2, activationDate, plan, fee, usage, combination, welfare, discountType, internetProd, tvProd, wiredDate`;
+9. combDisc: 결합으로 이 회선 요금에서 매달 빠지는 금액(원, 예: 10,000원). 화면에 결합 할인 금액이 없으면 빈 문자열 (짐작하지 말 것).
+항목: name, phone, dob, carrier, device, installment, installment2, activationDate, plan, fee, usage, combination, combDisc, welfare, discountType, internetProd, tvProd, wiredDate`;
 
             const payload = {
                 contents: [{ role: "user", parts: [{ text: promptText }, { inlineData: { mimeType: mimeType, data: base64Data } }] }],
                 generationConfig: {
                     responseMimeType: "application/json",
-                    responseSchema: { type: "OBJECT", properties: { "name":{type:"STRING"}, "phone":{type:"STRING"}, "dob":{type:"STRING"}, "carrier":{type:"STRING"}, "device":{type:"STRING"}, "installment":{type:"STRING"}, "installment2":{type:"STRING"}, "activationDate":{type:"STRING"}, "plan":{type:"STRING"}, "fee":{type:"STRING"}, "usage":{type:"STRING"}, "combination":{type:"STRING"}, "welfare":{type:"STRING"}, "discountType":{type:"STRING"}, "internetProd":{type:"STRING"}, "tvProd":{type:"STRING"}, "wiredDate":{type:"STRING"} } }
+                    responseSchema: { type: "OBJECT", properties: { "name":{type:"STRING"}, "phone":{type:"STRING"}, "dob":{type:"STRING"}, "carrier":{type:"STRING"}, "device":{type:"STRING"}, "installment":{type:"STRING"}, "installment2":{type:"STRING"}, "activationDate":{type:"STRING"}, "plan":{type:"STRING"}, "fee":{type:"STRING"}, "usage":{type:"STRING"}, "combination":{type:"STRING"}, "combDisc":{type:"STRING"}, "welfare":{type:"STRING"}, "discountType":{type:"STRING"}, "internetProd":{type:"STRING"}, "tvProd":{type:"STRING"}, "wiredDate":{type:"STRING"} } }
                 }
             };
 
@@ -6944,6 +6949,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                 document.getElementById('val-usage').value = data.usage || '';
                 document.getElementById('val-combination').value = data.combination || '';
                 document.getElementById('val-welfare').value = data.welfare || '';
+                { const n = Number(String(data.combDisc || '').replace(/[^\d]/g, '')) || 0; const de = document.getElementById('val-comb-disc'); de.value = n > 0 && n < 200000 ? n.toLocaleString('ko-KR') + '원' : ''; de.dataset.manual = de.value ? '1' : ''; setTimeout(() => { try { scCmbRender(); scCombAuto(); } catch (e) { /* 무시 */ } }, 0); }   // 🤝 V567 결합 할인 (월) · 화면에 적힌 금액이 있으면 그대로
                 document.getElementById('val-plan').value = data.plan || '';
                 document.getElementById('val-internet').value = data.internetProd || '';
                 { const T = tvSplit(data.tvProd); document.getElementById('val-tv').value = T.main; document.getElementById('val-tv2').value = T.extra; }
@@ -7105,6 +7111,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                 wiredDate: keepIfBlank('wiredDate', document.getElementById('val-wireddate').value),
                 discountType: finalDiscount,
                 ...(/공시/.test(finalDiscount) && subsidyNum('val-pub-support') > 0 ? { publicSupport: subsidyNum('val-pub-support') } : {}),   // 🏷 V225
+                ...(subsidyNum('val-comb-disc') > 0 ? { combDisc: subsidyNum('val-comb-disc') } : {}),   // 🤝 V567 결합 할인 (월) · 비우면 기존 값 그대로
                 ...(subsidyShow(finalDiscount).dist && subsidyNum('val-dist-support') > 0 ? { distSupport: subsidyNum('val-dist-support') } : {}),
                 
                 legalName: finalLegalName,
@@ -12264,6 +12271,11 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                     const ob = arEl.querySelector('[data-onf-box="ar"]'); if (ob) ob.outerHTML = onfChipsHtml('ar', nm);
                 } };
             }
+            if (src === 'sc') return { text: val('val-combination'), fee: num(val('val-fee')), plan: val('val-plan'), set: (n, a) => {   // 🤝 V567 스캔 등록
+                const ce = document.getElementById('val-combination'); if (ce) { ce.value = n; fire(ce); }
+                const de = document.getElementById('val-comb-disc'); if (de) { de.value = a ? applyComma(String(a)) + '원' : ''; de.dataset.manual = ''; }
+                scCmbRender();
+            } };
             if (src === 'md') return { text: val('modalCombinationOnly'), fee: num(val('modalFee')), plan: val('modalPlan'), set: (n, a) => {
                 const ce = document.getElementById('modalCombinationOnly'); if (ce) { ce.value = n; fire(ce); }
                 const de = document.getElementById('modalCombDisc'); if (de) { de.value = a ? applyComma(String(a)) : ''; fire(de); }
@@ -12294,10 +12306,27 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             const car = (document.getElementById('modalCarrier') || {}).value || '', t = (document.getElementById('modalCombinationOnly') || {}).value || '';
             w.innerHTML = (car === 'SKT' ? onfChipsHtml('md', t) : '') + cmbBoxHtml('md', car, t);
         }
+        function scCmbRender() {   // 🤝 V567 스캔 등록: 통신사 · 결합 칸에 맞게 결합 버튼 (개통보고와 같은 계산)
+            const w = document.getElementById('scCmbWrap'); if (!w) return;
+            const car = (document.getElementById('val-carrier') || {}).value || '', t = (document.getElementById('val-combination') || {}).value || '';
+            w.innerHTML = (car === 'SKT' ? onfChipsHtml('sc', t) : '') + cmbBoxHtml('sc', car, t);
+        }
+        function scCombAuto() {   // 🤝 V567 결합 이름(회선 · 인원이 적힌)이 있으면 결합 할인(월)을 규칙대로 · 손으로 적은 금액은 그대로
+            const de = document.getElementById('val-comb-disc'); if (!de || de.dataset.manual === '1') return;
+            const t = (document.getElementById('val-combination') || {}).value || '', fee = Number(String((document.getElementById('val-fee') || {}).value || '').replace(/[^\d]/g, '')) || 0; if (!(fee > 0)) return;
+            const tier = onfTier(t), plan = (document.getElementById('val-plan') || {}).value || '';
+            let a = null;
+            if (tier) a = onfAmt(fee, onfRate(tier, plan)) + (onfTvOf(t) || 0);
+            else { const cp = String(t).split('/').map(x => cmbParse(x.trim())).find(Boolean); if (cp && !cp.g && !(cp.type === 'kttotal' && !(cp.sum > 0))) a = cmbAmt(cp, fee, plan).amt; }
+            if (a === null) return; const v = a ? applyComma(String(a)) + '원' : ''; if (de.value !== v) de.value = v;
+        }
+        ['val-carrier', 'val-combination', 'val-fee', 'val-plan'].forEach(id => { const el = document.getElementById(id); if (el) ['change', 'input'].forEach(t => el.addEventListener(t, () => { try { if (id !== 'val-fee' && id !== 'val-plan') scCmbRender(); scCombAuto(); } catch (e) { /* 무시 */ } })); });
+        { const de = document.getElementById('val-comb-disc'); if (de) de.addEventListener('input', (e) => { if (e.isTrusted) de.dataset.manual = String(de.value).trim() ? '1' : ''; }); }
+        try { scCmbRender(); } catch (e) { /* 준비 전 */ }
         ['modalCarrier', 'modalCombinationOnly'].forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener('change', () => { try { mdCmbRender(); } catch (e) { /* 무시 */ } }); });   // 🤝 V502 통신사 · 결합 이름을 바꾸면 버튼도
         document.addEventListener('click', (e) => {   // 🤝 V502 결합 버튼 (세 화면 공통) · 고객카드 수정의 온가족 버튼
-            const cb = e.target.closest('button[data-cmb-src]'), ob = e.target.closest('button[data-onf-src="md"]'); if (!cb && !ob) return;   // 🩹 V508 버튼만 (총액결합 가족 월정액 칸을 누르면 결합이 지워지던 것)
-            const C = cmbCtx(cb ? cb.dataset.cmbSrc : 'md'); if (!C) return;
+            const cb = e.target.closest('button[data-cmb-src]'), ob = e.target.closest('button[data-onf-src="md"], button[data-onf-src="sc"]'); if (!cb && !ob) return;   // 🤝 V567 스캔도   // 🩹 V508 버튼만 (총액결합 가족 월정액 칸을 누르면 결합이 지워지던 것)
+            const C = cmbCtx(cb ? cb.dataset.cmbSrc : ob.dataset.onfSrc); if (!C) return;
             let name, amt, warn = '';
             if (cb) ({ name, amt, warn } = cmbPick(cb, C.text, C.fee, C.plan));
             else {
@@ -19299,7 +19328,7 @@ familyStr + `\n` +
             let i = 0, seen = 0; while (i < want.length && seen < before) { if (/\d/.test(want[i])) seen++; i++; }
             try { el.setSelectionRange(i, i); } catch (err) { /* 무시 */ }
         });
-        const moneyFields = ['val-pub-support', 'val-dist-support', 'modalPubSupport', 'modalDistSupport', 'val-installment', 'val-installment2', 'modalInstallment2', 'val-fee', 'val-wired-fee', 'modalInstallment', 'modalFee', 'modalTargetFee', 'modalTargetFee2', 'modalRealPay', 'modalTargetRealPay', 'modalWiredFee', 'rep-principal', 'rep-subsidy', 'rep-usim-pay', 'wired-rep-subsidy', 'wired-rep-fee', 'rep-wired-subsidy', 'rep-wired-fee', 'pros-pay', 'detailProsPay'];   // rep-wired-fee 추가 (V86)
+        const moneyFields = ['val-pub-support', 'val-dist-support', 'val-comb-disc', 'modalPubSupport', 'modalDistSupport', 'val-installment', 'val-installment2', 'modalInstallment2', 'val-fee', 'val-wired-fee', 'modalInstallment', 'modalFee', 'modalTargetFee', 'modalTargetFee2', 'modalRealPay', 'modalTargetRealPay', 'modalWiredFee', 'rep-principal', 'rep-subsidy', 'rep-usim-pay', 'wired-rep-subsidy', 'wired-rep-fee', 'rep-wired-subsidy', 'rep-wired-fee', 'pros-pay', 'detailProsPay'];   // rep-wired-fee 추가 (V86)
         moneyFields.forEach(id => {
             const el = document.getElementById(id);
             if (el) {
@@ -32409,7 +32438,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V566';
+        const APP_VER = 'V567';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -32417,6 +32446,9 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V567', d: '2026-12-15', items: [
+                ['🤝 스캔 등록도 개통보고처럼 결합을 넣어요: 통신사별 결합 버튼(LG 참 쉬운 · 투게더 인원 · KT 총액 · SKT 요즘가족 · 온가족)을 누르면 결합 할인(월)이 자동 계산되고, 사진에 결합 할인 금액이 있으면 AI가 읽어 넣어요 → 저장하면 매달 내실 금액에서 결합 할인이 빠져요 (예전엔 스캔으로 등록하면 결합 할인이 빠졌어요)'],
+            ] },
             { v: 'V566', d: '2026-12-15', items: [
                 ['🧾 고객 정보: 부가서비스와 추가정책 \'부가\'에 같은 이름(예: 캐치콜플러스)이 두 번 보이던 것 → 한 번만 보여요 (유지 날짜가 있으면 \'부가 유지 → 날짜\' 줄은 그대로)'],
             ] },
