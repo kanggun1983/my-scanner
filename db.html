@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V568">
+    <link rel="stylesheet" href="crm.css?v=V570">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -509,7 +509,7 @@
 
             <!-- ☀️ V358 오늘 카드: 할 일 · 약속 · 명함 · 실적을 탭 하나로 (아래 조각들을 열 때 이 안으로 옮김) -->
             <section id="todayCard" class="bg-white border border-gray-200 rounded-2xl mb-2.5 overflow-hidden" aria-label="오늘">
-                <div class="flex items-center gap-2 px-3 pt-2.5 pb-1.5"><b class="text-[16px] text-gray-900">오늘</b><span id="todayCardDate" class="text-xs text-gray-500"></span><span class="flex-1"></span><button type="button" id="moneyListBtn" class="h-8 px-2.5 rounded-lg text-[13px] font-bold dz-soft green">송금<span id="moneyListN" class="hidden ml-1 inline-block min-w-[19px] px-1 rounded-full bg-emerald-600 text-white text-[11px] leading-[18px]"></span></button><button type="button" id="todayCardCal" class="h-8 px-2.5 rounded-lg text-[13px] font-bold dz-soft blue">약속 달력 ›</button></div>
+                <div class="flex items-center gap-2 px-3 pt-2.5 pb-1.5"><b class="text-[16px] text-gray-900">오늘</b><span id="todayCardDate" class="text-xs text-gray-500"></span><span class="flex-1"></span><button type="button" id="moneyPayBtn" class="h-8 px-2.5 rounded-lg text-[13px] font-bold bg-amber-50 text-amber-900 border border-amber-200">대납<span id="moneyPayN" class="hidden ml-1 inline-block min-w-[19px] px-1 rounded-full bg-amber-600 text-white text-[11px] leading-[18px]"></span></button><button type="button" id="moneyListBtn" class="h-8 px-2.5 rounded-lg text-[13px] font-bold dz-soft green">송금<span id="moneyListN" class="hidden ml-1 inline-block min-w-[19px] px-1 rounded-full bg-emerald-600 text-white text-[11px] leading-[18px]"></span></button><button type="button" id="todayCardCal" class="h-8 px-2.5 rounded-lg text-[13px] font-bold dz-soft blue">약속 달력 ›</button></div>
                 <div class="flex gap-1 mx-2.5 mb-2 p-1 rounded-xl bg-gray-100" role="group" aria-label="오늘 보기">
                     <button type="button" data-today-tab="todo" class="flex-1 h-9 rounded-lg text-[13.5px] font-bold">할 일<span data-today-badge="todo" class="hidden ml-1 inline-block min-w-[19px] px-1 rounded-full bg-red-600 text-white text-[11px] leading-[18px]"></span></button>
                     <button type="button" data-today-tab="prom" class="flex-1 h-9 rounded-lg text-[13.5px] font-bold">약속<span data-today-badge="prom" class="hidden ml-1 inline-block min-w-[19px] px-1 rounded-full bg-orange-500 text-white text-[11px] leading-[18px]"></span></button>
@@ -13728,20 +13728,24 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             const tpl = String(appSettings.sendDoneTpl || '').trim() || SEND_DONE_TPL;
             return tpl.replace(/\{이름\}/g, msgName(c)).replace(/\{매장\}/g, msgStoreName()).replace(/\{담당자\}/g, custStaffName(c) || getStaffName() || msgStoreName())
                 .replace(/\{금액\}/g, amt ? amt.toLocaleString() : '').replace(/\{은행\}/g, String(c[`prom${k}Bank`] || '').trim()).replace(/\{계좌\}/g, masked)
-                .replace(/ {2,}/g, ' ').replace(/ \(으\)로/g, '(으)로').trim();
+                .replace(/ {2,}/g, ' ').replace(/ \(으\)로/g, '(으)로').replace(/을\(으\)로/g, '을').trim();   // 💬 V570 계좌 없으면 '원을(으)로' → '원을'
         }
-        async function sendDoneSchedule(c, k, atMs) {
+        async function sendDoneSchedule(c, k, atMs, quiet) {   // 💬 V570 '지금' = 악세 문자처럼 바로 발송 (예약 X) · 고른 시간 · 자동(밤)이면 예약
             const to = smsMobileDigits(c.phone);
             if (!to) throw new Error('휴대폰 번호가 없어서 못 보내요.');
             if (!pushRelayReady()) throw new Error('문자 중계 서버가 연결 안 돼 있어요 (설정 → 🔌 연결).');
-            const sendAt = missQuiet(Math.max(Number(atMs) || 0, Date.now() + 60 * 1000));
-            const id = `asd-${String(c.id).replace(/[^A-Za-z0-9_-]/g, '')}-${k}-${Date.now().toString(36)}`, text = sendDoneText(c, k);
-            const dev = smsDevFor(ownerOf(c), 'task');   // 👤 V389
-            await callSms('schedule', { items: [{ id, to, name: c.name || '', auto: false, sendAt, text, ...(dev ? { dev } : {}) }] });
-            const line = `[${getTodayStr().replace(/-/g, '.')} ${nowHHMM()}] 💰 송금 완료 알림 문자 ${fmtSmsWhen(sendAt)} 예약 · ${getStaffName() || '-'}`;
-            txCustomerUpdate(c.id, (cur) => ({ contactHistory: appendLine(cur.contactHistory, line), __audit: '송금 완료 알림' })).catch(e => console.warn(e));
+            const t0 = Date.now(), want = Number(atMs) || 0, now = want <= t0 + 60 * 1000 && !(quiet && missQuiet(t0) !== t0);
+            const id = `asd-${String(c.id).replace(/[^A-Za-z0-9_-]/g, '')}-${k}-${t0.toString(36)}`, text = sendDoneText(c, k);
+            const dev = relayVer() >= 12 ? smsDevForItem({ id, to }, new Map([[String(c.id).replace(/[^A-Za-z0-9_-]/g, ''), c]])).dev : '';   // 👤 V389 담당자 폰 · 🏬 V570 없으면 그 매장 폰
+            let sendAt = t0;
+            if (now) { const r = await callSms('test', { to, text, ...(dev ? { dev } : {}) }); if (r && r.ok === false) throw new Error(r.error || r.message || '문자를 못 보냈어요.'); }
+            else { sendAt = missQuiet(Math.max(want || t0, t0 + 60 * 1000)); await callSms('schedule', { items: [{ id, to, name: c.name || '', auto: false, sendAt, text, ...(dev ? { dev } : {}) }] }); }
+            const line = `[${getTodayStr().replace(/-/g, '.')} ${nowHHMM()}] 💰 송금 완료 알림 문자 ${now ? '보냄' : `${fmtSmsWhen(sendAt)} 예약`} · ${getStaffName() || '-'}`;
+            c[`prom${k}SmsAt`] = sendAt;   // 💬 V570 목록에 '완료 문자 보냄 · 예약' 표시
+            txCustomerUpdate(c.id, (cur) => ({ contactHistory: appendLine(cur.contactHistory, line), [`prom${k}SmsAt`]: sendAt, __audit: '송금 완료 알림' })).catch(e => console.warn(e));
             return sendAt;
         }
+        const sendDoneMsg = (t) => t <= Date.now() + 5000 ? '💰 송금 완료 문자를 보냈어요' : `💰 송금 완료 문자 ${fmtSmsWhen(t)}에 보내요 (예약)`;
         /* 💸 V382 송금 · 대납 목록 — 모든 고객의 매장대납 · 고객송금(1 · 2번 칸)을 한곳에 (보낼 것 · 보낸 것)
              · [✅ 처리] = 약속 달력 체크와 같음 (누가 언제 · 고객송금이면 완료 알림 문자) · 계좌 복사 · 고객카드 */
         const MONEY_LAB = { Pay: '매장대납', Send: '고객송금', Pay2: '매장대납 2', Send2: '고객송금 2', PayW: '매장대납 (유선)' };
@@ -13757,18 +13761,20 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             }));
             return out;
         }
+        const moneyIsPay = (r) => /Pay/.test(r.k);   // 💸 V569 매장대납(무선 · 유선 · 2) / 고객송금 따로
         function moneyBadge() {
-            const n = moneyRows().filter(r => !r.done).length, el = document.getElementById('moneyListN');
-            if (el) { el.textContent = n > 99 ? '99+' : String(n); el.classList.toggle('hidden', !n); }
+            const L = moneyRows().filter(r => !r.done), put = (id, n) => { const el = document.getElementById(id); if (el) { el.textContent = n > 99 ? '99+' : String(n); el.classList.toggle('hidden', !n); } };
+            put('moneyPayN', L.filter(moneyIsPay).length); put('moneyListN', L.filter(r => !moneyIsPay(r)).length);
         }
-        let moneyTab = 'todo';
-        function moneySheet() {
+        let moneyTab = 'todo', moneyKind = 'all';
+        function moneySheet(kind) {
+            if (kind) moneyKind = kind;
             let sh = document.getElementById('moneySheet'); if (sh) sh.remove();
             sh = document.createElement('div'); sh.id = 'moneySheet';
             sh.className = 'fixed inset-0 z-[61] flex items-end sm:items-center justify-center bg-black/50';
             const W = (n) => `${Number(n || 0).toLocaleString('ko-KR')}원`, today = getTodayStr();
             const draw = () => {
-                const all = moneyRows(), todo = all.filter(r => !r.done).sort((a, b) => (a.d || '9999').localeCompare(b.d || '9999')), cut = addDaysStr(today, -90);
+                const all = moneyRows().filter(r => moneyKind === 'all' || (moneyKind === 'pay') === moneyIsPay(r)), todo = all.filter(r => !r.done).sort((a, b) => (a.d || '9999').localeCompare(b.d || '9999')), cut = addDaysStr(today, -90);
                 const done = all.filter(r => r.done && (r.doneAt || r.d || '').slice(0, 10) >= cut).sort((a, b) => (b.doneAt || b.d).localeCompare(a.doneAt || a.d));
                 const L = moneyTab === 'todo' ? todo : done, sum = (A) => A.reduce((t, r) => t + r.amt, 0), month = today.slice(0, 7);
                 const row = (r) => {
@@ -13781,24 +13787,28 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                         ${r.pi !== undefined ? `<div class="text-[12.5px] text-gray-700">📆 나눠서 대납 <b>${r.pi + 1}/${r.pn}번째</b> · 전체 ${escapeHtml(r.parts)}</div>` : ''}
                         ${r.bank || r.holder || r.acct ? `<div class="flex items-center gap-2 text-[13px] text-gray-800"><span class="flex-1 min-w-0 truncate">🏦 ${escapeHtml([r.bank, r.holder, r.acct].filter(Boolean).join(' '))}</span>${r.acct ? `<button type="button" data-mn-copy="${escapeHtml([r.bank, r.acct, r.holder].filter(Boolean).join(' '))}" class="flex-shrink-0 h-8 px-2.5 rounded-lg border border-gray-300 bg-white text-xs font-bold text-gray-700">📋 복사</button>` : ''}</div>` : ''}
                         ${r.memo ? `<p class="text-[12px] text-gray-500 truncate">${escapeHtml(r.memo)}</p>` : ''}
+                        ${r.done && !moneyIsPay(r) && smsMobileDigits(r.c.phone) ? (() => { const a0 = Number(r.c[`prom${r.k}SmsAt`]) || 0, dAt = Date.parse(r.doneAt || '') || 0, at = a0 && (!dAt || a0 >= dAt - 60e3) ? a0 : 0; return `<div class="flex items-center gap-2 text-[12.5px] ${at ? 'text-emerald-800' : 'text-amber-800'}"><span class="flex-1 min-w-0">${at ? (at <= Date.now() ? `💬 완료 문자 보냈어요 · ${escapeHtml(fmtSmsWhen(at))}` : `💬 완료 문자 ${escapeHtml(fmtSmsWhen(at))}에 보낼 예정 (예약)`) : '💬 완료 문자 안 보냈어요'}</span><button type="button" data-mn-sms="${escapeHtml(r.c.id)}|${r.k}" class="flex-shrink-0 h-8 px-2.5 rounded-lg border ${at ? 'border-gray-300 bg-white text-gray-700' : 'border-emerald-600 bg-emerald-600 text-white'} text-xs font-bold">${at ? '다시 보내기' : '💬 완료 문자 보내기'}</button></div>`; })() : ''}
                         <div class="grid grid-cols-2 gap-1.5"><button type="button" data-mn-card="${escapeHtml(r.c.id)}" class="h-10 rounded-xl border border-gray-300 bg-white text-[13px] font-bold text-gray-700">👤 고객카드</button><button type="button" data-mn-done="${escapeHtml(r.c.id)}|${r.k}${r.pi !== undefined ? `|${r.pi}` : ''}" class="h-10 rounded-xl text-[13px] font-bold ${r.done ? 'border border-gray-300 bg-white text-gray-700' : 'bg-emerald-600 text-white'}">${r.done ? '↩ 처리 취소' : '✅ 처리했어요'}</button></div>
                     </div>`;
                 };
                 sh.innerHTML = `<div class="w-full sm:max-w-md bg-gray-50 rounded-t-2xl sm:rounded-2xl max-h-[92vh] overflow-y-auto">
                     <div class="sticky top-0 z-10 bg-white border-b border-gray-200 px-4 pt-3 pb-2 space-y-2">
-                        <div class="flex items-center justify-between"><p class="text-[17px] font-bold text-gray-900">💸 송금 · 대납 목록</p><button type="button" data-mn-close class="w-10 h-10 rounded-xl text-gray-500 text-xl" aria-label="닫기">✕</button></div>
+                        <div class="flex items-center justify-between"><p class="text-[17px] font-bold text-gray-900">${moneyKind === 'pay' ? '💸 매장대납 목록' : (moneyKind === 'send' ? '💰 고객송금 목록' : '💸 송금 · 대납 목록')}</p><button type="button" data-mn-close class="w-10 h-10 rounded-xl text-gray-500 text-xl" aria-label="닫기">✕</button></div>
+                        <div class="flex gap-1">${[['all', '전체'], ['pay', '💸 대납'], ['send', '💰 송금']].map(([k, l]) => `<button type="button" data-mn-kind="${k}" aria-pressed="${moneyKind === k}" class="h-8 px-3 rounded-full border text-[12.5px] font-bold ${moneyKind === k ? 'bg-gray-900 border-gray-900 text-white' : 'bg-white border-gray-300 text-gray-700'}">${l}</button>`).join('')}</div>
                         <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-gray-100">${[['todo', `보낼 것 ${todo.length}`], ['done', `보낸 것 ${done.length}`]].map(([k, l]) => `<button type="button" data-mn-tab="${k}" aria-pressed="${moneyTab === k}" class="h-9 rounded-lg text-[13.5px] font-bold ${moneyTab === k ? 'bg-white text-emerald-800 shadow-sm' : 'text-gray-500'}">${l}</button>`).join('')}</div>
                         <p class="text-[12.5px] font-bold text-gray-700">${moneyTab === 'todo' ? `보낼 돈 합계 <span class="text-emerald-800">${W(sum(todo))}</span>${todo.some(r => r.d && r.d < today) ? ` · <span class="text-red-700">지난 것 ${todo.filter(r => r.d && r.d < today).length}건</span>` : ''}` : `이번 달 보낸 돈 <span class="text-emerald-800">${W(sum(done.filter(r => (r.doneAt || r.d).slice(0, 7) === month)))}</span> · 최근 90일`}</p>
                     </div>
-                    <div class="p-3 space-y-2">${L.length ? L.map(row).join('') : `<p class="py-10 text-center text-sm text-gray-500">${moneyTab === 'todo' ? '보낼 송금 · 대납이 없어요 ✅' : '최근 90일 보낸 기록이 없어요'}</p>`}
+                    <div class="p-3 space-y-2">${L.length ? L.map(row).join('') : `<p class="py-10 text-center text-sm text-gray-500">${moneyTab === 'todo' ? (moneyKind === 'pay' ? '보낼 대납이 없어요 ✅' : (moneyKind === 'send' ? '보낼 송금이 없어요 ✅' : '보낼 송금 · 대납이 없어요 ✅')) : '최근 90일 보낸 기록이 없어요'}</p>`}
                         <p class="text-[11.5px] text-gray-500 px-1">안내서 서명 · 고객카드 약속 칸(매장대납 · 고객송금)에 넣은 것이 모여요 · 처리하면 약속 달력에도 체크돼요</p></div>
                 </div>`;
             };
             sh.addEventListener('click', async (e) => {
                 if (e.target === sh || e.target.closest('[data-mn-close]')) { sh.remove(); return; }
                 const tb = e.target.closest('[data-mn-tab]'); if (tb) { moneyTab = tb.dataset.mnTab; draw(); return; }
+                const kb = e.target.closest('[data-mn-kind]'); if (kb) { moneyKind = kb.dataset.mnKind; draw(); return; }   // 💸 V569
                 const cp = e.target.closest('[data-mn-copy]'); if (cp) { const ok = await copyTextSafe(cp.dataset.mnCopy); stockToast(ok ? '📋 계좌를 복사했어요' : '복사하지 못했어요'); return; }
                 const cd = e.target.closest('[data-mn-card]'); if (cd) { sh.remove(); openProfileCard(cd.dataset.mnCard); return; }
+                const ms = e.target.closest('[data-mn-sms]'); if (ms) { const [sid, sk] = ms.dataset.mnSms.split('|'), sc = customerDB.find(x => x.id === sid); if (sc) afterSendDone(sc, sk, true, () => draw()); return; }   // 💬 V570
                 const dn = e.target.closest('[data-mn-done]'); if (!dn) return;
                 const [id, key, piS] = dn.dataset.mnDone.split('|'), c = customerDB.find(x => x.id === id); if (!c) return;
                 if (!(await lockGate(c, '약속 처리'))) return;
@@ -13820,18 +13830,19 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                     await saveUpdate(doc(db, 'smart_customers', id), { [`prom${key}Chk`]: on, [`prom${key}DoneBy`]: on ? (getStaffName() || '') : '', [`prom${key}DoneAt`]: on ? new Date().toISOString() : '', updatedAt: new Date().toISOString(), __audit: on ? '송금 · 대납 처리' : '송금 · 대납 처리 취소' });
                     c[`prom${key}Chk`] = on; c[`prom${key}DoneBy`] = on ? (getStaffName() || '') : ''; c[`prom${key}DoneAt`] = on ? new Date().toISOString() : '';
                     stockToast(on ? `✅ ${MONEY_LAB[key]} 처리했어요` : '↩ 보낼 것으로 돌렸어요'); draw(); moneyBadge();
-                    if (on) afterSendDone(c, key);
+                    if (on) afterSendDone(c, key, false, () => draw());
                 } catch (err) { dn.disabled = false; customAlert(koreanError(err, '저장')); }
             });
             document.body.appendChild(sh); draw();
         }
-        document.addEventListener('click', (e) => { if (e.target.closest('#moneyListBtn, [data-money-list]')) moneySheet(); });
-        function afterSendDone(c, k) {   // 고객송금 처리 체크한 직후 (고객 수정 저장 · 약속 달력 체크)
+        document.addEventListener('click', (e) => { const b = e.target.closest('#moneyListBtn, #moneyPayBtn, [data-money-list]'); if (b) moneySheet(b.id === 'moneyPayBtn' ? 'pay' : (b.id === 'moneyListBtn' ? 'send' : 'all')); });   // 💸 V569 [대납] · [송금] 따로
+        function afterSendDone(c, k, force, onSent) {   // 고객송금 처리 체크한 직후 (고객 수정 저장 · 약속 달력 체크) · 💬 V570 force = 목록에서 [완료 문자 보내기]
             if (!c || !/^Send2?$/.test(k)) return;
-            const mode = appSettings.sendDoneMode || 'ask';
+            const mode = force ? 'ask' : (appSettings.sendDoneMode || 'ask');
             if (mode === 'off') return;
-            if (!smsMobileDigits(c.phone)) return;
-            if (mode === 'auto') { sendDoneSchedule(c, k, 0).then(at => stockToast(`💰 송금 완료 알림 ${fmtSmsWhen(at)} 보내요`)).catch(e => customAlert(e.message || '송금 알림을 못 보냈어요.')); return; }
+            if (!smsMobileDigits(c.phone)) { if (force) customAlert('휴대폰 번호가 없어서 못 보내요.'); return; }
+            if (force && !pushRelayReady()) return customAlert('문자 중계 서버가 연결 안 돼 있어요 (설정 → 🔌 연결).');
+            if (mode === 'auto') { sendDoneSchedule(c, k, 0, true).then(at => { stockToast(sendDoneMsg(at)); if (onSent) onSent(at); }).catch(e => customAlert(e.message || '송금 알림을 못 보냈어요.')); return; }
             const pad = (n) => String(n).padStart(2, '0'), d0 = new Date(Date.now() + 30 * 60e3), defAt = `${d0.getFullYear()}-${pad(d0.getMonth() + 1)}-${pad(d0.getDate())}T${pad(d0.getHours())}:${pad(d0.getMinutes())}`;
             const S = siseSheet('💰 고객에게 송금 완료 알림을 보낼까요?', `${escapeHtml(c.name || '고객')}님 · 휴대폰으로 문자`, () => `
                 <div class="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-[13.5px] text-gray-900 whitespace-pre-wrap leading-relaxed">${escapeHtml(sendDoneText(c, k))}</div>
@@ -13846,7 +13857,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                 let at = 0;
                 if (b.dataset.sd === 'at') { at = Date.parse(S.sh.querySelector('[data-sd-at]').value || ''); if (!isFinite(at)) return customAlert('보낼 시간을 골라 주세요.'); }
                 b.disabled = true;
-                try { const t = await sendDoneSchedule(c, k, at); S.close(); stockToast(`💰 ${fmtSmsWhen(t)}에 보내요`); } catch (err) { b.disabled = false; customAlert(err.message || '못 보냈어요.'); }
+                try { const t = await sendDoneSchedule(c, k, at); S.close(); stockToast(sendDoneMsg(t)); if (onSent) onSent(t); } catch (err) { b.disabled = false; customAlert(err.message || '못 보냈어요.'); }
             });
         }
         function renderSendDone() {
@@ -32438,7 +32449,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V568';
+        const APP_VER = 'V570';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -32446,6 +32457,14 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V570', d: '2026-12-16', items: [
+                ['💬 송금 완료 문자 [지금 보내기]가 악세 문자처럼 바로 나가요 (전에는 1분 뒤 예약으로 잡혔어요) · 계좌 없이 보낼 때 \'원을(으)로\' 어색한 문구도 고쳤어요'],
+                ['💬 송금 · 대납 목록: 처리한 고객송금에 \'완료 문자 보냈는지\'가 보여요 · 못 보냈으면 [💬 완료 문자 보내기]로 다시 보낼 수 있어요 (매장대납은 고객 문자가 없어요)'],
+                ['🏬 송금 완료 문자도 다른 자동문자처럼 그 매장 폰으로 나가요 (매장이 여러 개일 때)'],
+            ] },
+            { v: 'V569', d: '2026-12-16', items: [
+                ['💸 오늘 카드: [대납] · [송금] 버튼이 따로 생겼어요 — 매장대납(무선 · 유선)은 [대납], 고객에게 보내는 돈은 [송금] 숫자로 · 누르면 그 목록만 (목록 위 \'전체 · 대납 · 송금\'으로 바꿔 보기)'],
+            ] },
             { v: 'V568', d: '2026-12-15', items: [
                 ['🤝 U+투게더: \'LTE 프리미엄 에센셜\'도 투게더 대상 요금제로 계산해요 (예전엔 \'대상 요금제가 아니라 결합이 해지돼요\'로 0원이었어요)'],
                 ['🤝 스캔 \'가족 결합\': \'가족결합\' · \'인터넷 결합\' 버튼이 같은 칸이라 \'결합 있음\' 하나로 합쳤어요 (무슨 결합인지는 아래 통신사별 버튼)'],
