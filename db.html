@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V573">
+    <link rel="stylesheet" href="crm.css?v=V574">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -12088,7 +12088,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             let changed = after && kd && today >= kd, plan2 = tgt, kd2 = kd, cur = after;
             const k2 = gdK2(g);   /* 🛠 V521 2차 요금제 변경까지 반영 (1차 날짜가 지난 뒤) */
             if (changed && k2 && k2.target && k2.fee) { const a2 = mkAfter(gdAfterPay(g, k2.fee, k2.target)); if (a2) { if (k2.date && today >= k2.date) { cur = a2; plan2 = k2.target; kd2 = k2.date; after = null; } else { after = a2; plan2 = k2.target; kd2 = k2.date; } } }
-            let adds = (g.promises || []).filter(x => x && (x.kind === '부가' || x.kind === '보험') && gdNum(x.fee)).map(x => ({ kind: x.kind, name: String(x.name || '').trim(), fee: gdNum(x.fee), until: x.code ? computeKeepDate(g.date, x.code) : '' })).filter(x => !x.until || today < x.until);
+            let adds = gdPr(g).filter(x => x && (x.kind === '부가' || x.kind === '보험') && gdNum(x.fee)).map(x => ({ kind: x.kind, name: String(x.name || '').trim(), fee: gdNum(x.fee), until: x.code ? computeKeepDate(g.date, x.code) : '' })).filter(x => !x.until || today < x.until);
             if (!adds.length && Array.isArray(addsFallback) && addsFallback.length) adds = addsFallback;
             return payWithAdds({ src: 'guide', date: g.date, inst, left, n, pfee: C.pfee, sel: C.sel, comb: C.comb, wel: C.wel, card: C.card, planNet: changed ? cur.planNet : C.planNet, total: changed ? cur.total : inst + C.planNet, plan: changed ? (after ? tgt : plan2) : (g.plan.name || ''), changed, kd: kd2, tgt: plan2, after: changed && after === cur ? null : after, afterTxt: changed ? cur.txt : (after ? after.txt : ''), adds, gid: g.id });
         }
@@ -26254,7 +26254,7 @@ familyStr + `\n` +
                 case 'card': case 'cardreg': return ic || pc;
                 case 'mnp': return /번호이동|MNP/.test(String(g.actType || ''));
                 case 'used': return dev && gdNum(dv.used) > 0;
-                case 'addon': return (g.promises || []).some(p => (p.kind === '부가' || p.kind === '보험') && (String(p.name || '').trim() || p.code));
+                case 'addon': return gdPr(g).some(p => (p.kind === '부가' || p.kind === '보험') && (String(p.name || '').trim() || p.code));
                 case 'wel': return !!pl.welType || gdNum(pl.comb) > 0;
                 case 'pub': return dev && g.sup === '공시';
                 case 'sel': return g.sup === '선약';
@@ -26320,6 +26320,7 @@ familyStr + `\n` +
         function gdCarLabel(g) { if (!g || g.carrier !== '알뜰폰') return (g && g.carrier) || ''; const b = String(g.mvnoName || '').trim(); return `알뜰폰${g.mvnoNet ? `(${g.mvnoNet})` : ''}${b ? ` ${b}` : ''}`; }   // 📶 알뜰폰(SK) 세븐모바일
         function gdTitle(g) { if (g && g.kind === 'wired') { const w = g.w || {}; return ['인터넷', w.intName, w.tvName ? '+ ' + w.tvName : ''].filter(Boolean).join(' ').slice(0, 80); } return (g.kind === 'usim' ? '유심단독' : (g.dev.name || g.dev.code || '단말기')) + (g.plan && g.plan.name ? ` · ${g.plan.name}` : ''); }
         function gdFindCust(phone) { const d = phoneDigits(phone); if (!/^01\d{8,9}$/.test(d)) return null; return customerDB.find(c => c.id === d || phoneDigits(c.phone) === d) || null; }
+        function gdPr(g) { return ((g && g.promises) || []).filter(p => p && !p.off); }   // ➕ V574 미가입으로 고른 부가 · 보험은 안내서 · 가입서류 · 금액에서 빼요
         function gdCarOf(v) { return /^알뜰/.test(String(v || '')) ? '알뜰폰' : (GD_CARRIERS.includes(v) ? v : ''); }
         /* =====================================================================
            📶 요금제 혜택 (V236) — 음성 · 문자 · 데이터 · 부가통화 · 공유 · 혜택 · 연령 혜택 · 초과 요금
@@ -26535,12 +26536,14 @@ familyStr + `\n` +
         function gdApplyDealer(g, name) {
             g.dealer = String(name || '').trim().slice(0, 30);
             const d = dealerByName(g.dealer);
+            const offK = new Set((g.promises || []).filter(p => p.fromDealer && p.off).map(p => `${p.kind}|${p.name}`));   // ➕ V574 미가입으로 고른 거래처 줄은 다시 넣어도 미가입
             g.promises = (g.promises || []).filter(p => !p.fromDealer);
             if (d) {
                 if (gdCarOf(d.carrier)) g.carrier = gdCarOf(d.carrier);
                 if (mvnoNetOf(d.carrier)) g.mvnoNet = mvnoNetOf(d.carrier);   // 📶 거래처가 알뜰폰(SK)면 망도
                 d.addons.filter(a => a.code).forEach(a => g.promises.push({ kind: '부가', name: a.name, code: a.code, fromDealer: true }));
                 if (d.ins.code) g.promises.push({ kind: '보험', name: d.ins.name, code: d.ins.code, fromDealer: true });
+                g.promises.forEach(p => { if (p.fromDealer && offK.has(`${p.kind}|${p.name}`)) p.off = true; });
             }
             if (!g.keepTouched) g.keep.code = gdKeepDefault(g);
         }
@@ -26650,7 +26653,7 @@ familyStr + `\n` +
             const wa = gdWelAutoOn(g) ? gdWelAuto(p.welType, wb, gdWelVer(g)) : (p.welType ? gdNum(p.wel) : 0);
             const wel = Math.min(wb, wa), card = gdNum(p.card);
             const planRaw = after - wel - comb - card, planNet = g.ir ? Math.floor(Math.max(0, planRaw) / 10) * 10 : Math.max(0, planRaw);   // 🛠 V473 새 안내서는 요금 10원 아래 버림 (고객카드 · 개통등록 실납부금 · 청구서와 같게)
-            const addFee = (g.promises || []).filter(x => x && (x.kind === '부가' || x.kind === '보험')).reduce((t, x) => t + gdNum(x.fee), 0);   // 부가·보험 월 금액 (유지 기간 동안 · 별도)
+            const addFee = gdPr(g).filter(x => x && (x.kind === '부가' || x.kind === '보험')).reduce((t, x) => t + gdNum(x.fee), 0);   // 부가·보험 월 금액 (유지 기간 동안 · 별도)
             return { price, pub, icard, loan, n, month, fee, pfee, sel, wel, comb, card, planRaw, planNet, addFee, total: month + planNet };
         }
         function gdAfterPay(g, fee, tName) {   /* 🛠 V520 tName = 2차로 바꿀 요금제 이름 (없으면 1차) */   // 📶 V377 바꾼 요금제의 매달 내실 금액 (휴대폰 할부는 그대로 · 선약 → 결합 → 복지 → 요금 할인 카드 순서는 지금 요금과 같게)
@@ -26999,7 +27002,7 @@ familyStr + `\n` +
             if (c.addFee) { gdFont(x, 11, 700); gdWrapText(x, `+ 부가 · 보험 월 ${W(c.addFee)} (유지 기간 동안)`, colW - 24).forEach(l => { T(l, tx + 12, my + 4, 11, 700, '#4338CA'); my += 15; }); }
             y += boxH + 14;
             // ④ C 유심 · 보험 · 부가
-            const names = (k) => (g.promises || []).filter(p => p.kind === k && (String(p.name || '').trim() || gdNum(p.fee))).map(p => `${String(p.name || '').trim() || k}${gdNum(p.fee) ? ` 월 ${W(gdNum(p.fee))}` : ''}`);
+            const names = (k) => gdPr(g).filter(p => p.kind === k && (String(p.name || '').trim() || gdNum(p.fee))).map(p => `${String(p.name || '').trim() || k}${gdNum(p.fee) ? ` 월 ${W(gdNum(p.fee))}` : ''}`);
             const usimTxt = g.usim.pay === '면제' ? '면제' : (g.usim.pay === '기존 유심' ? '기존 유심 사용' : g.usim.pay === '매장대납' ? `${W(gdNum(g.usim.fee))} 매장에서 대신 내 드려요` : `${W(gdNum(g.usim.fee))} ${g.usim.pay}`);
             const cells = [[1, '유심', usimTxt], ...(gdJoinOn(g) ? [[0, '가입비', gdJoinTxt(g)]] : []), [0, '휴대폰 보험', names('보험').join(', ') || '없음'], [0, '부가서비스', names('부가').join(', ') || '없음']], cw = IW / cells.length;   // 💳 V462 알뜰폰 가입비 칸
             gdFont(x, 13.5, 700);
@@ -27039,7 +27042,7 @@ familyStr + `\n` +
                 panel(gdMvTxt(g) ? '가입 유지 · 변경 안내' : '요금제 유지 · 변경 안내', ls, { fill: '#EEF2FF', stroke: '#C7D2FE', titleColor: '#312E81', color: '#1E1B4B' });
             }
             { const ld = gdLineDate(g); if (ld) panel('🔒 최소 회선 유지 기간 · 꼭 지켜 주세요', [`${gdDot(ld)}까지 (${keepLabel(g.line.code)}) 해지 · 번호이동 없이 지금 회선을 유지해 주세요`, '그 날짜가 지나도 약정 기간 안에 해지 · 번호이동하면 위약금(할인반환금)이 나와요'], { fill: '#FEF2F2', stroke: '#F87171', titleColor: '#B91C1C', color: '#7F1D1D', size: 13 }); }   /* 🔒 V546 */
-            const pl = (g.promises || []).filter(p => String(p.name || '').trim() || p.code || gdNum(p.fee)).map(p => { const d = p.code ? computeKeepDate(g.date, p.code) : ''; return `${p.kind} ${String(p.name || '').trim() || '(이름 없음)'}${gdNum(p.fee) ? ` (월 ${W(gdNum(p.fee))})` : ''}${p.code ? ` · ${keepLabel(p.code)} 유지${d ? ` (${gdDot(d)}부터 해지 가능)` : ''}` : ''}`; });
+            const pl = gdPr(g).filter(p => String(p.name || '').trim() || p.code || gdNum(p.fee)).map(p => { const d = p.code ? computeKeepDate(g.date, p.code) : ''; return `${p.kind} ${String(p.name || '').trim() || '(이름 없음)'}${gdNum(p.fee) ? ` (월 ${W(gdNum(p.fee))})` : ''}${p.code ? ` · ${keepLabel(p.code)} 유지${d ? ` (${gdDot(d)}부터 해지 가능)` : ''}` : ''}`; });
             if (g.gift) pl.push(`사은품: ${g.gift}`);
             if (pl.length) panel('매장과 한 약속', pl, { fill: '#FFFBEB', stroke: '#FCD34D', titleColor: '#78350F', color: '#451A03' });
             const snap = g.st !== 'draft' && Array.isArray(g.notes) && g.notes.length;   // 서명한 안내서는 그때 문구 그대로
@@ -27219,9 +27222,12 @@ familyStr + `\n` +
             return g.promises.map((p, i) => {
                 const d = p.code ? computeKeepDate(g.date, p.code) : '';
                 const tone = p.kind === '부가' ? 'bg-indigo-50 text-indigo-800' : (p.kind === '보험' ? 'bg-emerald-50 text-emerald-800' : 'bg-gray-100 text-gray-700');
-                const paid = p.kind === '부가' || p.kind === '보험';
+                const paid = p.kind === '부가' || p.kind === '보험', off = paid && !!p.off;   // ➕ V574 가입 · 미가입
+                const join = paid ? `<div class="flex rounded-lg border border-gray-300 overflow-hidden flex-shrink-0" role="group" aria-label="가입 여부"><button type="button" data-gd-pjoin="${i}" data-v="1" aria-pressed="${!off}" class="h-10 px-2.5 text-[13px] font-bold ${off ? 'bg-white text-gray-500' : 'bg-emerald-600 text-white'}">가입</button><button type="button" data-gd-pjoin="${i}" data-v="0" aria-pressed="${off}" class="h-10 px-2.5 text-[13px] font-bold border-l border-gray-300 ${off ? 'bg-red-600 text-white' : 'bg-white text-gray-500'}">미가입</button></div>` : '';
+                if (off) return `<div class="rounded-xl border border-red-200 bg-red-50/50 p-2 space-y-1.5"><div class="flex items-center gap-1.5"><span class="flex-shrink-0 w-11 text-center text-[12px] font-bold rounded-lg py-1.5 ${tone}">${escapeHtml(p.kind)}</span><input data-gd-p="${i}" value="${escapeHtml(p.name || '')}" aria-label="${escapeHtml(p.kind)} 이름" class="flex-1 min-w-0 h-11 px-2.5 border border-gray-300 rounded-xl text-[14px] text-gray-500 line-through bg-white"><button type="button" data-gd-pdel="${i}" class="w-10 h-11 rounded-xl text-gray-500 hover:bg-gray-100 flex-shrink-0" aria-label="${escapeHtml(p.kind)} 빼기">✕</button></div>
+                    <div class="flex items-center gap-1.5 pl-[50px]">${join}<span class="text-[12px] font-bold text-red-700 leading-tight">미가입 · 안내서 · 가입서류 · 매달 금액에서 빠져요</span></div></div>`;
                 return `<div class="rounded-xl border border-gray-200 p-2 space-y-1.5"><div class="flex items-center gap-1.5"><span class="flex-shrink-0 w-11 text-center text-[12px] font-bold rounded-lg py-1.5 ${tone}">${escapeHtml(p.kind)}</span><input data-gd-p="${i}" value="${escapeHtml(p.name || '')}" placeholder="${p.kind === '보험' ? '보험 이름 (예: T All케어)' : (p.kind === '부가' ? '부가서비스 이름 (예: V컬러링)' : '예) 3개월 뒤 방문')}" aria-label="${escapeHtml(p.kind)} 이름" class="flex-1 min-w-0 h-11 px-2.5 border border-gray-300 rounded-xl text-[14px] text-gray-900 bg-white"><button type="button" data-gd-pdel="${i}" class="w-10 h-11 rounded-xl text-gray-500 hover:bg-gray-100 flex-shrink-0" aria-label="${escapeHtml(p.kind)} 빼기">✕</button></div>
-                    <div class="flex items-center gap-1.5 pl-[50px]">${paid ? `<input data-gd-pfee="${i}" inputmode="numeric" value="${gdNum(p.fee) ? arWon(p.fee) : ''}" placeholder="월 금액" aria-label="${escapeHtml(p.kind)} 월 금액" class="w-[104px] h-10 px-2.5 border border-gray-300 rounded-xl text-[14px] text-right text-gray-900 bg-white"><span class="text-[12px] text-gray-500 -ml-0.5">원</span>` : ''}<select data-gd-pcode="${i}" aria-label="유지 기간" class="w-[96px] h-10 px-1.5 border border-gray-300 rounded-xl text-[13px] text-gray-900 bg-white">${gdKeepOpts(p.code)}</select><span data-gd-pdate="${i}" class="text-[11px] text-gray-600 leading-tight">${d ? `${gdDot(d)}부터<br>해지 가능` : ''}</span></div></div>`;
+                    ${paid ? `<div class="pl-[50px]">${join}</div>` : ''}<div class="flex items-center gap-1.5 pl-[50px]">${paid ? `<input data-gd-pfee="${i}" inputmode="numeric" value="${gdNum(p.fee) ? arWon(p.fee) : ''}" placeholder="월 금액" aria-label="${escapeHtml(p.kind)} 월 금액" class="w-[104px] h-10 px-2.5 border border-gray-300 rounded-xl text-[14px] text-right text-gray-900 bg-white"><span class="text-[12px] text-gray-500 -ml-0.5">원</span>` : ''}<select data-gd-pcode="${i}" aria-label="유지 기간" class="w-[96px] h-10 px-1.5 border border-gray-300 rounded-xl text-[13px] text-gray-900 bg-white">${gdKeepOpts(p.code)}</select><span data-gd-pdate="${i}" class="text-[11px] text-gray-600 leading-tight">${d ? `${gdDot(d)}부터<br>해지 가능` : ''}</span></div></div>`;
             }).join('');
         }
         // 📺 V301 인터넷 · TV 안내서 쓰기 화면
@@ -27624,6 +27630,8 @@ familyStr + `\n` +
                 const ins = gdInner.querySelectorAll('[data-gd-p]'); if (ins.length) ins[ins.length - 1].focus();
                 return;
             }
+            const pj = e.target.closest('[data-gd-pjoin]');   // ➕ V574 부가 · 보험 가입 / 미가입
+            if (pj) { const p = gd.promises[+pj.dataset.gdPjoin]; if (p) { if (pj.dataset.v === '0') p.off = true; else delete p.off; gdDirty = true; document.getElementById('gdProms').innerHTML = gdPromRows(gd); try { gdRecalcView(); } catch (err) { /* 무시 */ } } return; }
             const del = e.target.closest('[data-gd-pdel]');
             if (del) { gd.promises.splice(+del.dataset.gdPdel, 1); gdDirty = true; document.getElementById('gdProms').innerHTML = gdPromRows(gd); return; }
             if (e.target.closest('[data-gd-scan]')) {
@@ -27750,7 +27758,7 @@ familyStr + `\n` +
             { const ld = gdLineDate(g); if (ld) add('line', '🔒 최소 회선 유지 기간', `${gdDateKo(ld)}까지는 최소 회선 유지 기간이라 해지 · 번호이동 없이 지금 회선을 유지하셔야 합니다. 그 날짜가 지나도 약정 기간 안에 해지 · 번호이동하시면 위약금(할인반환금)이 발생합니다.`, '네, 이해했습니다', true); }   /* 🔒 V546 */
             const down = gdDownLines(g).map(gdSpeak);
             if (down.length) add('down', '⚠️ 요금제 하향 제한 (필수)', down.join(' '), '네, 이해했습니다', true);
-            const pr = (g.promises || []).filter(p => (p.kind === '부가' || p.kind === '보험') && (String(p.name || '').trim() || gdNum(p.fee)));
+            const pr = gdPr(g).filter(p => (p.kind === '부가' || p.kind === '보험') && (String(p.name || '').trim() || gdNum(p.fee)));
             if (pr.length) add('addon', '부가서비스 · 보험', `${pr.map(p => { const d = p.code && g.date ? computeKeepDate(g.date, p.code) : ''; const nm = `${String(p.name || p.kind).trim()}${gdNum(p.fee) ? ` 월 ${W(gdNum(p.fee))}` : ''}`; return d ? `${gdJo(nm, '은', '는')} ${gdDateKo(d)}부터 해지` : `${nm} 유지 후 해지`; }).join(', ')}하실 수 있고, 그 전까지는 꼭 유지해 주셔야 합니다. 해지는 자동으로 되지 않아 직접 하셔야 하고, 날짜가 되면 매장에서 안내 문자를 드립니다.`);
             const disc = [];
             if (c.comb) disc.push(`${String(pl.combName || '').trim() || '결합'} 할인 월 ${W(c.comb)}`);
@@ -27902,7 +27910,7 @@ familyStr + `\n` +
                 ...(kd ? [`요금제 <b>${escapeHtml(g.plan.name || '')}</b> · ${escapeHtml(keepLabel(g.keep.code))} 유지 (${escapeHtml(gdDateKo(kd))}부터 변경 가능)`] : []),
                 ...(g.keep.target ? [`바꿀 요금제: ${escapeHtml(g.keep.target)}${gdNum(g.keep.targetFee) ? ` · 월 ${arWon(gdNum(g.keep.targetFee))}원` : ''}${gdAfterPay(g, g.keep.targetFee) ? ` → 바꾼 뒤 <b>${escapeHtml(gdAfterLine(gdAfterPay(g, g.keep.targetFee)))}</b>` : ''}${(A => A && A.onf && A.onf.warn ? `<br><span class="text-red-700 font-bold">⚠️ ${escapeHtml(A.onf.warn)}</span>` : '')(gdAfterPay(g, g.keep.targetFee))}`] : []),
                 ...((k2 => k2 && (k2.date || k2.target) ? [`2차 변경: ${k2.date ? `${escapeHtml(gdDateKo(k2.date))}부터 ` : ''}<b>${escapeHtml(k2.target || '다른 요금제')}</b>${k2.fee ? ` · 월 ${arWon(k2.fee)}원` : ''}${(A => A ? ` → 2차 뒤 <b>${escapeHtml(gdAfterLine(A))}</b>${A.onf && A.onf.warn ? `<br><span class="text-red-700 font-bold">⚠️ ${escapeHtml(A.onf.warn)}</span>` : ''}` : '')(gdAfterPay(g, k2.fee, k2.target))}`] : [])(gdK2(g))),   // 📶 V368 · 🛠 V527 2차 뒤 금액 · 결합 알림
-                ...(g.promises || []).filter(p => String(p.name || '').trim() || p.code || gdNum(p.fee)).map(p => { const d = p.code ? computeKeepDate(g.date, p.code) : ''; return `${escapeHtml(p.kind)} <b>${escapeHtml(String(p.name || '').trim() || '(이름 없음)')}</b>${gdNum(p.fee) ? ` 월 ${arWon(gdNum(p.fee))}원` : ''}${p.code ? ` · ${escapeHtml(keepLabel(p.code))} 유지${d ? ` (${gdDot(d)}부터 해지 가능)` : ''}` : ''}`; }),
+                ...gdPr(g).filter(p => String(p.name || '').trim() || p.code || gdNum(p.fee)).map(p => { const d = p.code ? computeKeepDate(g.date, p.code) : ''; return `${escapeHtml(p.kind)} <b>${escapeHtml(String(p.name || '').trim() || '(이름 없음)')}</b>${gdNum(p.fee) ? ` 월 ${arWon(gdNum(p.fee))}원` : ''}${p.code ? ` · ${escapeHtml(keepLabel(p.code))} 유지${d ? ` (${gdDot(d)}부터 해지 가능)` : ''}` : ''}`; }),
                 ...(g.gift ? [`사은품: ${escapeHtml(g.gift)}`] : [])
             ];
             return `<section class="rounded-2xl border border-gray-200 bg-white overflow-hidden"><h3 class="px-4 py-2.5 bg-gray-50 border-b border-gray-200 text-[16px] font-extrabold text-gray-900">오늘 개통 내용</h3>
@@ -28020,15 +28028,15 @@ familyStr + `\n` +
         }
 
         /* ---------- 📄 V573 통신사 가입서류 (가입신청서 앞장) — 안내서와 같이 채우고 · 이름 · 서명은 한 번만 (자동이체 예금주가 다르면 그 칸만 따로) ---------- */
-        const GF_SLOTS = { SK1: 'SK 신규 · 번호이동 계약서', SK2: 'SK 기기변경 신청서', KT1: 'KT 서비스 신청서', KT2: 'KT 무선 신청서', LG1: 'LG U+ 가입신청서' };
-        const GF_CARS = [['SKT', 'SK', ['SK1', 'SK2'], '1쪽 신규 · 번호이동 / 2쪽 기기변경'], ['KT', 'KT', ['KT1', 'KT2'], '1쪽 서비스 신청서 / 2쪽 무선 신청서'], ['LG U+', 'LG U+', ['LG1'], '1쪽 가입신청서 (1)']];
+        const GF_SLOTS = { SK1: 'SK 신규 · 번호이동 계약서', SK2: 'SK 기기변경 신청서', KT1: 'KT 서비스 신청서', KT2: 'KT 무선 신청서', LG1: 'LG U+ 가입신청서 (1)', LG2: 'LG U+ 가입신청서 (2)' };
+        const GF_CARS = [['SKT', 'SK', ['SK1', 'SK2'], '1쪽 신규 · 번호이동 / 2쪽 기기변경'], ['KT', 'KT', ['KT1', 'KT2'], '1쪽 서비스 신청서 / 2쪽 무선 신청서'], ['LG U+', 'LG U+', ['LG1', 'LG2'], '1쪽 가입신청서 (1) / 2쪽 가입신청서 (2) · 약관 · 서명']];
         const GF_PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
         function gfOn() { return appSettings.formsOff !== true; }
         function gfMeta() { return (appSettings && appSettings.forms) || {}; }
         function gfPagesFor(g) {   // 이 안내서에 같이 나올 서류 (설정에서 올린 것만)
             if (!g || g.kind === 'wired' || !gfOn()) return [];
             const m = gfMeta();
-            const L = Array.isArray(g.forms) && g.st && g.st !== 'draft' ? g.forms : (g.carrier === 'SKT' ? [g.actType === '기기변경' ? 'SK2' : 'SK1'] : (g.carrier === 'KT' ? ['KT1', 'KT2'] : (g.carrier === 'LG U+' ? ['LG1'] : [])));
+            const L = Array.isArray(g.forms) && g.st && g.st !== 'draft' ? g.forms : (g.carrier === 'SKT' ? [g.actType === '기기변경' ? 'SK2' : 'SK1'] : (g.carrier === 'KT' ? ['KT1', 'KT2'] : (g.carrier === 'LG U+' ? ['LG1', 'LG2'] : [])));
             return L.filter(k => GF_SLOTS[k] && m[k] && m[k].at);
         }
         const gfTplCache = new Map(), gfSignDocs = new Map(), gfImgCache = new Map();
@@ -28049,7 +28057,7 @@ familyStr + `\n` +
         function gfFxInit(g) {   // 고객카드에 있는 것은 먼저 채움
             if (g.fx) return g.fx;
             const c = customerDB.find(x => x.id === g.custId) || gdFindCust(g.phone) || {};
-            g.fx = { dob: gfDob(c.dob), addr: String(c.address || c.addr || '').slice(0, 120), email: '', bill: '', pay: '', bank: '', acct: '', hOther: false, hName: '', hRel: '', hDob: '', usim: String(c.usimSerial || '').slice(0, 40), newNum: '', prev: gfCarOf(c.prevCarrier), prevName: '' };
+            g.fx = { dob: gfDob(c.dob), addr: String(c.address || c.addr || '').slice(0, 120), email: '', bill: '', pay: '', bank: '', acct: '', hOther: false, hName: '', hRel: '', hDob: '', usim: String(c.usimSerial || '').slice(0, 40), usimModel: String(c.usimModel || '').slice(0, 40), limit: '가입', area: '', newNum: '', prev: gfCarOf(c.prevCarrier), prevName: '' };
             return g.fx;
         }
         function gfData(g) {
@@ -28059,8 +28067,8 @@ familyStr + `\n` +
             return {
                 name: g.name || '', phone: g.phone ? formatPhone(phoneDigits(g.phone)) : '', dob: gfDob(f.dob), addr: f.addr || '', email: f.email || '', bill: f.bill || '', pay: f.pay || '', bank: f.bank || '', acct: f.acct || '',
                 hOther: !!f.hOther, hName: f.hOther ? (f.hName || '') : (f.pay ? g.name || '' : ''), hRel: f.hOther ? (f.hRel || '') : (f.pay ? '본인' : ''), hDob: f.hOther ? gfDob(f.hDob) : (f.pay ? gfDob(f.dob) : ''),
-                usim: f.usim || '', newNum: f.newNum || '', prev: f.prev || '', prevName: f.prevName || '', type: g.actType || '신규', usimOnly: !dev,
-                devName: dev ? String(dv.name || dv.code || '') : '', serial: dev ? String(dv.serial || '') : '', price: W(C.price), pub: W(C.pub), pubAlt: W(dev ? gdNum(dv.pub) : 0), sup: g.sup,
+                usim: f.usim || '', usimModel: f.usimModel || '', limit: f.limit === '미가입' ? '미가입' : '가입', usimTxt: [f.usimModel, f.usim].map(v => String(v || '').trim()).filter(Boolean).join(' / '), adds: gdPr(g).filter(p => (p.kind === '부가' || p.kind === '보험') && String(p.name || '').trim()).map(p => String(p.name).trim()).join(', '), ins: gdPr(g).filter(p => p.kind === '보험').map(p => String(p.name || '')).join(' '), area: gfArea(String(f.area || '').trim() || f.addr), newNum: f.newNum || '', prev: f.prev || '', prevName: f.prevName || '', type: g.actType || '신규', usimOnly: !dev,
+                devName: dev ? String(dv.name || dv.code || '') : '', serial: dev ? String(dv.serial || '') : '', price: W(C.price), pub: W(C.pub), pubAlt: W(dev ? gdNum(dv.pub) : 0), sup: g.sup, pick: g.sup === '선약' ? '요금할인' : (g.sup === '공시' ? '단말기할인' : ''),
                 selAlt: W(Math.round(gdNum(p.fee) * 0.25) * term), plan: String(p.name || ''), fee: W(C.pfee), sel: W(C.sel), disc: W(C.pfee - C.planNet), planNet: W(C.planNet),
                 loan: W(C.loan), n: C.n && C.loan ? String(C.n) : '', month: W(C.month), instFee: W(C.fee), total: W(C.total), supTot: W(C.pub + sw), devDisc: W(Math.max(0, C.price - C.pub - sw - C.loan)), cash: dev && !(C.n && C.loan),
                 wel: p.welType || '', y: dd[0] || '', m: dd[1] ? String(+dd[1]) : '', d: dd[2] ? String(+dd[2]) : '', store: (g.store && g.store.name) || '', tel: (g.store && g.store.tel) || '', staff: (g.signed && g.signed.by) || g.createdBy || getStaffName() || '', dealer: g.dealer || ''
@@ -28076,6 +28084,15 @@ familyStr + `\n` +
                 i(img, X0, Y, X1, H = 34) { if (!img) return; const bw = (X1 - X0) * k, bh = H * k, r = Math.min(bw / img.width, bh / img.height), w = img.width * r, h = img.height * r; x.drawImage(img, X0 * k + (bw - w) / 2, Y * k - h / 2, w, h); }
             };
         }
+        const GF_SIDO = { 서울특별시: '서울', 부산광역시: '부산', 대구광역시: '대구', 인천광역시: '인천', 광주광역시: '광주', 대전광역시: '대전', 울산광역시: '울산', 세종특별자치시: '세종', 경기도: '경기', 강원도: '강원', 강원특별자치도: '강원', 충청북도: '충북', 충청남도: '충남', 전라북도: '전북', 전북특별자치도: '전북', 전라남도: '전남', 경상북도: '경북', 경상남도: '경남', 제주특별자치도: '제주' };
+        function gfArea(a) {   // 📍 V574 주소 → 5G 주 생활지역 (시도 · 구시군 · 동읍면) 예: 대구광역시 달서구 상인동 → 대구 / 달서구 / 상인동
+            const t = String(a || '').replace(/[(),·]/g, ' ').split(/\s+/).filter(Boolean); let sd = '', i = 0; const sg = [];
+            if (t[0] && (GF_SIDO[t[0]] || /^(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)/.test(t[0]))) { sd = GF_SIDO[t[0]] || t[0].replace(/(특별자치시|특별자치도|특별시|광역시|도|시)$/, '') || t[0]; i = 1; }
+            while (i < t.length && sg.length < 2 && /^[가-힣]+(시|군|구)$/.test(t[i])) sg.push(t[i++]);
+            const dong = t.slice(i).find(w => /^[가-힣][가-힣0-9]*(동|읍|면|가)$/.test(w) && !/^\d/.test(w)) || '';
+            return { sd, sg: sg.join(' '), dong, txt: [sd, sg.join(' '), dong].filter(Boolean).join(' ') };
+        }
+        function gfHand(P, L) { L.forEach(([v, x, y]) => P.t(v, x, y, { a: 'c', w: 200, s: 20 })); }   // ✍ V574 서류의 ( ) 직접 쓰는 칸 (개통 · 악용 · 교부 · 안내받았음 · 동의합니다)
         const GF_DRAW = {
             SK1(P, d, S) {
                 P.c(d.type === '신규', 166, 192); P.c(d.type === '번호이동', 213, 192); P.c(true, 166, 212); P.c(true, 733, 212);
@@ -28091,12 +28108,13 @@ familyStr + `\n` +
                 P.c(d.pay === '은행' || d.pay === '카드', 157, 860); P.c(d.pay === '지로', 157, 917);
                 P.t(d.bank, 390, 850, { w: 185, s: 20 }); P.t(d.acct, 675, 850, { w: 285, s: 20 }); P.t(d.hName, 390, 888, { w: 190, s: 20 }); P.t(d.hRel, 605, 888, { w: 75, s: 18 }); P.t(d.hDob, 825, 888, { w: 300, s: 20 }); P.t(d.pay ? d.phone : '', 390, 925, { w: 300, s: 20 });
                 if (d.pay === '은행' || d.pay === '카드') { P.i(S.hn, 865, 960, 1050, 32); P.i(S.hs, 1055, 960, 1135, 34); }
-                { const t = d.type === '신규' ? gfTail(d.newNum) : null; if (t) { P.t(t[0], 300, 1007, { w: 18 }); P.t(t[1], 352, 1007, { a: 'c', w: 60 }); P.t(t[2], 420, 1007, { a: 'c', w: 60 }); } } P.t(d.usim, 280, 1046, { w: 265, s: 20 });
-                if (d.wel) { P.c(d.wel === 'disabled', 245, 1183); P.c(d.wel === 'basic', 375, 1183); P.c(d.wel === 'near', 637, 1183); P.c(d.wel === 'merit', 762, 1183); P.c(d.wel === 'pension', 906, 1183); P.i(S.n, 865, 1132, 1050, 32); P.i(S.s, 1055, 1132, 1135, 34); } else P.c(true, 1052, 1193);
+                { const t = d.type === '신규' ? gfTail(d.newNum) : null; if (t) { P.t(t[0], 300, 1007, { w: 18 }); P.t(t[1], 352, 1007, { a: 'c', w: 60 }); P.t(t[2], 420, 1007, { a: 'c', w: 60 }); } } P.t(d.usimTxt, 280, 1046, { w: 265, s: 20 }); P.t(d.adds, 312, 1160, { w: 380, s: 17 });
+                if (d.wel) { P.c(d.wel === 'disabled', 245, 1183); P.c(d.wel === 'basic', 375, 1183); P.c(d.wel === 'merit', 762, 1183); P.c(d.wel === 'pension', 906, 1183); P.i(S.n, 865, 1132, 1050, 32); P.i(S.s, 1055, 1132, 1135, 34); } else P.c(true, 1052, 1193);
                 if (d.type === '번호이동') { { const t = gfTail(d.phone); if (t) P.t(t.join('-'), 298, 1304, { w: 220 }); } P.c(d.prev === 'KT', 780, 1302); P.c(d.prev === 'LG U+', 850, 1302); P.c(d.prev === '알뜰폰', 930, 1302); P.t(d.prev === '알뜰폰' ? d.prevName : '', 990, 1302, { w: 120, s: 18 }); P.c(true, 555, 1383); }
                 P.t(d.y, 935, 1500, { a: 'c', w: 80, s: 21 }); P.t(d.m, 1035, 1500, { a: 'c', w: 40, s: 21 }); P.t(d.d, 1105, 1500, { a: 'c', w: 40, s: 21 });
                 P.t(d.dealer, 310, 1520, { w: 160, s: 19 }); P.t(d.store, 310, 1550, { w: 180, s: 19 }); P.t(d.tel, 310, 1580, { w: 180, s: 19 }); P.t(d.staff, 500, 1555, { w: 120, s: 19 });
                 P.i(S.n, 855, 1525, 1040, 34); P.i(S.s, 1045, 1525, 1130, 36);
+                gfHand(P, [['개통', 442, 1440], ['악용', 888, 1440], ['교부', 306, 1458]]); if (d.pick) { P.t(d.pick, 1040, 352, { a: 'c', w: 120, s: 17 }); P.i(S.s, 1100, 352, 1130, 22); }   // ✍ V574 직접 쓰는 칸
             },
             SK2(P, d, S) {
                 P.c(!d.usimOnly, 172, 210); P.c(d.usimOnly, 260, 210); P.c(!d.usimOnly && !d.n, 362, 210); P.c(!!d.n, 416, 210); P.c(true, 737, 210);
@@ -28108,25 +28126,27 @@ familyStr + `\n` +
                 P.t(d.planNet, 1095, 436, { a: 'r', w: 140, s: 21 }); P.t(d.month, 1095, 483, { a: 'r', w: 140, s: 21 }); P.t(d.total, 1095, 533, { a: 'r', w: 140, s: 22 });
                 P.t(d.n, 237, 567, { a: 'c', w: 40, s: 18 }); P.t(d.instFee, 548, 567, { a: 'c', w: 130, s: 18 }); P.t(d.supTot, 460, 589, { a: 'c', w: 120, s: 18 });
                 P.t(d.phone, 290, 690, { w: 260 }); P.t(d.dob, 805, 690, { w: 320 }); P.t(d.name, 290, 735, { w: 260 });
-                P.c(true, 238, 795); P.t(d.usim, 260, 836, { w: 285, s: 20 });
+                P.c(true, 238, 795); P.t(d.usimTxt, 260, 836, { w: 285, s: 20 }); P.t(d.adds, 332, 920, { w: 360, s: 17 });
                 P.c(true, 829, 967); P.i(S.s, 1050, 967, 1135, 32);
                 P.t(d.y, 930, 1484, { a: 'c', w: 80, s: 21 }); P.t(d.m, 1030, 1484, { a: 'c', w: 40, s: 21 }); P.t(d.d, 1100, 1484, { a: 'c', w: 40, s: 21 });
                 P.t(d.dealer, 220, 1515, { w: 180, s: 19 }); P.t(d.store, 220, 1545, { w: 180, s: 19 }); P.t(d.tel, 220, 1573, { w: 180, s: 19 }); P.t(d.staff, 545, 1515, { w: 110, s: 19 });
                 P.i(S.n, 810, 1530, 1040, 34); P.i(S.s, 1045, 1530, 1132, 36);
+                if (d.pick) { P.t(d.pick, 1035, 350, { a: 'c', w: 120, s: 17 }); P.i(S.s, 1095, 350, 1125, 22); }
             },
             KT1(P, d, S) {
                 P.c(true, 1053, 138); P.c(d.type !== '기기변경', 752, 145); P.c(d.type === '기기변경', 752, 160);
-                [258, 320, 393].forEach(y => { P.i(S.n, 905, y, 1060, 30); P.i(S.s, 1068, y, 1138, 32); }); P.c(true, 668, 381);
+                [258, 320, 393].forEach(y => { P.i(S.n, 905, y, 1060, 30); P.i(S.s, 1068, y, 1138, 32); }); P.c(d.limit !== '미가입', 668, 381); P.c(d.limit === '미가입', 668, 410);
                 P.c(d.type !== '기기변경', 278, 468); P.c(d.type === '기기변경', 591, 468);
                 P.t(d.name, 305, 936, { w: 145 }); P.t(d.dob, 592, 924, { w: 160, s: 19 }); P.t(d.phone, 972, 924, { w: 168, s: 17 });
                 P.t(d.addr, 305, 976, { w: 450, s: 19 }); P.t(d.email, 880, 999, { w: 260, s: 18 });
                 P.c(d.bill === '문자' || d.bill === '앱', 309, 1040); P.c(d.bill === '이메일', 383, 1040);
-                if (!d.wel) P.c(true, 519, 1102);
+                if (!d.wel) P.c(true, 519, 1102); else { P.c(d.wel === 'disabled', 316, 1078); P.c(d.wel === 'merit', 410, 1078); P.c(d.wel === 'basic', 517, 1078); P.c(d.wel === 'pension', 835, 1078); }
                 P.c(d.pay === '은행' || d.pay === '카드', 208, 1210); P.c(d.pay === '은행', 293, 1210); P.c(d.pay === '카드', 358, 1210);
                 P.t(d.hName, 560, 1193, { w: 230, s: 20 }); P.t(d.hRel, 835, 1193, { w: 45, s: 16 }); P.t(d.hDob, 1020, 1193, { w: 120, s: 17 }); P.t(d.bank, 665, 1225, { w: 140, s: 19 }); P.t(d.acct, 835, 1225, { w: 145, s: 19 });
                 if (d.pay === '은행' || d.pay === '카드') { P.i(S.hn, 870, 1330, 1060, 32); P.i(S.hs, 1068, 1330, 1138, 34); }
                 P.t(`${d.y}. ${d.m}. ${d.d}`, 170, 1588, { w: 200, s: 20 }); P.t([d.store, d.staff].filter(Boolean).join(' '), 170, 1612, { w: 200, s: 19 });
                 P.i(S.n, 905, 1612, 1060, 32); P.i(S.s, 1068, 1612, 1138, 34);
+                gfHand(P, [['개통', 1030, 1478], ['악용', 494, 1504]]);
             },
             KT2(P, d, S) {
                 P.c(d.type === '신규', 918, 166); P.c(d.type === '번호이동', 968, 166); P.c(d.type === '기기변경', 1078, 166);
@@ -28136,9 +28156,9 @@ familyStr + `\n` +
                 P.t(d.price, 205, 440, { w: 85, s: 18 }); P.t(d.supTot, 305, 440, { w: 95, s: 18 }); P.t(d.devDisc, 455, 440, { w: 190, s: 18 });
                 P.t(d.month, 1095, 480, { a: 'r', w: 150, s: 20 }); P.t(d.total, 1095, 508, { a: 'r', w: 150, s: 21 });
                 P.t(d.type === '신규' ? d.newNum : d.phone, 310, 720, { w: 380 }); P.t(d.plan, 310, 757, { w: 380, s: 20 });
-                P.c(!!d.usim, 347, 870); P.t(d.usim, 470, 870, { w: 160, s: 17 });
+                P.c(!!d.usimTxt, 347, 870); P.t(d.usimTxt, 470, 870, { w: 160, s: 16 }); P.t(d.adds, 848, 745, { w: 280, s: 16 });
                 if (d.type === '번호이동') { P.t(d.phone, 340, 1122, { w: 350 }); P.c(d.prev === 'SKT', 847, 1124); P.c(d.prev === 'LG U+', 897, 1124); P.c(d.prev === '알뜰폰', 967, 1124); P.t(d.prev === '알뜰폰' ? d.prevName : '', 1025, 1124, { w: 95, s: 16 }); P.c(true, 872, 1226); }
-                P.i(S.s, 920, 1442, 1060, 36);
+                P.i(S.s, 920, 1442, 1060, 36); gfHand(P, [['안내받았음', 522, 1461]]); P.t(d.area.txt, 310, 1438, { w: 560, s: 18 });
                 P.t(`${d.y}. ${d.m}. ${d.d}`, 190, 1640, { w: 200, s: 20 });
                 P.i(S.n, 905, 1640, 1060, 32); P.i(S.s, 1068, 1640, 1138, 34);
             },
@@ -28160,9 +28180,17 @@ familyStr + `\n` +
                 P.c(d.pay === '은행', 224, 1151); P.c(d.pay === '카드', 224, 1167); P.c(d.pay === '지로', 224, 1184);
                 P.t(d.hName, 410, 1128, { w: 380, s: 20 }); P.t(d.hDob, 930, 1128, { w: 200, s: 20 }); P.t([d.bank, d.acct].filter(Boolean).join(' '), 410, 1160, { w: 470, s: 20 });
                 if (d.pay === '은행' || d.pay === '카드') { P.c(true, 758, 1207); P.c(true, 758, 1222); P.i(S.hn, 880, 1212, 1060, 32); P.i(S.hs, 1068, 1212, 1135, 34); }
-                P.t(d.type === '신규' ? d.newNum : d.phone, 310, 1277, { w: 370 }); P.t(d.plan, 310, 1318, { w: 370, s: 20 }); P.t(d.usim, 380, 1373, { w: 300, s: 18 });
+                P.t(d.type === '신규' ? d.newNum : d.phone, 310, 1277, { w: 370 }); P.t(d.plan, 310, 1318, { w: 370, s: 20 }); P.t(d.usimModel, 380, 1353, { w: 300, s: 18 }); P.t(d.usim, 380, 1373, { w: 300, s: 18 }); P.t(d.adds, 312, 1466, { w: 340, s: 17 }); P.c(/폰안심/.test(d.ins), 797, 1268); P.c(/폰교체|슬림/.test(d.ins), 797, 1312);
+                if (d.wel) { P.c(d.wel === 'disabled', 318, 1087); P.c(d.wel === 'merit', 399, 1087); P.c(d.wel === 'basic', 504, 1087); P.c(d.wel === 'pension', 787, 1087); }
                 if (d.type === '번호이동') { P.t(d.phone, 310, 1500, { w: 370 }); P.c(d.prev === 'SKT', 785, 1500); P.c(d.prev === 'KT', 865, 1500); P.c(d.prev === '알뜰폰', 945, 1500); P.c(true, 438, 1592); }
+                gfHand(P, [['안내 받았습니다', 472, 527], ['안내 받았습니다', 683, 933]]); P.t(d.area.sd, 205, 846, { a: 'c', w: 120, s: 19 }); P.t(d.area.sg, 205, 888, { a: 'c', w: 120, s: 19 }); P.t(d.area.dong, 205, 935, { a: 'c', w: 120, s: 19 }); P.c(d.sup === '선약', 630, 511); P.c(d.sup === '공시', 707, 511);
             }
+        };
+        GF_DRAW.LG2 = (P, d, S) => {   // ➕ V574 LG U+ 2쪽 (가입제한 · 약관 동의 · 서명)
+            P.c(d.limit === '미가입', 1006, 318); gfHand(P, [['동의합니다', 505, 1495]]);
+            P.t(d.y, 275, 1540, { a: 'c', w: 80, s: 21 }); P.t(d.m, 385, 1540, { a: 'c', w: 40, s: 21 }); P.t(d.d, 485, 1540, { a: 'c', w: 40, s: 21 });
+            P.i(S.n, 680, 1540, 930, 36); P.i(S.s, 950, 1540, 1135, 38);
+            P.t(d.dealer, 178, 1582, { w: 180, s: 17 }); P.t(d.store, 428, 1582, { w: 180, s: 17 }); P.t(d.tel, 678, 1582, { w: 200, s: 17 }); P.t(d.staff, 948, 1582, { w: 110, s: 17 });
         };
         async function gfCanvas(g, k, S) {   // S: { nImg, sImg, hnImg, hsImg } (그림 주소)
             const tpl = await gfTpl(k); if (!tpl || !GF_DRAW[k]) return null;
@@ -28215,12 +28243,12 @@ familyStr + `\n` +
             return `<details open class="rounded-2xl border border-gray-200 bg-white px-4 py-3"><summary class="cursor-pointer select-none text-[16px] font-extrabold text-gray-900">📄 가입서류에 들어갈 내용<span class="block text-[12px] font-medium text-gray-500">안내서에 없는 칸이에요 · 비워 두면 서류 칸도 비어요 (손으로 써도 돼요)</span></summary>
                 <div class="grid grid-cols-2 gap-2 mt-3">
                     ${row('생년월일', inp('dob', '예: 1983.05.01', 'numeric'))}${row('청구서 받는 방법', sel('bill', [['', '(비워 두기)'], ['문자', '문자 · 모바일'], ['이메일', '이메일'], ['앱', '통신사 앱'], ['우편', '우편']]))}
-                    ${row('주소', inp('addr', '주소'), true)}${row('이메일', inp('email', '이메일 (이메일 청구서일 때)', 'email'), true)}
+                    ${row('주소', inp('addr', '주소'), true)}${row('5G 주 생활지역 <span class="font-medium text-gray-500">(비우면 주소에서 자동 · 예: 대구 달서구 상인동)</span>', inp('area', '비우면 주소에서 자동'), true)}${row('이메일', inp('email', '이메일 (이메일 청구서일 때)', 'email'), true)}
                     ${row('요금 내는 방법', sel('pay', [['', '(비워 두기)'], ['은행', '은행 자동이체'], ['카드', '카드 자동이체'], ['지로', '지로 (종이 청구서)']]))}${row('은행 · 카드사', inp('bank', '예: 농협'))}
                     ${row('계좌 · 카드 번호', inp('acct', '번호', 'numeric'), true)}
                     <label class="col-span-2 flex items-center gap-2 min-h-[44px] text-[14px] font-bold text-gray-800"><input type="checkbox" data-gf="hOther" class="w-5 h-5 accent-indigo-600 flex-shrink-0" ${f.hOther ? 'checked' : ''}><span>자동이체 예금주(카드주)가 가입자와 달라요 <span class="font-medium text-gray-500">(예: 가족 계좌 · 예금주 서명을 따로 받아요)</span></span></label>
                     <div data-gf-show="holder" class="col-span-2 grid grid-cols-3 gap-2${f.hOther ? '' : ' hidden'}">${row('예금주 이름', inp('hName', '이름'))}${row('관계', inp('hRel', '예: 모'))}${row('예금주 생년월일', inp('hDob', '1960.01.01', 'numeric'))}</div>
-                    ${row('유심 일련번호', inp('usim', '유심 번호', 'numeric'))}
+                    ${gfPagesFor(g).some(k => k === 'KT1' || k === 'LG2') ? row('가입제한서비스 (명의도용 방지)', sel('limit', [['가입', '가입 (동의)'], ['미가입', '미가입 (거부)']]), true) : ''}${row('유심 모델명', inp('usimModel', '예: 유심 모델명'))}${row('유심 일련번호', inp('usim', '유심 번호', 'numeric'))}
                     ${g.actType === '신규' ? row('새 번호', inp('newNum', '010-0000-0000', 'tel')) : ''}
                     ${g.actType === '번호이동' ? row('이전 통신사', sel('prev', [['', '(비워 두기)'], ['SKT', 'SKT'], ['KT', 'KT'], ['LG U+', 'LG U+'], ['알뜰폰', '알뜰폰']])) : ''}
                     ${g.actType === '번호이동' ? row('알뜰폰이면 회사 이름', inp('prevName', '예: 세븐모바일')) : ''}
@@ -28593,12 +28621,12 @@ familyStr + `\n` +
             const comb = [g.plan.combName && gdNum(g.plan.comb) ? g.plan.combName : '', g.plan.welType ? `복지(${gdWelLabel(g)})` : ''].filter(Boolean).join(' / ');
             if (comb || g.plan.cardName || gdNum(g.plan.card) || gdNum(g.plan.comb)) { check('ar-tg-comb', true); if (comb) set('ar-comb', comb); if (gdNum(g.plan.comb)) money('ar-combdisc', g.plan.comb); /* 🤝 V376 안내서 결합 할인 금액도 */ if (g.plan.cardName) set('ar-card', g.plan.cardName); if (gdNum(g.plan.card)) money('ar-cardamt', g.plan.card); if (gdNum(g.plan.cardReq)) money('ar-cardreq', g.plan.cardReq); }   // 💳 V290 요금DC카드 월 할인 금액도
             // 부가 · 보험 약속: 거래처 자동 줄 중 안내서에서 뺀 건 빼고, 안내서에 직접 넣은 줄은 더함
-            const want = (g.promises || []).filter(p => p.kind !== '기타' && (String(p.name || '').trim() || p.code));
+            const want = gdPr(g).filter(p => p.kind !== '기타' && (String(p.name || '').trim() || p.code));
             const key = (k, n) => `${k}|${stockKey(n)}`, wantKeys = new Set(want.map(p => key(p.kind, p.name)));
             arItems = arItems.filter(it => { if (!(it.fromDealer && !it.touched) || wantKeys.has(key(it.kind, it.name)) || !it.code) return true; if (it.minus > 0) { arJoinSet(it, false); it.touched = false; return true; } return false; });   // 💰 V486 · 🛠 V489 안내서엔 유지 조건 있는 거래처 부가만 들어가요 → 유지 조건이 없는 거래처 줄은 안내서에 없어도 그대로 둠 (미가입 · 빼기 안 함) 안내서에 없는 거래처 부가 · 보험 = 미가입 (차감 조건이 있으면 줄을 남기고 차감)
             const have = new Set(arItems.map(it => key(it.kind, it.name)));
             want.forEach(p => { const k = key(p.kind, p.name), pf = gdNum(p.fee); if (have.has(k)) { const it = arItems.find(x => key(x.kind, x.name) === k); if (it && it.join === false) arJoinSet(it, true); if (it && p.code) it.code = p.code; if (it && pf) it.fee = pf; return; } arItems.push({ kind: p.kind, name: String(p.name || '').trim(), amount: 0, code: p.code || '', days: 0, autoDate: true, touched: true, ...(pf ? { fee: pf } : {}) }); });   // 📦 V485 안내서 월 요금도
-            const extra = [g.gift ? `사은품: ${g.gift}` : '', gdUpOn(g) ? `📱 ${gdUpLabel(g)} · 고객송금 ${arWon(gdNum(g.dev.upAmt))}원` : '', ...(g.promises || []).filter(p => (p.kind === '부가' || p.kind === '보험') && gdNum(p.fee)).map(p => `${p.kind} ${String(p.name || '').trim() || ''} 월 ${arWon(gdNum(p.fee))}원`), ...(g.promises || []).filter(p => p.kind === '기타' && String(p.name || '').trim()).map(p => `약속: ${p.name}${p.code ? ` (${keepLabel(p.code)})` : ''}`)].filter(Boolean).join(' · ');
+            const extra = [g.gift ? `사은품: ${g.gift}` : '', gdUpOn(g) ? `📱 ${gdUpLabel(g)} · 고객송금 ${arWon(gdNum(g.dev.upAmt))}원` : '', ...gdPr(g).filter(p => (p.kind === '부가' || p.kind === '보험') && gdNum(p.fee)).map(p => `${p.kind} ${String(p.name || '').trim() || ''} 월 ${arWon(gdNum(p.fee))}원`), ...gdPr(g).filter(p => p.kind === '기타' && String(p.name || '').trim()).map(p => `약속: ${p.name}${p.code ? ` (${keepLabel(p.code)})` : ''}`)].filter(Boolean).join(' · ');
             const memo = document.getElementById('ar-memo'); if (memo && extra && !memo.value.includes(extra)) memo.value = [memo.value.trim(), `📝 안내서 · ${extra}`].filter(Boolean).join('\n');
             {   // 💸 V378 안내서의 고객송금 · 매장대납 · 매장 추가할인 = 매장이 내는 돈 → 정산 '고객 할인금액'으로 (판매마진에서 빠짐 · 이미 적어 둔 금액은 그대로)
                 const mk = gdMoneyOn(g) ? g.money.kind : '', mAmt = gdMoneyAmt(g), etc = (g.kind !== 'usim' ? gdNum(g.dev && g.dev.etc) : 0) + (gdJoinOn(g) && gdJoinOf(g).pay === '매장지원' ? gdJoinOf(g).fee : 0), sum = mAmt + etc;   // 💳 V462 가입비 매장지원도 매장이 내는 돈
@@ -29052,7 +29080,7 @@ familyStr + `\n` +
                     const sel2 = mode === '선약' ? Math.round(tf * 0.25) : 0, after2 = Math.max(0, tf - sel2);
                     const wb2 = gdWelBase(g, after2, c.comb), wel2 = !g.plan.welType ? 0 : Math.min(wb2, gdWelAutoOn(g) ? gdWelAuto(g.plan.welType, wb2, gdWelVer(g)) : gdNum(g.plan.wel));   // 🤝 바꾼 요금제에도 복지할인
                     const planNet2 = hasT ? Math.max(0, after2 - wel2 - c.comb - c.card) : c.planNet;
-                    const adds = g.promises.filter(p => gdNum(p.fee)).map(p => ({ ...p, end: endOf(p.code) }));
+                    const adds = gdPr(g).filter(p => gdNum(p.fee)).map(p => ({ ...p, end: endOf(p.code) }));
                     const first = c.month + c.planNet + c.addFee;
                     // 바뀌는 날 (부가 · 보험 해지 가능일 · 요금제 변경 가능일)
                     const ev = [];
@@ -32801,7 +32829,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V573';
+        const APP_VER = 'V574';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -32809,6 +32837,16 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V574', d: '2026-12-21', items: [
+                ['➕ 구매 안내서의 부가 · 보험 줄에 [가입 / 미가입] — 개통보고처럼 고를 수 있어요 · 미가입은 안내서 · 가입서류 · 매달 금액 · 유지 약속에서 빠지고, 가입은 그대로 들어가요'],
+                ['📄 가입서류에 부가서비스 · 보험 이름도 채워져요 (SK · KT 무선 · LG U+) · LG U+ 폰안심패스 · 폰교체패스는 \'신청\' 칸도 체크'],
+                ['📶 가입서류 칸에 유심 모델명을 넣을 수 있어요 (고객카드에 있으면 먼저 채움)'],
+                ['🤝 KT · LG U+ 가입서류에도 복지 할인 종류가 체크돼요 (안내서의 복지 할인으로)'],
+                ['🛡 가입제한서비스(명의도용 방지)를 서명 화면에서 가입 · 미가입으로 고를 수 있어요 (KT 서비스 신청서 · LG U+ 2쪽 — SK 서류에는 이 칸이 없어요)'],
+                ['📄 LG U+ 가입서류 2쪽(약관 · 서명)도 같이 나와요 — 설정 → 📄 통신사 가입서류에서 LG U+ PDF를 한 번 더 올려 주세요'],
+                ['✍ 서류의 ( ) 직접 쓰는 칸도 채워져요 — 개통 · 악용 · 교부 · 안내받았습니다 · 동의합니다 · SK 자필(요금할인 / 단말기할인) · LG U+ 요금할인 / 단말기 지원금 체크'],
+                ['📍 5G 주 생활지역이 주소에서 자동으로 — 대구 달서구 상인동처럼 시도 · 구시군 · 동읍면 (LG U+ 1쪽 · KT 무선 신청서 · SK 서류에는 이 칸이 없어요) · 서명 화면에서 고칠 수 있어요']
+            ] },
             { v: 'V573', d: '2026-12-21', items: [
                 ['📄 구매 안내서 서명 때 통신사 가입서류(앞장)도 같이 채워서 나와요 — SK 신규 · 번호이동 계약서 / SK 기기변경 신청서 / KT 서비스 · 무선 신청서 / LG U+ 가입신청서'],
                 ['✍ 고객은 이름 · 서명을 한 번만 쓰면 안내서와 가입서류의 이름 · 서명 칸에 모두 들어가요 · 자동이체 예금주가 다르면 예금주 칸만 따로 받아요'],
