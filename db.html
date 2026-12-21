@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V574">
+    <link rel="stylesheet" href="crm.css?v=V575">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -12354,7 +12354,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             const v = (id) => (document.getElementById(id) || {}).value || '';
             const num = (t) => Number(String(t).replace(/[^\d]/g, '')) || 0;
             const m = /([\d,]+)\s*원?\s*\/\s*(\d+)\s*개월/.exec(String(v('modalInstallment')));
-            const inst = m ? instMonthly(num(m[1]), Number(m[2])) : 0, sel = /선택약정|선약/.test(v('modalDiscount')), wt = welTypeOf(v('modalWelfareOnly')), cb = num(v('modalCombDisc')), cd = num(v('modalDcCardAmt'));
+            const inst = m ? instMonthly(num(m[1]), Number(m[2])) : 0, sel = /선택약정|선약/.test(v('modalDiscount')) && !/^알뜰/.test(v('modalCarrier')), wt = /^알뜰/.test(v('modalCarrier')) ? '' : welTypeOf(v('modalWelfareOnly')), cb = num(v('modalCombDisc')), cd = num(v('modalDcCardAmt'));
             return { inst, sel, wt, cb, cd, now: realPayOf(inst, num(v('modalFee')), sel, wt, cb, cd), after: realPayOf(inst, num(v('modalTargetFee')), sel, wt, combFor(v('modalCombinationOnly'), cb, num(v('modalFee')), v('modalPlan'), num(v('modalTargetFee')), v('modalTargetPlan')), cd) };   // 🤝 V501 온가족은 새 요금제로 다시
         }
         function realPayHint() {
@@ -12364,7 +12364,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
         }
         function payFromCustomer(c) {
             const pf = Number(c.planFee) || Number(String(c.fee || '').replace(/[^\d]/g, '')) || 0; if (!pf) return null;
-            const sel = /선택약정|선약/.test(c.discountType || '') ? Math.round(pf * 0.25) : 0;
+            const sel = /선택약정|선약/.test(c.discountType || '') && !/^알뜰/.test(String(c.carrier || '')) ? Math.round(pf * 0.25) : 0;   // 📶 V575 알뜰폰은 25% 없음
             let inst = 0, left = 0;
             {   // 🛠 V456 통신사처럼: 처음 할부원금 · 전체 개월로 한 번 계산한 금액을 매달 똑같이 (예전엔 남은 원금을 남은 개월로 다시 나눠서 조금씩 틀렸음)
                 const m0 = /([\d,]+)\s*원?\s*\/\s*(\d+)\s*개월/.exec(String(c.installment || ''));
@@ -12373,7 +12373,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             }
             const rp = Number(c.realPay) || 0; let trp = Number(c.targetRealPay) || 0;   // 💳 V341 직접 넣은 실납부금이 있으면 그 금액으로
             // 🛠 V375 복지할인도 빼고 (수정 화면 자동 계산과 같게) · 직접 넣은 실납부금이 할부금보다 적으면(예전 값이 남은 것) 믿지 않고 계산값으로
-            const wt = welTypeOf(c.welfare || splitCombWel(c.combination).wel), a0 = pf - sel, cb = Math.min(a0, Number(c.combDisc) || 0), wel = wt ? Math.min(a0 - cb, gdWelAuto(wt, a0 - cb, 5) || 0) : 0, cardD = Math.min(Math.max(0, a0 - cb - wel), Number(c.discountCardAmt) || 0), calcNet = Math.floor(Math.max(0, a0 - cb - wel - cardD) / 10) * 10;   // 💳 V428 제휴카드 월 할인 · 🤝 V376 결합 할인(월) → 복지는 결합 뺀 요금에서
+            const wt = /^알뜰/.test(String(c.carrier || '')) ? '' : welTypeOf(c.welfare || splitCombWel(c.combination).wel), a0 = pf - sel, cb = Math.min(a0, Number(c.combDisc) || 0), wel = wt ? Math.min(a0 - cb, gdWelAuto(wt, a0 - cb, 5) || 0) : 0, cardD = Math.min(Math.max(0, a0 - cb - wel), Number(c.discountCardAmt) || 0), calcNet = Math.floor(Math.max(0, a0 - cb - wel - cardD) / 10) * 10;   // 💳 V428 제휴카드 월 할인 · 🤝 V376 결합 할인(월) → 복지는 결합 뺀 요금에서
             {   // 🤝 V501 온가족할인: 변경 후 실납부가 예전 방식(결합 금액 그대로)으로 자동 계산된 값이면 새 요금제 월정액 × %로 다시 (직접 다르게 넣은 값은 그대로)
                 const tpf = Number(c.targetPlanFee) || 0, cmb = splitCombWel(c.combination).comb;
                 if (trp && tpf && onfTier(cmb) !== null) { const cd0 = Number(c.discountCardAmt) || 0, old = realPayOf(inst, tpf, sel > 0, wt, Number(c.combDisc) || 0, cd0), nw = realPayOf(inst, tpf, sel > 0, wt, combFor(cmb, Number(c.combDisc) || 0, pf, c.plan, tpf, c.repTargetPlan), cd0); if (Math.abs(trp - old) <= 10 && nw) trp = nw; }
@@ -23295,7 +23295,7 @@ familyStr + `\n` +
         // 📱 V211 번호이동 → 수수료 칸에 MNP 수수료 (손으로 고친 금액은 그대로 · 번호이동이 아니게 되면 자동으로 넣은 것만 비움)
         // 💳 V341 실납부금 (개통등록): 할부원금 · 개월 → 월 할부금 + 기본료 − 선약 25% · 손으로 고친 칸은 그대로
         function arRealAuto() {
-            const r = arCalc(), n = parseInt(arVal('ar-inst'), 10) || 0, inst = instMonthly(r.loan, n), sel = r.sup !== '공시' && arVal('ar-term') !== '무약정', wt = welTypeOf(arVal('ar-comb')), cb = arNum('ar-combdisc'), cd = arNum('ar-cardamt');   // 🤝 V343 복지도 · V376 결합 할인(월)도 · 💳 V428 제휴카드 월 할인도
+            const r = arCalc(), n = parseInt(arVal('ar-inst'), 10) || 0, inst = instMonthly(r.loan, n), sel = r.sup !== '공시' && arVal('ar-term') !== '무약정' && !/^알뜰/.test(arVal('ar-carrier')), wt = /^알뜰/.test(arVal('ar-carrier')) ? '' : welTypeOf(arVal('ar-comb')), cb = arNum('ar-combdisc'), cd = arNum('ar-cardamt');   // 🤝 V343 복지도 · V376 결합 할인(월)도 · 💳 V428 제휴카드 월 할인도
             const now = realPayOf(inst, arNum('ar-planfee'), sel, wt, cb, cd), after = realPayOf(inst, arNum('ar-targetfee'), sel, wt, combFor(arVal('ar-comb'), cb, arNum('ar-planfee'), arVal('ar-plan'), arNum('ar-targetfee'), arVal('ar-target')), cd);   // 🤝 V501
             [['ar-realpay', now], ['ar-targetreal', after]].forEach(([id, v]) => { const f = document.getElementById(id); if (!f || f.dataset.manual === '1') return; f.value = v ? arWon(v) : ''; f.dataset.auto = '1'; });
             {   // 🧮 V437 변경 후 월정액 → 할인 뺀 월 요금 · 2차도 (월정액만 넣으면 자동)
@@ -26195,7 +26195,7 @@ familyStr + `\n` +
             const free = term <= 12 ? 90 : 180, fl10 = (x) => Math.max(0, Math.floor(x / 10) * 10);
             const pub = dev && g.sup === '공시' ? gdNum(c.pub) : 0;
             let sel = 0, selDay = 0;
-            if (g.sup === '선약' && c.pfee > 0) { const k = c.pfee * 0.25 / (365 / 12); selDay = Math.max(free, Math.round(T / 2)); sel = fl10(k * selDay * (selDay > free ? (T - selDay) / (T - free) : 1)); }
+            if (g.sup === '선약' && !gdNoSel(g) && c.pfee > 0) { const k = c.pfee * 0.25 / (365 / 12); selDay = Math.max(free, Math.round(T / 2)); sel = fl10(k * selDay * (selDay > free ? (T - selDay) / (T - free) : 1)); }
             const dist = dev ? gdNum(g.dev && g.dev.extra) : 0, sw = dev ? gdNum(g.dev && g.dev.sw) : 0;
             return { term, free, big3: !!g.carrier && g.carrier !== '알뜰폰', pub, sel, selMon: Math.max(1, Math.round(selDay / 30.4)), dist, sw, total: pub + sel + dist };
         }
@@ -26203,7 +26203,7 @@ familyStr + `\n` +
             const P = gdPenMax(g, c); if (!P) return '';
             if (!g.carrier) return '<p class="text-[13px] text-gray-600">통신사를 고르면 계산돼요.</p>';   // 🛠 V475 통신사를 안 골랐는데 '알뜰폰'으로 나오던 것
             if (!P.big3) return '<p class="text-[13px] text-gray-700">알뜰폰은 통신사마다 위약금 기준이 달라요. 통신사에 확인해 주세요.</p>';
-            if (!P.total) return `<p class="text-[13px] text-gray-600">${g.sup === '선약' ? '월정액을 넣으면 선택약정 할인반환금이 계산돼요.' : (g.sup === '없음' ? '무약정이라 약정 위약금이 없어요.' : '약정 위약금으로 계산할 금액이 없어요.')}</p>`;
+            if (!P.total) return `<p class="text-[13px] text-gray-600">${g.sup === '선약' && gdNoSel(g) ? '알뜰폰 약정 위약금은 알뜰폰 회사마다 달라요 (가입한 회사에 확인해 주세요).' : g.sup === '선약' ? '월정액을 넣으면 선택약정 할인반환금이 계산돼요.' : (g.sup === '없음' ? '무약정이라 약정 위약금이 없어요.' : '약정 위약금으로 계산할 금액이 없어요.')}</p>`;
             const row = (l, v, sub) => `<div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="text-[13px] font-bold text-gray-800">${l}</p><p class="text-[11px] text-gray-500 leading-snug">${sub}</p></div><p class="text-[14px] font-bold text-red-700 whitespace-nowrap">최대 ${arWon(v)}원</p></div>`;
             return `<div class="space-y-2">${P.pub ? row('공통지원금 반환금', P.pub, `개통 ${P.free}일 안엔 전액 · 그 뒤 남은 약정 날만큼 줄어요`) : ''}${P.sel ? row('선택약정 할인반환금', P.sel, `받은 요금 할인 일부 · 약 ${P.selMon}개월쯤 가장 커요 · 약정이 끝나면 0원`) : ''}${P.dist ? row('유통망지원금 (매장)', P.dist, '개통 191일 안엔 전액 · 그 뒤 남은 날만큼 줄어요') : ''}
                 <div class="flex items-center justify-between rounded-xl bg-red-50 px-3 py-2"><span class="text-[13px] font-bold text-red-900">합쳐도 이보다 많지 않아요</span><b class="text-[16px] text-red-800">${arWon(P.total)}원</b></div>
@@ -26255,9 +26255,9 @@ familyStr + `\n` +
                 case 'mnp': return /번호이동|MNP/.test(String(g.actType || ''));
                 case 'used': return dev && gdNum(dv.used) > 0;
                 case 'addon': return gdPr(g).some(p => (p.kind === '부가' || p.kind === '보험') && (String(p.name || '').trim() || p.code));
-                case 'wel': return !!pl.welType || gdNum(pl.comb) > 0;
+                case 'wel': return (!!pl.welType && !gdNoSel(g)) || gdNum(pl.comb) > 0;
                 case 'pub': return dev && g.sup === '공시';
-                case 'sel': return g.sup === '선약';
+                case 'sel': return g.sup === '선약' && !gdNoSel(g);
                 case 'keep': return !!(g.keep && g.keep.code && g.keep.code !== 'NONE');
                 default: return false;
             }
@@ -26303,9 +26303,10 @@ familyStr + `\n` +
                 return out;
             }
             if (dist) out.push(`유통망지원금 ${W(gdNum(dv.extra))}은 ${pname}${pfee ? `(월 ${W(pfee)})` : ''} 이상 유지 조건이에요. ${ke.date ? gdDot(ke.date) + '부터' : '정해진 날부터'} 바꿀 수 있고, 그 전에 요금제를 낮추거나 해지 · 번호이동 · 기기변경하면 받은 금액이 위약금으로 청구돼요.`);
-            else if (keep && kd && g.sup === '선약') out.push(`${gdJo(pname, '은', '는')} ${gdDot(kd)} 전까지는 지금 요금제를 유지해 주셔야 해요. ${gdDot(kd)}부터는 자유롭게 낮추셔도 되고, 선택약정 25% 할인은 그대로 유지돼요.`);   // 📶 V267 선약 · 유통망 없음 → 유지일 뒤 하향 자유
+            else if (keep && kd && gdMvTxt(g)) { /* 📶 V575 알뜰폰은 요금제 유지 글 없음 (가입 유지 칸으로 안내) */ }
+            else if (keep && kd && g.sup === '선약') out.push(`${gdJo(pname, '은', '는')} ${gdDot(kd)} 전까지는 지금 요금제를 유지해 주셔야 해요. ${gdDot(kd)}부터는 자유롭게 낮추셔도 ${gdNoSel(g) ? '돼요.' : '되고, 선택약정 25% 할인은 그대로 유지돼요.'}`);   // 📶 V267 선약 · 유통망 없음 → 유지일 뒤 하향 자유
             else if (keep && kd) out.push(`${gdJo(pname, '은', '는')} ${gdDot(kd)}부터 바꿀 수 있어요. 그 전에 요금제를 낮추면 지원금 차액이 청구될 수 있어요.`);
-            if (g.sup === '선약' && dist) out.push(`선택약정도 유통망지원금을 받았으면 공통지원금과 똑같이 하향 제한이 있어요. ${ke.date ? gdDot(ke.date) : '위 날짜'} 전에는 요금제를 낮추면 안 되고, 그 뒤에는 자유롭게 바꿀 수 있어요. (25% 할인은 계속돼요)`);
+            if (g.sup === '선약' && dist && !gdNoSel(g)) out.push(`선택약정도 유통망지원금을 받았으면 공통지원금과 똑같이 하향 제한이 있어요. ${ke.date ? gdDot(ke.date) : '위 날짜'} 전에는 요금제를 낮추면 안 되고, 그 뒤에는 자유롭게 바꿀 수 있어요. (25% 할인은 계속돼요)`);
             return out;
         }
         function gdNotesFor(g) {
@@ -26510,13 +26511,14 @@ familyStr + `\n` +
         function gd1212Ok(g) { return ['LG U+', 'SKT'].includes(g && g.carrier); }
         // 📌 V322 약정 기간을 안내서에 크게 (무선 2년 · 유선 3년 — '몰랐다'는 고객 없게)
         // 📶 V384 알뜰폰은 '요금제 유지'가 아니라 '가입 유지' (그 날까지 해지 · 번호이동 · 요금제 낮추기 안 됨) — 새로 쓰는 안내서 · 이 버전부터 서명한 안내서만 (예전 서명본 문구는 그대로)
+        function gdNoSel(g) { return !!g && g.kind !== 'wired' && g.carrier === '알뜰폰' && (g.st === 'draft' || !!g.mv0); }   // 📶 V575 알뜰폰은 약정해도 선택약정 25% 할인 없음 (약정형 요금제 가격이 따로) — 새 안내서 · 이 버전부터 서명한 것만
         function gdMvTxt(g) { return !!g && g.kind !== 'wired' && g.carrier === '알뜰폰' && (g.st === 'draft' || !!g.mvTxt); }
         function gdTermInfo(g) {
             if (g.kind === 'wired') { const t = String((g.w || {}).term || '3년 약정'), y = Number((t.match(/(\d)\s*년/) || [])[1]) || 3; return { chip: `약정 ${y}년`, line: `인터넷 · TV 약정 ${y}년 (${y * 12}개월)입니다. 약정 기간 안에 해지하시면 받은 할인 · 면제받은 설치비를 돌려내는 위약금(할인반환금)이 청구됩니다.` }; }
             if (g.sup === '없음') { const kd = gdMvTxt(g) ? gdKeepEff(g).date : ''; return { chip: '무약정', line: kd ? `통신사 약정은 없어요. 다만 ${gdDot(kd)}까지는 해지 · 번호이동 · 정지 없이 가입을 유지해 주셔야 해요 (매장 개통 조건).` : '약정 없이 가입해요. 언제 해지해도 위약금은 없어요.' }; }
             if (g.term === '12+12') return { chip: '약정 12+12개월', line: '선택약정 12개월 + 12개월 다시 약정 (모두 24개월)입니다. 약정 기간 안에 해지하시면 받은 요금 할인을 돌려내는 할인반환금이 청구됩니다.' };
             const n = Number(g.term) || 24, yr = n % 12 ? `${n}개월` : `${n / 12}년`;
-            return { chip: `약정 ${yr}`, line: g.sup === '공시' ? `공통지원금(공시) ${yr} (${n}개월) 약정입니다. 약정 기간 안에 해지 · 번호이동 · 요금제를 낮추면 받은 지원금 일부를 돌려내는 위약금이 청구됩니다.` : `선택약정 ${yr} (${n}개월)입니다. 약정 기간 안에 해지 · 번호이동하시면 그동안 받은 요금 할인을 돌려내는 할인반환금이 청구됩니다.` };
+            return { chip: `약정 ${yr}`, line: g.sup === '공시' ? `공통지원금(공시) ${yr} (${n}개월) 약정입니다. 약정 기간 안에 해지 · 번호이동 · 요금제를 낮추면 받은 지원금 일부를 돌려내는 위약금이 청구됩니다.` : (gdNoSel(g) ? `약정 ${yr} (${n}개월)입니다. 알뜰폰은 약정해도 25% 요금할인이 없어요. 약정 기간 안에 해지 · 번호이동하시면 알뜰폰 회사 기준 위약금이 청구될 수 있습니다.` : `선택약정 ${yr} (${n}개월)입니다. 약정 기간 안에 해지 · 번호이동하시면 그동안 받은 요금 할인을 돌려내는 할인반환금이 청구됩니다.`) };
         }
         function gdReTermText(g) {
             const d = /^\d{4}-\d{2}-\d{2}$/.test(String(g && g.date || '')) ? g.date : getTodayStr();
@@ -26648,9 +26650,9 @@ familyStr + `\n` +
             const n = dev ? (Number(d.inst) || 0) : 0, r = GD_RATE / 12;
             const exact = loan > 0 && n > 0 ? loan * r / (1 - Math.pow(1 + r, -n)) : 0;
             const month = (g.ir ? Math.round(exact / 10) : Math.floor(exact / 10)) * 10, fee = exact ? Math.round((exact * n - loan) / 10) * 10 : 0;   // 🛠 V473 새 안내서(ir)는 10원 반올림 = 고객카드 · 개통등록 · 청구서와 같게 (예전 서명 안내서는 그대로)
-            const pfee = gdNum(p.fee), sel = g.sup === '선약' ? Math.round(pfee * 0.25) : 0, after = Math.max(0, pfee - sel);
+            const pfee = gdNum(p.fee), sel = g.sup === '선약' && !gdNoSel(g) ? Math.round(pfee * 0.25) : 0, after = Math.max(0, pfee - sel);
             const comb = gdNum(p.comb), wb = gdWelBase(g, after, comb);   // 🤝 V239 선택약정 → 결합할인 → 복지할인
-            const wa = gdWelAutoOn(g) ? gdWelAuto(p.welType, wb, gdWelVer(g)) : (p.welType ? gdNum(p.wel) : 0);
+            const wa = gdNoSel(g) ? 0 : (gdWelAutoOn(g) ? gdWelAuto(p.welType, wb, gdWelVer(g)) : (p.welType ? gdNum(p.wel) : 0));   // 📶 V575 알뜰폰은 복지할인 없음
             const wel = Math.min(wb, wa), card = gdNum(p.card);
             const planRaw = after - wel - comb - card, planNet = g.ir ? Math.floor(Math.max(0, planRaw) / 10) * 10 : Math.max(0, planRaw);   // 🛠 V473 새 안내서는 요금 10원 아래 버림 (고객카드 · 개통등록 실납부금 · 청구서와 같게)
             const addFee = gdPr(g).filter(x => x && (x.kind === '부가' || x.kind === '보험')).reduce((t, x) => t + gdNum(x.fee), 0);   // 부가·보험 월 금액 (유지 기간 동안 · 별도)
@@ -26663,9 +26665,9 @@ familyStr + `\n` +
             if (off && fee !== off && (two || fee === gdNum(g.keep.targetFee))) { const C0 = gdCalc(g);   // 🛠 V383 요금표 월정액(off)과 다르게 적었으면 — 적으면 할인 뒤 요금, 크면 매달 내실 금액(할부 포함)으로 적은 것 (또 빼면 461원처럼 됨)
                 if (fee < off) return { fee, sel: 0, comb: 0, wel: 0, card: 0, planNet: fee, inst: C0.month, total: C0.month + fee, net: true, off };
                 return { fee, sel: 0, comb: 0, wel: 0, card: 0, planNet: Math.max(0, fee - C0.month), inst: C0.month, total: fee, tot: true, off }; }   // 🛠 V383 요금표 월정액(off)보다 적게 적었으면 할인 뒤 금액으로 봄 (또 빼면 461원처럼 됨)
-            const C = gdCalc(g), p = g.plan || {}, sel = g.sup === '선약' ? Math.round(fee * 0.25) : 0, after = Math.max(0, fee - sel);
+            const C = gdCalc(g), p = g.plan || {}, sel = g.sup === '선약' && !gdNoSel(g) ? Math.round(fee * 0.25) : 0, after = Math.max(0, fee - sel);
             const CD = combDetail(p.combName, gdNum(p.comb), gdNum(p.fee), p.name, fee, tn);   // 🤝 V501 온가족할인은 새 요금제 월정액 × %
-            const comb = CD.amt, wb = gdWelBase(g, after, comb), wa = gdWelAutoOn(g) ? gdWelAuto(p.welType, wb, gdWelVer(g)) : (p.welType ? gdNum(p.wel) : 0);
+            const comb = CD.amt, wb = gdWelBase(g, after, comb), wa = gdNoSel(g) ? 0 : (gdWelAutoOn(g) ? gdWelAuto(p.welType, wb, gdWelVer(g)) : (p.welType ? gdNum(p.wel) : 0));
             const wel = Math.min(wb, wa || 0), card = gdNum(p.card), planNet = Math.max(0, after - wel - comb - card);
             return { fee, sel, comb, wel, card, planNet, inst: C.month, total: C.month + planNet, onf: CD.how === 'onf' || CD.how === 'ratio' || CD.how === 'cmb' ? CD : null };
         }
@@ -26953,7 +26955,7 @@ familyStr + `\n` +
             ] : [['단말기', '없음'], ['#', '유심단독 개통이라 단말기 대금이 없어요.'], '-', ['월 할부금', '0원', 1]];
             const B = [
                 ['요금제', g.plan.name || '-', 1], ['월정액', W(c.pfee)],
-                ...(g.sup === '선약' ? [[`선택약정 ${g.term}개월`, M(c.sel)], ...(g.term === '12+12' ? [['#', gdReTermText(g)]] : [])] : (g.sup === '공시' ? [['약정', `${g.term}개월`]] : [])),
+                ...(g.sup === '선약' && !gdNoSel(g) ? [[`선택약정 ${g.term}개월`, M(c.sel)], ...(g.term === '12+12' ? [['#', gdReTermText(g)]] : [])] : (g.sup === '공시' || g.sup === '선약' ? [['약정', `${g.term}개월`]] : [])),
                 ...(c.wel ? [['복지할인', M(c.wel)], ['#', gdWelLabel(g)]] : []),
                 ...(c.comb ? [[g.plan.combName || '결합할인', M(c.comb)]] : []),
                 ...(c.card ? [['요금DC카드 (매달)', M(c.card)], ...(String(g.plan.cardName || '').trim() ? [['#', String(g.plan.cardName).trim()]] : []), ['#', `${gdNum(g.plan.cardMon) || 24}개월 총 ${arWon(c.card * (gdNum(g.plan.cardMon) || 24))}원${gdNum(g.plan.cardReq) ? ` · 실적 ${gdManWon(gdNum(g.plan.cardReq))}↑` : ''}`]] : []),   // 💳 V474
@@ -27385,7 +27387,7 @@ familyStr + `\n` +
                 ${gdLbl('거래처', `<select data-gd="dealer" class="${gdCls}"><option value="">- 고르지 않음 -</option>${DL.map(d => `<option value="${escapeHtml(d.name)}" ${stockKey(d.name) === stockKey(g.dealer) ? 'selected' : ''}>${escapeHtml(d.name)}${d.carrier ? ` · ${escapeHtml(d.carrier)}` : ''}</option>`).join('')}<option value="__direct" ${(g.dealer && !dIn) || g.dealerDirect ? 'selected' : ''}>✏️ 직접 입력</option></select>${(g.dealer && !dIn) || g.dealerDirect ? gdInp('dealerText', g.dealer, { cls: 'mt-1.5', ph: '거래처 이름' }) : ''}`)}
                 ${dd ? `<p class="text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5 leading-relaxed">🏢 ${escapeHtml(dd.name)} 조건 · ${escapeHtml(dealerSummary(dd))}</p>` : ''}`);
             // 📍 V355 휴대폰은 [공시 · 선약]과 약정을 A · 휴대폰의 출고가 위로 (공시를 고르면 바로 아래 공통지원 칸이 나와서) · 유심만은 B · 요금 그대로
-            const gdSupHtml = `${gdChips('sup', dev ? [['선약', '요금할인 (선택약정)'], ['공시', '단말할인 (공시)']] : [['선약', '선택약정'], ['없음', '약정 없음']], g.sup)}
+            const gdSupHtml = `${gdChips('sup', dev ? [['선약', gdNoSel(g) ? '약정 (25% 할인 없음)' : '요금할인 (선택약정)'], ['공시', '단말할인 (공시)']] : [['선약', gdNoSel(g) ? '약정' : '선택약정'], ['없음', '약정 없음']], g.sup)}
                 ${g.sup !== '없음' ? `<div><span class="block text-xs font-bold text-gray-600 mb-1">약정</span>${gdChips('term', g.sup === '선약' && gd1212Ok(g) ? [['24', '24개월'], ['12', '12개월'], ['12+12', '12+12개월']] : [['24', '24개월'], ['12', '12개월']], String(g.term))}</div>` : ''}`;
             if (dev) h += gdSec('A · 휴대폰', `<button type="button" data-gd-scan class="w-full min-h-[44px] rounded-xl border border-indigo-300 bg-indigo-50 text-[14px] font-bold text-indigo-800 flex items-center justify-center gap-1.5 px-2"><i class="fa-solid fa-barcode" aria-hidden="true"></i>상자 바코드 찍기 <span class="font-medium text-indigo-700">· 재고에서 모델 · 색상 · 거래처</span></button>
                 ${g.dev.serial ? `<p class="text-xs font-bold text-teal-800 bg-teal-50 border border-teal-200 rounded-lg px-2.5 py-1.5">📦 일련번호 ${escapeHtml(g.dev.serial)}${stockFind(g.dev.serial).length === 1 ? ' · 재고에 있어요 (개통등록 때 그대로 들어가요)' : ''}</p>` : ''}
@@ -27413,12 +27415,12 @@ familyStr + `\n` +
                 <p id="gdLoanSub" class="text-xs text-gray-600 text-right -mt-1">${gdLoanSub(c)}</p>`);
             h += gdSec('B · 요금', `${dev ? '' : gdSupHtml}
                 <div class="grid gap-2" style="grid-template-columns: minmax(0, 1fr) 130px">${gdLbl('<span class="text-red-600">*</span> 요금제', gdInp('plan.name', g.plan.name, { list: 'gdPlanList', ph: '예) 라이트 39' }))}${gdLbl('<span class="text-red-600">*</span> 월정액', gdInp('plan.fee', g.plan.fee, { money: true }))}</div>
-                ${g.sup === '선약' ? `<div class="rounded-xl bg-gray-50 px-3 py-2 text-[13px] text-gray-700 flex justify-between"><span>선택약정 ${g.term}개월 (25%)</span><b id="gdSel" class="text-gray-900">-${arWon(c.sel)}원</b></div>${g.term === '12+12' ? `<p class="text-xs text-gray-600 -mt-1" data-gd-1212>${gdReTermText(g)}</p>` : ''}` : ''}
+                ${g.sup === '선약' && gdNoSel(g) ? `<div class="rounded-xl bg-amber-50 px-3 py-2 text-[13px] text-amber-900 flex justify-between gap-2" data-gd-mv0><span>약정 ${g.term}개월</span><b>알뜰폰은 25% 할인 없음</b></div>` : ''}${g.sup === '선약' && !gdNoSel(g) ? `<div class="rounded-xl bg-gray-50 px-3 py-2 text-[13px] text-gray-700 flex justify-between"><span>선택약정 ${g.term}개월 (25%)</span><b id="gdSel" class="text-gray-900">-${arWon(c.sel)}원</b></div>${g.term === '12+12' ? `<p class="text-xs text-gray-600 -mt-1" data-gd-1212>${gdReTermText(g)}</p>` : ''}` : ''}
                 <div id="gdPlanInfo">${planInfoHtml(g.carrier, planInfoFind(g.carrier, g.plan.name))}</div>
                 <div class="grid grid-cols-2 gap-2">
-                    ${gdLbl('복지할인', `<select data-gd="plan.welType" class="${gdCls}">${GD_WELFARE.map(([v, l]) => `<option value="${v}" ${g.plan.welType === v ? 'selected' : ''}>${escapeHtml(l)}</option>`).join('')}</select>`)}
+                    ${gdNoSel(g) ? `<p class="col-span-2 rounded-xl bg-amber-50 px-3 py-2 text-[13px] text-amber-900" data-gd-mvwel>🤝 알뜰폰은 복지할인이 없어요 (25% 할인도 없음)</p>` : `${gdLbl('복지할인', `<select data-gd="plan.welType" class="${gdCls}">${GD_WELFARE.map(([v, l]) => `<option value="${v}" ${g.plan.welType === v ? 'selected' : ''}>${escapeHtml(l)}</option>`).join('')}</select>`)}
                     ${g.plan.welType ? gdLbl(`복지할인 금액 <span id="gdWelTag" class="font-normal text-indigo-700">${gdWelAutoOn(g) ? '· 자동 (고쳐도 돼요)' : ''}</span>`, gdInp('plan.wel', gdWelAutoOn(g) ? c.wel : g.plan.wel, { money: true, id: 'gdWel' })) : '<div></div>'}
-                    ${g.plan.welType && GD_WEL_RULE[g.plan.welType] && !gdWelOld(g) ? `<p class="col-span-2 -mt-1 text-[11px] text-gray-600 leading-snug" data-gd-welrule>🤝 ${escapeHtml(GD_WEL_RULE[g.plan.welType])}${g.sup === '선약' ? ' · 선택약정 25% · 결합할인 뒤 금액에' : ' · 결합할인 뒤 금액에'}</p>` : ''}
+                    ${g.plan.welType && GD_WEL_RULE[g.plan.welType] && !gdWelOld(g) ? `<p class="col-span-2 -mt-1 text-[11px] text-gray-600 leading-snug" data-gd-welrule>🤝 ${escapeHtml(GD_WEL_RULE[g.plan.welType])}${g.sup === '선약' && !gdNoSel(g) ? ' · 선택약정 25% · 결합할인 뒤 금액에' : ' · 결합할인 뒤 금액에'}</p>` : ''}`}
                     ${gdLbl('결합할인 이름', gdInp('plan.combName', g.plan.combName, { ph: '예) 가족결합 · 인터넷결합' }))}${gdLbl('결합할인', gdInp('plan.comb', g.plan.comb, { money: true }))}
                     ${g.carrier === 'SKT' ? onfChipsHtml('gd', g.plan.combName) : ''}${cmbBoxHtml('gd', g.carrier, g.plan.combName)}
                     ${gdLbl('요금DC카드 이름', gdInp('plan.cardName', g.plan.cardName, { ph: '예) LG U+ 신한카드', list: 'dcCardList' }))}${gdLbl('요금DC카드 할인 (매달)', gdInp('plan.card', g.plan.card, { money: true }))}
@@ -27740,7 +27742,7 @@ familyStr + `\n` +
             add('join', '가입 정보', `오늘 ${gdDateKo(g.date) || '오늘'}, ${gdCarLabel(g) || ''} ${(() => { const t = `${g.actType || ''}${dev || /유심/.test(String(g.actType || '')) ? '' : ' 유심'}`; return t + gdRecRo(t); })()} 개통합니다.`);
             if (dev) {
                 const sup = [];
-                if (g.sup === '공시' && c.pub) sup.push(`공통지원금 ${W(c.pub)}`); else if (g.sup === '선약') sup.push(`선택약정 ${g.term || 24}개월로 요금 25% 할인`);
+                if (g.sup === '공시' && c.pub) sup.push(`공통지원금 ${W(c.pub)}`); else if (g.sup === '선약') sup.push(gdNoSel(g) ? `약정 ${g.term || 24}개월 (알뜰폰은 25% 할인 없음)` : `선택약정 ${g.term || 24}개월로 요금 25% 할인`);
                 if (gdNum(dv.sw)) sup.push(`전환지원금 ${W(gdNum(dv.sw))}`);
                 if (gdNum(dv.extra)) sup.push(`매장 추가지원금(유통망지원금) ${W(gdNum(dv.extra))}`);
                 if (gdNum(dv.used)) sup.push(`중고폰 보상 ${W(gdNum(dv.used))}(반납한 폰 검수 뒤 확정되고 상태에 따라 달라질 수 있습니다)`);
@@ -27751,6 +27753,7 @@ familyStr + `\n` +
                 add('inst', '할부', (c.loan > 0 && c.n > 0 ? `할부원금 ${W(c.loan)}을 ${c.n}개월 할부(연 5.9% 할부이자 포함, 월 약 ${W(c.month)})로 내십니다.` : (c.loan > 0 ? `기기값 ${W(c.loan)}은 일시불로 내십니다.` : '남는 기기값 없이 처리됩니다.')) + (c.icard ? ` ${icn || '할부카드'} 할부 할인 ${W(c.icard)}은 카드 전월 실적을 채우셔야 유지되고, 못 채운 달은 그달 금액을 직접 내셔야 합니다.` : ''));
             }
             if (g.sup === '공시') add('term', '약정 기간 · 위약금', `공통지원금을 받으셔서 ${g.term || 24}개월 약정입니다. 약정 기간 안에 해지 · 번호이동 하시면 남은 기간만큼 지원금을 위약금으로 내실 수 있습니다.`, '네, 이해했습니다', true);
+            else if (g.sup === '선약' && gdNoSel(g)) add('term', '약정 기간 · 위약금', `약정 ${g.term || 24}개월입니다. 알뜰폰은 약정해도 25% 요금할인이 없고, 중간에 해지하시면 알뜰폰 회사 기준 위약금이 청구될 수 있습니다.`, '네, 이해했습니다', true);
             else if (g.sup === '선약') add('term', '약정 기간 · 할인반환금', `선택약정 ${g.term || 24}개월입니다. 중간에 해지하시면 그동안 받은 요금 할인 일부를 할인반환금으로 내실 수 있습니다.`, '네, 이해했습니다', true);
             const kd = gdKeepEff(g).date;   // 📅 유통망이 있으면 유통망 유지일
             if (gdMvTxt(g) && kd) add('plan', '요금제 · 가입 유지', `요금제는 ${String(pl.name || '').trim() || '안내드린 요금제'}${c.pfee ? ` 월 ${W(c.pfee)}` : ''}입니다. 통신사 약정은 없지만 ${gdDateKo(kd)}까지는 해지 · 번호이동 · 요금제 낮추기 없이 가입을 유지하셔야 합니다.`, '네, 이해했습니다', true); else   // 📶 V384 알뜰폰
@@ -28005,7 +28008,7 @@ familyStr + `\n` +
                 g.st = 'signed'; g.signed = { at: now, by: me }; g.updatedAt = now;
                 if (gfP.length) g.forms = gfP; else delete g.forms;
                 if (!g.createdAt) g.createdAt = now; if (!g.createdBy) g.createdBy = me;
-                if (g.carrier === '알뜰폰') g.mvTxt = 1;   // 📶 V384 가입 유지 문구로 서명
+                if (g.carrier === '알뜰폰') { g.mvTxt = 1; g.mv0 = 1; }   // 📶 V384 가입 유지 문구로 서명
                 g.notes = gdNotesFor(g); g.notesV = 2; g.down = gdDownLines(g); g.pi = gdPiSnap(g);   // ⚠️ V267 하향 제한 문구도 그때 것 그대로
                 if (g.plan) g.plan.welV = 5;   // 🛠 V289 · V343 ver 5 이 줄이 주석 안에 들어가 있었음 (예전 임시저장 안내서는 서명 뒤 복지할인이 옛 계산으로 바뀔 수 있었음) · 🤝 지금 복지할인 계산으로 서명 (V240 생계 28,600원까지 · 선약 → 결합 → 복지)   // 📶 V236 그때 요금제 혜택도   // 그때의 유의사항 그대로 남김 (📌 V212 조건별까지)
                 await setDoc(doc(db, 'smart_guide_signs', g.id), { img, ...(F ? { nImg: F.nImg, sImg: F.sImg, ...(F.hnImg ? { hnImg: F.hnImg, hsImg: F.hsImg } : {}) } : {}), at: now, by: me, custId: g.custId });
@@ -28618,7 +28621,7 @@ familyStr + `\n` +
                 if (sub && !arVal('ar-subsidy')) set('ar-subsidy', sub);
                 if (g.dev.serial) set('ar-serial', g.dev.serial);
             }
-            const comb = [g.plan.combName && gdNum(g.plan.comb) ? g.plan.combName : '', g.plan.welType ? `복지(${gdWelLabel(g)})` : ''].filter(Boolean).join(' / ');
+            const comb = [g.plan.combName && gdNum(g.plan.comb) ? g.plan.combName : '', g.plan.welType && !gdNoSel(g) ? `복지(${gdWelLabel(g)})` : ''].filter(Boolean).join(' / ');
             if (comb || g.plan.cardName || gdNum(g.plan.card) || gdNum(g.plan.comb)) { check('ar-tg-comb', true); if (comb) set('ar-comb', comb); if (gdNum(g.plan.comb)) money('ar-combdisc', g.plan.comb); /* 🤝 V376 안내서 결합 할인 금액도 */ if (g.plan.cardName) set('ar-card', g.plan.cardName); if (gdNum(g.plan.card)) money('ar-cardamt', g.plan.card); if (gdNum(g.plan.cardReq)) money('ar-cardreq', g.plan.cardReq); }   // 💳 V290 요금DC카드 월 할인 금액도
             // 부가 · 보험 약속: 거래처 자동 줄 중 안내서에서 뺀 건 빼고, 안내서에 직접 넣은 줄은 더함
             const want = gdPr(g).filter(p => p.kind !== '기타' && (String(p.name || '').trim() || p.code));
@@ -32829,7 +32832,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V574';
+        const APP_VER = 'V575';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -32837,6 +32840,12 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V575', d: '2026-12-21', items: [
+                ['📶 알뜰폰 구매 안내서는 약정을 골라도 선택약정 25% 할인을 빼요 — 알뜰폰은 약정형 요금제 가격이 따로라 할인 방식이 달라요 · 안내서 · 매달 금액 · 약정 문구 · 위약금 안내 모두 (예전에 서명한 안내서는 그대로)'],
+                ['🤝 알뜰폰 구매 안내서는 복지할인도 빼요 (복지할인 칸 대신 "알뜰폰은 복지할인이 없어요")'],
+                ['💳 개통등록 · 고객카드의 실납부금 자동 계산도 알뜰폰은 25% · 복지할인을 빼지 않아요'],
+                ['📶 알뜰폰 안내서에는 빨간 "요금제 하향 제한" 칸의 요금제 유지 글이 안 나와요 (가입 유지 칸으로 안내)']
+            ] },
             { v: 'V574', d: '2026-12-21', items: [
                 ['➕ 구매 안내서의 부가 · 보험 줄에 [가입 / 미가입] — 개통보고처럼 고를 수 있어요 · 미가입은 안내서 · 가입서류 · 매달 금액 · 유지 약속에서 빠지고, 가입은 그대로 들어가요'],
                 ['📄 가입서류에 부가서비스 · 보험 이름도 채워져요 (SK · KT 무선 · LG U+) · LG U+ 폰안심패스 · 폰교체패스는 \'신청\' 칸도 체크'],
