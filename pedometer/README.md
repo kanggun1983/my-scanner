@@ -47,10 +47,9 @@ GitHub 저장소 Settings → Secrets and variables → Actions 에 추가:
 
 ## Play Console에서 할 일
 1. 앱 만들기 → `release-aab`의 .aab 업로드 (처음엔 '내부 테스트' 권장)
-2. 스토어 등록정보: `store/listing-ko.md`, `store/` 이미지 사용
+2. 스토어 등록정보: `store/listing-ko.md`, `store/` 이미지 사용, 연락처 이메일 `jeonguk.transit.app@gmail.com`
 3. 개인정보처리방침 URL: `pedometer/privacy.html` 주소 (GitHub Pages)
    - 앱 안 링크: `MainActivity.PRIVACY_URL`. 실제 주소와 같은지 확인
-   - privacy.html 맨 아래 문의 이메일을 채우세요
 4. 앱 콘텐츠
    - 데이터 보안: 걸음·건강 정보는 수집 안 함. 광고를 켰다면 "기기 또는 기타 ID"를 광고 목적으로 수집·공유
    - **건강 앱 신고**: 피트니스(걸음 수 측정) 선택
