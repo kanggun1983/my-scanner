@@ -28,6 +28,9 @@
 6. 앱이 Play에 출시되면 AdMob에서 앱을 스토어와 연결
 
 ## 빌드
+**휴대폰 시험 설치:** https://github.com/kanggun1983/my-scanner/releases/download/manbogi-test/manbogi-test.apk
+(빌드할 때마다 이 주소의 파일이 최신으로 바뀝니다)
+
 GitHub에 올리면 Actions(`만보기 앱 빌드`)가 자동으로 빌드합니다.
 Actions 실행 결과 화면 아래 Artifacts에서 받으세요.
 - `manbogi-debug-apk`: 휴대폰에 바로 설치해 시험해 볼 APK

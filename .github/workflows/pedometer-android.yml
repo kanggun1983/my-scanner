@@ -7,6 +7,9 @@ on:
       - ".github/workflows/pedometer-android.yml"
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -52,3 +55,15 @@ jobs:
         with:
           name: manbogi-release-aab
           path: pedometer/app/build/outputs/bundle/release/*.aab
+
+      # 휴대폰에서 링크 한 번으로 받을 수 있게 '시험용 APK' 릴리스에 최신 파일을 올림 (같은 이름이면 교체)
+      - name: 시험용 APK 올리기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk manbogi-test.apk
+          gh release view manbogi-test >/dev/null 2>&1 || \
+            gh release create manbogi-test --prerelease --latest=false --target "$GITHUB_SHA" \
+              --title "튼튼 만보기 시험용 APK" \
+              --notes "휴대폰에 바로 설치해 시험해 보는 파일입니다 (스토어용 아님). 시험 광고가 나와요."
+          gh release upload manbogi-test manbogi-test.apk --clobber
