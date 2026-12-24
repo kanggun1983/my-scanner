@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V577">
+    <link rel="stylesheet" href="crm.css?v=V578">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -14232,6 +14232,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                     contactManager: managerName,
                     missedCalls: callResultChoice === 'missed' ? (parseInt(cur.missedCalls, 10) || 0) + 1 : 0,
                     ...(callResultChoice === 'missed' && getStaffName() ? { missBy: getStaffName() } : {}),   // 📵 V572 부재 문자는 전화 건 직원 이름 · 폰으로
+                    ...(callResultChoice !== 'missed' ? { missSkip: getTodayStr(), ...(Number(cur.missReAt) ? { missReAt: 0 } : {}) } : {}),   // 📵 V578 통화가 됐으면(통화 완료 · 관심 …) 잡혀 있던 부재 재연락 문자 취소 (예전엔 콜매니저 통화만 취소됐음)
                     updatedAt: now.toISOString(), __audit: '통화 결과'
                 };
                 if (memo) update.obMemo = appendLine(cur.obMemo, `[${stamp}] ${r.label}: ${memo}`);
@@ -15349,11 +15350,16 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             const d = String(day || '').replace(/-/g, '.'); if (!d) return false;
             return String(c.contactHistory || '').split('\n').some(l => { const m = l.match(/^\[(\d{4}\.\d{2}\.\d{2})/); return m && m[1] >= d && !/📵|부재|안 받음/.test(l) && /(📲 전화수신|📞 전화발신|📞 통화)[^\n]*\d+초/.test(l); });
         }
+        function missCalledOn(c, day) {   // 📵 V578 연락 기록에 그날 '통화결과: 부재' 줄이 있는지 (강CRM 통화 결과 · 콜매니저 둘 다)
+            const d = String(day || '').replace(/-/g, '.'); if (!d) return false;
+            return String(c.contactHistory || '').split('\n').some(l => l.startsWith(`[${d}`) && /📝 통화결과: 부재/.test(l));
+        }
         function missPlan(c, safeId, today, lastStr) {
             const end = (parseDateString(lastStr) || new Date()).getTime() + 86400e3;
             const reAt = Number(c.missReAt) || 0;
             if (reAt) {   // 콜매니저에서 고른 재연락
                 if (c.missReplyAt) return null;
+                if (!(parseInt(c.missedCalls, 10) || 0)) return null;   // 📵 V578 그 뒤 통화가 됐으면(부재 횟수 0) 안 보냄 · 예전에 남은 예약도
                 const at = missCap(reAt);   // ⏰ V572 오후 5시까지
                 if (at < Date.now() - 3 * 3600e3 || at > end) return null;   // 이미 지난 것(보냄) · 너무 먼 것
                 const d = new Date(at), ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
@@ -15363,6 +15369,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             const lc = String(c.lastContactDate || '').slice(0, 10);
             if (!/^\d{4}-\d{2}-\d{2}$/.test(lc)) return null;
             if (String(c.missSkip || '') === lc) return null;   // 콜매니저에서 '보내지 않기'를 고른 날
+            if (!missCalledOn(c, lc)) return null;   // 📵 V578 그날 실제로 건 전화가 부재였을 때만 (악세 도착 문자 · 다른 문자도 '최근 연락'을 오늘로 바꿔서 예전 부재 횟수로 문자가 나갔음)
             if (missTalkedOn(c, lc)) return null;   // 📵 V488 그날 통화가 된 기록이 있으면 (통화 결과를 안 고른 예전 기록도) 안 보냄
             const w = missWhenSet();
             let day = typeof w === 'number' ? addDaysStr(lc, w) : (w === 'm10' ? addDaysStr(lc, 1) : lc);
@@ -32834,7 +32841,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V577';
+        const APP_VER = 'V578';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -32842,6 +32849,10 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V578', d: '2026-12-24', items: [
+                ['📵 부재 문자는 그날 건 전화가 부재중으로 기록됐을 때만 나가요 — 예전엔 악세 도착 문자처럼 문자만 보내도 \'최근 연락\'이 오늘로 바뀌어서, 예전 부재 횟수가 남은 손님에게 부재 문자가 나갔어요'],
+                ['📵 강CRM에서 \'통화 결과\'(통화 완료 · 관심 있음 …)를 저장하면 잡혀 있던 부재 재연락 문자가 취소돼요 (예전엔 콜매니저 통화만 취소됐음)']
+            ] },
             { v: 'V577', d: '2026-12-22', items: [
                 ['🛠 고객카드 서류 칸에서 서류 이름을 누르면 그 서류 하나만 열려요 — 예전엔 어느 서류를 눌러도 그 고객의 서류가 전부(유선 서류까지) 열려서 무선 서류를 눌렀는데 유선 안내서가 먼저 보였어요']
             ] },
