@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V579">
+    <link rel="stylesheet" href="crm.css?v=V580">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -12350,8 +12350,9 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             C.set(name, amt);
         });
         // 🤝 V579 LG U+ 장애인 · 국가유공자 35%는 선택약정 빼기 전 월정액에서 (LG 가입 화면: 61,000원 → 선약 −15,250 · 복지 −21,350) · 다른 통신사 · 다른 복지는 예전처럼 선약 뺀 요금에서
-        function welFullBase(car, type) { return /^LG|엘지|유플/i.test(String(car || '').trim()) && (type === 'disabled' || type === 'merit'); }
-        function realPayOf(inst, fee, sel, welType, comb, card, car) { fee = Number(fee) || 0; if (!(fee > 0)) return 0; comb = Number(comb) || 0; card = Math.max(0, Number(card) || 0); const a = fee - (sel ? Math.round(fee * 0.25) : 0), wb = Math.max(0, a - comb), w = welType ? Math.min(wb, gdWelAuto(welType, welFullBase(car, welType) ? Math.max(0, fee - comb) : wb, 5) || 0) : 0; return (Number(inst) || 0) + Math.floor(Math.max(0, a - comb - w - card) / 10) * 10; }   // 💳 V428 제휴카드 월 할인도 (복지 다음에) · 🤝 V376 결합 할인(월)도 · 복지는 결합 뺀 요금에서 (안내서와 같게) · 기기 할부는 고정   // 💳 V344 요금은 10원 아래 버림 (청구서처럼)
+        function welFullBase(car, type) { return type === 'near' || type === 'basic' || (/^LG|엘지|유플/i.test(String(car || '').trim()) && (type === 'disabled' || type === 'merit')); }   // 🤝 V580 차상위(주거·교육) · 기초생활(생계·의료)은 통신사 상관없이 선약 · 결합 전 월정액에서 (SKT 공식 예시 · T플랜 세이브 33,000 → −19,420)
+        function welNoComb(type) { return type === 'near' || type === 'basic'; }
+        function realPayOf(inst, fee, sel, welType, comb, card, car) { fee = Number(fee) || 0; if (!(fee > 0)) return 0; comb = Number(comb) || 0; card = Math.max(0, Number(card) || 0); const a = fee - (sel ? Math.round(fee * 0.25) : 0), wb = Math.max(0, a - comb), w = welType ? Math.min(wb, gdWelAuto(welType, welFullBase(car, welType) ? Math.max(0, fee - (welNoComb(welType) ? 0 : comb)) : wb, 5) || 0) : 0; return (Number(inst) || 0) + Math.floor(Math.max(0, a - comb - w - card) / 10) * 10; }   // 💳 V428 제휴카드 월 할인도 (복지 다음에) · 🤝 V376 결합 할인(월)도 · 복지는 결합 뺀 요금에서 (안내서와 같게) · 기기 할부는 고정   // 💳 V344 요금은 10원 아래 버림 (청구서처럼)
         function realPayFromForm() {   // 고객카드 수정 화면 값으로
             const v = (id) => (document.getElementById(id) || {}).value || '';
             const num = (t) => Number(String(t).replace(/[^\d]/g, '')) || 0;
@@ -12375,7 +12376,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             }
             const rp = Number(c.realPay) || 0; let trp = Number(c.targetRealPay) || 0;   // 💳 V341 직접 넣은 실납부금이 있으면 그 금액으로
             // 🛠 V375 복지할인도 빼고 (수정 화면 자동 계산과 같게) · 직접 넣은 실납부금이 할부금보다 적으면(예전 값이 남은 것) 믿지 않고 계산값으로
-            const wt = /^알뜰/.test(String(c.carrier || '')) ? '' : welTypeOf(c.welfare || splitCombWel(c.combination).wel), a0 = pf - sel, cb = Math.min(a0, Number(c.combDisc) || 0), wel = wt ? Math.min(a0 - cb, gdWelAuto(wt, welFullBase(c.carrier, wt) ? Math.max(0, pf - cb) : a0 - cb, 5) || 0) : 0, cardD = Math.min(Math.max(0, a0 - cb - wel), Number(c.discountCardAmt) || 0), calcNet = Math.floor(Math.max(0, a0 - cb - wel - cardD) / 10) * 10;   // 💳 V428 제휴카드 월 할인 · 🤝 V376 결합 할인(월) → 복지는 결합 뺀 요금에서
+            const wt = /^알뜰/.test(String(c.carrier || '')) ? '' : welTypeOf(c.welfare || splitCombWel(c.combination).wel), a0 = pf - sel, cb = Math.min(a0, Number(c.combDisc) || 0), wel = wt ? Math.min(a0 - cb, gdWelAuto(wt, welFullBase(c.carrier, wt) ? Math.max(0, pf - (welNoComb(wt) ? 0 : cb)) : a0 - cb, 5) || 0) : 0, cardD = Math.min(Math.max(0, a0 - cb - wel), Number(c.discountCardAmt) || 0), calcNet = Math.floor(Math.max(0, a0 - cb - wel - cardD) / 10) * 10;   // 💳 V428 제휴카드 월 할인 · 🤝 V376 결합 할인(월) → 복지는 결합 뺀 요금에서
             {   // 🤝 V501 온가족할인: 변경 후 실납부가 예전 방식(결합 금액 그대로)으로 자동 계산된 값이면 새 요금제 월정액 × %로 다시 (직접 다르게 넣은 값은 그대로)
                 const tpf = Number(c.targetPlanFee) || 0, cmb = splitCombWel(c.combination).comb;
                 if (trp && tpf && onfTier(cmb) !== null) { const cd0 = Number(c.discountCardAmt) || 0, old = realPayOf(inst, tpf, sel > 0, wt, Number(c.combDisc) || 0, cd0, c.carrier), nw = realPayOf(inst, tpf, sel > 0, wt, combFor(cmb, Number(c.combDisc) || 0, pf, c.plan, tpf, c.repTargetPlan), cd0, c.carrier); if (Math.abs(trp - old) <= 10 && nw) trp = nw; }
@@ -12403,7 +12404,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                 const tp2 = String(c.repTargetPlan2 || '').trim(), fee = (tp2 && out.plan === tp2 && Number(c.targetPlanFee2)) ? Number(c.targetPlanFee2) : (Number(c.targetPlanFee) || 0);
                 if (fee > 0) {
                     const s2 = sel > 0 ? Math.round(fee * 0.25) : 0, a = fee - s2, cb2 = Math.min(a, combFor(splitCombWel(c.combination).comb, Number(c.combDisc) || 0, pf, c.plan, fee, out.plan) || 0);
-                    const wl2 = wt ? Math.min(a - cb2, gdWelAuto(wt, welFullBase(c.carrier, wt) ? Math.max(0, fee - cb2) : a - cb2, 5) || 0) : 0, cd2 = Math.min(Math.max(0, a - cb2 - wl2), Number(c.discountCardAmt) || 0);
+                    const wl2 = wt ? Math.min(a - cb2, gdWelAuto(wt, welFullBase(c.carrier, wt) ? Math.max(0, fee - (welNoComb(wt) ? 0 : cb2)) : a - cb2, 5) || 0) : 0, cd2 = Math.min(Math.max(0, a - cb2 - wl2), Number(c.discountCardAmt) || 0);
                     const net = Math.floor(Math.max(0, a - cb2 - wl2 - cd2) / 10) * 10, etc2 = net - out.planNet;
                     Object.assign(out, { brk: true, pfee: fee, sel: s2, comb: cb2, wel: wl2, card: cd2, etc: Math.abs(etc2) >= 10 ? Math.round(etc2 / 10) * 10 : 0 });
                 }
@@ -23112,7 +23113,7 @@ familyStr + `\n` +
         let arEditing = false;   /* ✏️ V556 고치기로 연 개통등록 (홈상품 탭도 저장된 내용으로) */
         function openActReg(c, mode, opts = {}) {
             arHomeDone = !!opts.homeDone; arEditing = !!opts.edit; clearTimeout(arDraftT);
-            arItems = []; arPickerOpen = false; arPresetEdit = false; arDealer = null; arPlanSrc = 'auto'; arUsimTouched = false; arAutoOff = new Set();
+            arItems = []; arPickerOpen = false; arPresetEdit = false; arDealer = null; arPlanSrc = 'auto'; arUsimTouched = false; arAutoOff = new Set(); arUsimPol = false; arLastGd = null;
             arStockHit = null; arStockAddMiss = false; arStockAuto = { model: '', color: '' }; arStockPickOpen = false; arStockPickAll = false;   // 📦 재고 (V189)
             arCust = c || null;
             arMode = mode || 'mobile'; arDirty = false;
@@ -23175,7 +23176,21 @@ familyStr + `\n` +
             div.innerHTML = `<span class="flex-1 min-w-0"><b class="block text-[14px] text-amber-900">📝 저장 안 한 ${arMode === 'home' ? '홈상품' : '무선 개통'} 내용이 있어요</b><span class="block text-xs text-amber-800">${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}에 적던 것</span></span><button type="button" data-ar-draft="load" class="flex-shrink-0 h-10 px-3 rounded-xl bg-amber-600 text-white text-[13px] font-bold">불러오기</button><button type="button" data-ar-draft="drop" class="flex-shrink-0 h-10 px-2.5 rounded-xl border border-amber-300 bg-white text-[13px] font-bold text-amber-900">지우기</button>`;
             ab.prepend(div);
         }
+        let arCombSync = false;
+        ['input', 'change'].forEach(t => arEl.addEventListener(t, (ev) => {   // 🤝 V580 결합 · 복지 두 칸 ↔ 숨은 칸
+            const id = ev.target && ev.target.id; if (id !== 'ar-combc' && id !== 'ar-welsel' && id !== 'ar-comb') return;
+            const ce = document.getElementById('ar-comb'); if (!ce) return;
+            if (id === 'ar-comb') { if (!arCombSync) arCombSplitShow(); return; }
+            const v = arCombJoin(); if (ce.value === v) return;
+            ce.value = v; arCombSync = true; try { ce.dispatchEvent(new Event(t, { bubbles: true })); } finally { arCombSync = false; }
+        }));
         ['input', 'change'].forEach(t => arEl.addEventListener(t, (ev) => { if (!ev.target || ev.target.id !== 'ar-carrier') return; const bx = arEl.querySelector('[data-onf-box="ar"]'); if (bx) bx.classList.toggle('hidden', ev.target.value !== 'SKT'); const cb2 = arEl.querySelector('[data-cmb-box="ar"]'); if (cb2) cb2.outerHTML = cmbBoxHtml('ar', ev.target.value, arVal('ar-comb')); }));   // 🤝 V501 통신사를 SKT로 바꾸면 온가족 버튼
+        arEl.addEventListener('click', (ev) => { if (!ev.target.closest('#ar-usimpol')) return; arUsimPol = !arUsimPol; arApplyDealer(arDealer);
+            if (arUsimPol && arLastGd) {   // 안내서에 없는 거래처 부가 · 보험 = 미가입 (차감) · 안내서에서 가입한 건 가입 (단말 개통과 같게)
+                const key = (k, n) => `${k}|${stockKey(n)}`, want = new Set(gdPr(arLastGd).filter(x => x.kind !== '기타').map(x => key(x.kind, x.name)));
+                arItems.forEach(it => { if (it.fromDealer && !want.has(key(it.kind, it.name)) && it.minus > 0) { arJoinSet(it, false); it.touched = false; } });
+                renderArItems(); arRecalc();
+            } });   // 📶 V580 유심단독 정책 넣기 · 빼기
         arEl.addEventListener('click', (ev) => {   // 🤝 V501 개통등록 SKT 온가족할인 고르기 → 결합 · 결합 할인(월) 칸 채우기
             const ob = ev.target.closest('[data-onf-src="ar"]'); if (!ob) return;
             const ce = document.getElementById('ar-comb'), cur = ce ? ce.value : '';
@@ -23198,6 +23213,16 @@ familyStr + `\n` +
 
         // 공통 칸 만들기
         const arCls = 'w-full h-11 px-3 border border-gray-300 rounded-xl text-[15px] text-gray-900 bg-white';
+        // 🤝 V580 개통등록 결합 · 복지 칸 따로 (저장은 예전처럼 '결합 / 복지(장애인)' 한 칸 · ar-comb는 숨은 칸)
+        const AR_WEL_OPTS = ['장애인', '국가유공자', '기초연금', '기초생활(생계·의료)', '차상위(주거·교육)'];
+        function arWelSelHtml(w) { w = String(w || '').trim(); const L = [['', '없음'], ...AR_WEL_OPTS.map(x => [x, x])]; if (w && !AR_WEL_OPTS.includes(w)) L.push([w, w]);
+            return `<label class="block min-w-0"><span class="block text-xs font-bold text-gray-600 mb-1">복지</span><select id="ar-welsel" class="w-full h-12 px-3 border border-gray-300 rounded-xl text-[15px] text-gray-900 bg-white">${L.map(([v, l]) => `<option value="${escapeHtml(v)}"${v === w ? ' selected' : ''}>${escapeHtml(l)}</option>`).join('')}</select></label>`; }
+        function arCombJoin() { const c = String((document.getElementById('ar-combc') || {}).value || '').trim(), w = String((document.getElementById('ar-welsel') || {}).value || '').trim(); return [c, w ? `복지(${w})` : ''].filter(Boolean).join(' / '); }
+        function arCombSplitShow() {   // 숨은 칸(ar-comb)을 안내서 · 결합 버튼이 바꾸면 보이는 두 칸도
+            const ce = document.getElementById('ar-comb'), cc = document.getElementById('ar-combc'), ws = document.getElementById('ar-welsel'); if (!ce || !cc || !ws) return;
+            const S = splitCombWel(ce.value); if (cc.value !== S.comb) cc.value = S.comb;
+            const w = String(S.wel || '').trim(); if (w && ![...ws.options].some(o => o.value === w)) { const o = document.createElement('option'); o.value = w; o.textContent = w; ws.appendChild(o); } if (ws.value !== w) ws.value = w;
+        }
         const arIn = (id, label, val, opt = {}) => `<label class="block min-w-0 ${opt.span ? 'col-span-2' : ''}"><span class="block text-xs font-bold text-gray-600 mb-1">${opt.req ? '<span class="text-red-600">*</span> ' : ''}${label}</span>
             ${opt.scan ? '<span class="flex gap-1.5">' : ''}<input id="${id}" type="${opt.type || 'text'}" ${opt.num ? 'inputmode="numeric"' : ''} ${opt.ro ? 'readonly tabindex="-1"' : ''} value="${escapeHtml(val ?? '')}" placeholder="${escapeHtml(opt.ph || '')}" ${opt.list ? `list="${opt.list}"` : ''} class="${arCls} ${opt.ro ? 'bg-gray-100 font-bold' : ''} ${opt.num ? 'text-right' : ''} ${opt.scan ? 'flex-1 min-w-0 font-mono' : ''}">${opt.scan ? `${bcBtn(id, label)}</span>` : ''}</label>`;
         // 📷 바코드 버튼 (V201) — 누르면 카메라로 찍어서 옆 칸에 넣음
@@ -23253,7 +23278,8 @@ familyStr + `\n` +
             el.value = v; el.dispatchEvent(new Event('change', { bubbles: true }));
         }
         /* 🏢 거래처 고르면 → 그 거래처 조건으로 요금제 유지 + 부가(최대 3)·보험 줄 자동 (손대지 않은 자동 줄은 거래처를 바꾸면 바뀜) */
-        let arDealer = null, arPlanSrc = 'auto', arUsimTouched = false, arAutoOff = new Set();
+        let arDealer = null, arPlanSrc = 'auto', arUsimTouched = false, arAutoOff = new Set(), arUsimPol = false, arLastGd = null;   // 📶 V580 유심단독: 거래처 부가 · 보험 추가/차감 · 그레이드는 [넣기]를 눌렀을 때만
+        const arUsimNoPol = () => /^유심/.test(arVal('ar-type')) && !arUsimPol;
         const arSupNow = () => (document.querySelector('input[name="ar-sup"]:checked') || {}).value || '선약';
         const arDistOn = () => arNum('ar-dist') > 0 && !((document.getElementById('ar-tg-usim') || {}).checked);
         function arPlanWhy() {   // 🏢 V211 요금제 유지가 어디서 왔는지 (거래처 · 공시/선약 · 유통망지원금)
@@ -23285,7 +23311,7 @@ familyStr + `\n` +
             if (arMode !== 'mobile') return;
             const want = [], d = arDealer, money = canSeeSettle();
             if (d && money) {
-                if (d.grade) want.push({ auto: 'grade', kind: '그레이드', name: '그레이드', amount: d.grade });
+                if (d.grade && !arUsimNoPol()) want.push({ auto: 'grade', kind: '그레이드', name: '그레이드', amount: d.grade });
                 if (d.distAdd && arDistOn()) want.push({ auto: 'dist', kind: '기타', name: '유통망지원금 추가', amount: d.distAdd });
                 const pc = String(arVal('ar-card') || '').trim(), ic = String(arVal('ar-icardname') || '').trim();   /* 💳 V212 카드마다 따로 */
                 if (d.cardDev && (actCheckMeaningful(ic) || arNum('ar-icard') > 0)) want.push({ auto: 'icard', kind: '제휴카드', name: `단말할인카드 유치${actCheckMeaningful(ic) ? ` · ${ic}` : ''}`.slice(0, 60), amount: d.cardDev });
@@ -23325,7 +23351,12 @@ familyStr + `\n` +
             if ((d && d.id) !== (arDealer && arDealer.id)) arAutoOff = new Set();
             arDealer = d || null; try { arLineAutoSync(); } catch (e) { /* 🔒 V548 거래처 최소 회선 유지 */ }
             arItems = arItems.filter(it => !(it.fromDealer && !it.touched));
-            if (arDealer) {
+            if (arDealer && !arUsimNoPol()) arItems.forEach(it => {   // 📶 V580 유심단독에서 [넣기]: 안내서에서 들어온 같은 부가 · 보험 줄에 거래처 금액
+                if (!canSeeSettle() || it.fromDealer || it.plus || it.minus || Number(it.amount) || !(it.kind === '부가' || it.kind === '보험')) return;
+                const a = it.kind === '보험' ? (stockKey(arDealer.ins.name) === stockKey(it.name) ? arDealer.ins : null) : arDealer.addons.find(x => x.name && stockKey(x.name) === stockKey(it.name));
+                if (a && (a.plus || a.minus)) { it.plus = a.plus || 0; it.minus = a.minus || 0; it.amount = it.join === false ? -(it.minus || 0) : (it.plus || 0); }
+            });
+            if (arDealer && !arUsimNoPol()) {
                 const car = document.getElementById('ar-carrier');
                 if (arDealer.carrier && car && (picked || !car.value) && car.value !== arDealer.carrier) { car.value = arDealer.carrier; arPrevFill(); renderArPicker(); arSyncVis(); }   // 거래처를 직접 고르면 그 거래처 통신사로
                 const amtOk = canSeeSettle();   /* 💰 V211 줄마다 정책 ± 금액 */
@@ -23337,6 +23368,8 @@ familyStr + `\n` +
             if (arPlanSrc !== 'user') arSetPlanKeep(arDefaultPlanCode());
             const note = document.getElementById('ar-dealer-note'), badge = document.getElementById('ar-dealer-badge');
             if (note) { note.classList.toggle('hidden', !arDealer); note.textContent = arDealer ? `🏢 ${arDealer.name} 조건 적용 · ${dealerSummary(arDealer)}` : ''; }
+            { const ub = document.getElementById('ar-usimpol'), u = /^유심/.test(arVal('ar-type')), has = !!arDealer && canSeeSettle() && !!(arDealer.grade || (arDealer.addons || []).some(a => a.plus || a.minus) || arDealer.ins.plus || arDealer.ins.minus);
+              if (ub) { ub.classList.toggle('hidden', !(u && has)); ub.innerHTML = arUsimPol ? '📶 유심단독 · 부가 · 보험 추가/차감 · 그레이드 <b>넣었어요</b> <u>빼기</u>' : '📶 유심단독이라 부가 · 보험 추가/차감 · 그레이드는 <b>안 넣었어요</b> <u>넣기 (선택)</u>'; } }
             if (badge) badge.textContent = arDealer ? `🏢 ${arDealer.name} 조건` : '';
             renderArItems(); arRecalc();
         }
@@ -23412,6 +23445,7 @@ familyStr + `\n` +
                     ${stockItems().some(x => stockSt(x) === '재고' && stockIsDev(x)) ? '<button type="button" id="arStockJump" class="col-span-2 -mt-0.5 text-left text-xs font-bold text-teal-700 leading-relaxed">📦 재고 단말이면 <u>단말기 일련번호</u>만 치거나 📷 바코드로 찍으세요 → 거래처 · 통신사 · 모델이 자동으로 들어가요 ↓</button>' : ''}
                     <div id="ar-act-note" class="col-span-2 hidden text-xs font-bold rounded-lg px-2.5 py-2 leading-relaxed border"></div>
                     <p id="ar-dealer-note" class="col-span-2 hidden text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5 leading-relaxed"></p>
+                    <button type="button" id="ar-usimpol" class="col-span-2 hidden text-left text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-2 leading-relaxed"></button>
                     ${!DL.length && isSuperAdmin ? '<p class="col-span-2 text-xs text-gray-500">💡 설정 → 🏪 매장 운영 → 개통 후 자동 약속에서 거래처를 등록하면, 여기서 고르기만 해도 요금제·부가·보험 유지가 자동으로 들어가요.</p>' : ''}
                     <div data-carwrap class="min-w-0 col-span-2">${arSel('ar-carrier', '통신사', [['', '- 선택 -'], ...AR_CARRIERS], car0, { req: true })}</div>
                     <div data-mnp class="hidden min-w-0">${arSel('ar-prev', '전통신사 (이동 전)', [['', '-'], 'SKT', 'KT', 'LG U+', '알뜰폰'], '')}</div>
@@ -23439,7 +23473,7 @@ familyStr + `\n` +
                     <div data-joinfee class="${isMvno(car0) && joinFeeBrand(c.mvnoBrand) ? '' : 'hidden'} col-span-2 grid grid-cols-2 gap-2">${arMoney('ar-joinamt', '가입비 (세븐모바일 · 다르면 직접)', 9900)}${arSel('ar-joinpay', '가입비 처리', ['분납', '면제', '매장지원', '고객선납'], '분납')}</div>   ${''/* 💳 V462 */}
                     </div>
                     <div data-tg="ar-tg-comb" class="col-span-2 grid grid-cols-2 gap-2 ${tgComb ? '' : 'hidden'}">
-                        ${arIn('ar-comb', '결합 · 복지', prefCombo, { ph: '예) 가족결합 / 복지(장애)' })}${arMoney('ar-combdisc', '결합 할인 (월)')}
+                        <input type="hidden" id="ar-comb" value="${escapeHtml(prefCombo)}">${arIn('ar-combc', '결합', splitCombWel(prefCombo).comb, { ph: '예) 참쉬운가족결합' })}${arWelSelHtml(splitCombWel(prefCombo).wel)}${arMoney('ar-combdisc', '결합 할인 (월)')}
                         ${onfChipsHtml('ar', prefCombo)}${cmbBoxHtml('ar', String((document.getElementById('ar-carrier') || {}).value || (arCust ? arCust.carrier : '') || ''), prefCombo)}
                         ${arIn('ar-card', '제휴카드', '', { ph: '예) LG U+ 신한카드' })}
                         ${arMoney('ar-cardamt', '카드 월 할인')}${arMoney('ar-cardreq', '카드 전월 실적')}
@@ -23664,6 +23698,8 @@ familyStr + `\n` +
                 }));
                 const tyEl = document.getElementById('ar-type');
                 if (tyEl) tyEl.addEventListener('change', () => {   // 유심 개통이면 단말기 칸 저절로 숨김
+                    if (arDealer && (/^유심/.test(tyEl.value) !== !!tyEl.dataset.usim)) { tyEl.dataset.usim = /^유심/.test(tyEl.value) ? '1' : ''; arApplyDealer(arDealer); }   // 📶 V580 유심단독 ↔ 단말 개통이 바뀌면 거래처 정책 줄 다시
+                    tyEl.dataset.usim = /^유심/.test(tyEl.value) ? '1' : '';
                     const uo = document.getElementById('ar-tg-usim');
                     if (uo && !arUsimTouched) uo.checked = /^유심/.test(tyEl.value);
                     if (/^유심/.test(tyEl.value)) { const ie = document.getElementById('ar-inst'); if (ie && ie.value !== '일시불') { ie.value = '일시불'; ie.dispatchEvent(new Event('change', { bubbles: true })); } }   // 💳 V459 유심 개통(유심신규 · 유심MNP)은 할부 없음
@@ -26620,7 +26656,7 @@ familyStr + `\n` +
                 carrier: gdCarOf(mem.carrier), actType: '', dealer: '',
                 dev: { name: '', code: '', color: '', serial: '', price: 0, pub: 0, sw: 0, extra: 0, used: 0, cardName: '', card: 0, etcName: '', etc: 0, prepay: 0, inst: GD_INST.includes(mem.inst) ? mem.inst : 24 },
                 sup: '선약', term: 24,
-                plan: { name: '', fee: 0, welType: '', wel: 0, welAuto: true, welV: 6, combName: '', comb: 0, cardName: '', card: 0 },
+                plan: { name: '', fee: 0, welType: '', wel: 0, welAuto: true, welV: 7, combName: '', comb: 0, cardName: '', card: 0 },
                 keep: { code: '', target: '', targetFee: 0 }, line: { code: '', auto: true },
                 usim: { feeAuto: true, fee: Number.isFinite(mem.usimFee) ? mem.usimFee : 7700, pay: usim ? '첫 달 청구' : (GD_USIM_PAY.includes(mem.usimPay) ? mem.usimPay : '선납') },
                 promises: [], gift: '', createdAt: '', createdBy: getStaffName() || '' };
@@ -26644,10 +26680,10 @@ familyStr + `\n` +
         }
         // 예전(V237까지) 서명 · 보낸 안내서는 예전 계산 그대로 (서명한 금액이 바뀌면 안 돼요)
         //  · welV 없음 = V237까지 (예전 금액 · 선약 뒤) · welV 2 = V238 (선약 뒤) · welV 3 = V239 (선약 · 결합 뒤) · welV 4 = V240 (생계 28,600원까지 · 선약 · 결합 뒤)
-        const gdWelVer = (g) => !(g && g.st && g.st !== 'draft') ? 6 : (Number(g.plan && g.plan.welV) || 1);   // 6 = V579 (LG 장애 · 유공 35%는 선약 전 월정액에서)
+        const gdWelVer = (g) => !(g && g.st && g.st !== 'draft') ? 7 : (Number(g.plan && g.plan.welV) || 1);   // 6 = V579 (LG 장애 · 유공 35%는 선약 전 월정액에서) · 7 = V580 (차상위 · 기초생활은 선약 · 결합 전 월정액에서)
         const gdWelOld = (g) => gdWelVer(g) === 1;
         const gdWelAfterComb = (g) => gdWelVer(g) >= 3;
-        function gdWelBase(g, after, comb, fee) { if (gdWelVer(g) >= 6 && fee > 0 && welFullBase(g.carrier, g.plan && g.plan.welType)) return Math.max(0, fee - comb); return gdWelAfterComb(g) ? Math.max(0, after - comb) : after; }
+        function gdWelBase(g, after, comb, fee) { const t = g.plan && g.plan.welType, v = gdWelVer(g); if (fee > 0 && ((v >= 7 && welFullBase(g.carrier, t)) || (v === 6 && welFullBase(g.carrier, t) && !welNoComb(t)))) return Math.max(0, fee - (welNoComb(t) ? 0 : comb)); return gdWelAfterComb(g) ? Math.max(0, after - comb) : after; }
         function gdWelCap(g, wa, after, comb) { return gdWelVer(g) >= 6 ? Math.min(wa, Math.max(0, after - comb)) : wa; }   // 🤝 V579 복지할인이 남은 요금보다 크지 않게
         function gdWelAutoOn(g) { return !!g.plan.welType && g.plan.welAuto !== false && gdWelAuto(g.plan.welType, 1, gdWelVer(g)) !== null; }
         function gdWelLabel(g) { const w = GD_WELFARE.find(([v]) => v === g.plan.welType); return w ? w[1] : ''; }
@@ -27179,7 +27215,7 @@ familyStr + `\n` +
                 if (!['dev', 'usim', 'wired'].includes(n.kind)) n.kind = 'dev';
             } catch (e) { /* 무시 */ }
             ['signed', 'sent', 'act', 'imgUrl', 'notes', 'notesV', 'calc', 'title', 'pi'].forEach(k => delete n[k]);
-            if (n.plan) n.plan.welV = 6;   // 🤝 복사본은 지금 복지할인 계산 (V240 · V343)
+            if (n.plan) n.plan.welV = 7;   // 🤝 복사본은 지금 복지할인 계산 (V240 · V343)
             n.ir = 1;   // 🛠 V484 복사본(새 안내서)도 고객카드 · 개통등록과 같은 끝자리 (V473)
             Object.assign(n, { id: gdNewId(), st: 'draft', date: getTodayStr(), createdAt: '', createdBy: getStaffName() || '', updatedAt: '' });
             if (other) { Object.assign(n, { custId: '', name: '', phone: '', gift: '' }); if (n.dev) { n.dev.serial = ''; n.dev.used = 0; n.dev.upModel = ''; n.dev.upAmt = 0; n.dev.upMirror = 0; } }   // 📱 V490 판매대행도 고객마다
@@ -27430,7 +27466,7 @@ familyStr + `\n` +
                 <div class="grid grid-cols-2 gap-2">
                     ${gdNoSel(g) ? `<p class="col-span-2 rounded-xl bg-amber-50 px-3 py-2 text-[13px] text-amber-900" data-gd-mvwel>🤝 알뜰폰은 복지할인이 없어요 (25% 할인도 없음)</p>` : `${gdLbl('복지할인', `<select data-gd="plan.welType" class="${gdCls}">${GD_WELFARE.map(([v, l]) => `<option value="${v}" ${g.plan.welType === v ? 'selected' : ''}>${escapeHtml(l)}</option>`).join('')}</select>`)}
                     ${g.plan.welType ? gdLbl(`복지할인 금액 <span id="gdWelTag" class="font-normal text-indigo-700">${gdWelAutoOn(g) ? '· 자동 (고쳐도 돼요)' : ''}</span>`, gdInp('plan.wel', gdWelAutoOn(g) ? c.wel : g.plan.wel, { money: true, id: 'gdWel' })) : '<div></div>'}
-                    ${g.plan.welType && GD_WEL_RULE[g.plan.welType] && !gdWelOld(g) ? `<p class="col-span-2 -mt-1 text-[11px] text-gray-600 leading-snug" data-gd-welrule>🤝 ${escapeHtml(GD_WEL_RULE[g.plan.welType])}${g.sup === '선약' && !gdNoSel(g) ? ' · 선택약정 25% · 결합할인 뒤 금액에' : ' · 결합할인 뒤 금액에'}</p>` : ''}`}
+                    ${g.plan.welType && GD_WEL_RULE[g.plan.welType] && !gdWelOld(g) ? `<p class="col-span-2 -mt-1 text-[11px] text-gray-600 leading-snug" data-gd-welrule>🤝 ${escapeHtml(GD_WEL_RULE[g.plan.welType])}${gdWelVer(g) >= 7 && welFullBase(g.carrier, g.plan.welType) ? (welNoComb(g.plan.welType) ? ' · 선택약정 · 결합할인 빼기 전 월정액에' : ' · 선택약정 빼기 전 월정액에 (결합할인 뒤)') : (g.sup === '선약' && !gdNoSel(g) ? ' · 선택약정 25% · 결합할인 뒤 금액에' : ' · 결합할인 뒤 금액에')}</p>` : ''}`}
                     ${gdLbl('결합할인 이름', gdInp('plan.combName', g.plan.combName, { ph: '예) 가족결합 · 인터넷결합' }))}${gdLbl('결합할인', gdInp('plan.comb', g.plan.comb, { money: true }))}
                     ${g.carrier === 'SKT' ? onfChipsHtml('gd', g.plan.combName) : ''}${cmbBoxHtml('gd', g.carrier, g.plan.combName)}
                     ${gdLbl('요금DC카드 이름', gdInp('plan.cardName', g.plan.cardName, { ph: '예) LG U+ 신한카드', list: 'dcCardList' }))}${gdLbl('요금DC카드 할인 (매달)', gdInp('plan.card', g.plan.card, { money: true }))}
@@ -27585,7 +27621,7 @@ familyStr + `\n` +
                 if (v === '__CUSTOM__') { keepPickInto(el, gd.date, (gd.keep2 && gd.keep2.code) || ''); return; }   // 📅 V474
                 gd.keep2 = { ...(gd.keep2 || {}), on: true, code: v }; gdRecalcView(); return;
             }
-            if (path === 'plan.welType') { gd.plan.welType = el.value; gd.plan.welAuto = true; gd.plan.wel = 0; gd.plan.welV = 6; gdRender(); return; }
+            if (path === 'plan.welType') { gd.plan.welType = el.value; gd.plan.welAuto = true; gd.plan.wel = 0; gd.plan.welV = 7; gdRender(); return; }
             gdSetPath(path, path === 'dev.inst' ? Number(el.value) || 0 : el.value);
             gdRecalcView();
         });
@@ -28020,7 +28056,7 @@ familyStr + `\n` +
                 if (!g.createdAt) g.createdAt = now; if (!g.createdBy) g.createdBy = me;
                 if (g.carrier === '알뜰폰') { g.mvTxt = 1; g.mv0 = 1; }   // 📶 V384 가입 유지 문구로 서명
                 g.notes = gdNotesFor(g); g.notesV = 2; g.down = gdDownLines(g); g.pi = gdPiSnap(g);   // ⚠️ V267 하향 제한 문구도 그때 것 그대로
-                if (g.plan) g.plan.welV = 6;   // 🛠 V289 · V343 ver 5 이 줄이 주석 안에 들어가 있었음 (예전 임시저장 안내서는 서명 뒤 복지할인이 옛 계산으로 바뀔 수 있었음) · 🤝 지금 복지할인 계산으로 서명 (V240 생계 28,600원까지 · 선약 → 결합 → 복지)   // 📶 V236 그때 요금제 혜택도   // 그때의 유의사항 그대로 남김 (📌 V212 조건별까지)
+                if (g.plan) g.plan.welV = 7;   // 🛠 V289 · V343 ver 5 이 줄이 주석 안에 들어가 있었음 (예전 임시저장 안내서는 서명 뒤 복지할인이 옛 계산으로 바뀔 수 있었음) · 🤝 지금 복지할인 계산으로 서명 (V240 생계 28,600원까지 · 선약 → 결합 → 복지)   // 📶 V236 그때 요금제 혜택도   // 그때의 유의사항 그대로 남김 (📌 V212 조건별까지)
                 await setDoc(doc(db, 'smart_guide_signs', g.id), { img, ...(F ? { nImg: F.nImg, sImg: F.sImg, ...(F.hnImg ? { hnImg: F.hnImg, hsImg: F.hsImg } : {}) } : {}), at: now, by: me, custId: g.custId });
                 await setDoc(doc(db, 'smart_guides', g.id), stripUndefined(gdStorable(g)));
                 gdSignCache.set(g.id, img); if (F) gfSignDocs.set(g.id, { img, ...F });
@@ -28581,6 +28617,7 @@ familyStr + `\n` +
         });
         function gdApplyToAr(g) {
             if (!g || arMode !== 'mobile' || arEl.style.display !== 'flex') return;
+            arLastGd = g;   // 📶 V580 유심단독에서 정책 [넣기]를 누를 때 안내서 가입 · 미가입으로
             const fire = (el) => { el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
             const set = (id, v) => { const el = document.getElementById(id); if (!el || v === undefined || v === null || v === '') return; el.value = String(v); fire(el); };
             const money = (id, n) => { if (gdNum(n)) set(id, arWon(gdNum(n))); };
@@ -28591,6 +28628,14 @@ familyStr + `\n` +
             if (usim) check('ar-tg-usim', true);
             if (!arVal('ar-name') && g.name) set('ar-name', g.name);
             if (!arVal('ar-phone') && g.phone) set('ar-phone', formatPhone(phoneDigits(g.phone)));
+            if (g.fx) {   // 📝 V580 가입서류에 적은 것으로 개통등록 빈칸 채우기 (이미 적은 칸은 그대로)
+                const f = g.fx, dm = String(f.dob || '').match(/^(\d{4})[-./]?(\d{2})[-./]?(\d{2})/);
+                if (!arVal('ar-jumin') && dm) set('ar-jumin', `${dm[1].slice(2)}${dm[2]}${dm[3]}`);
+                if (!arVal('ar-address') && String(f.addr || '').trim()) set('ar-address', String(f.addr).trim().slice(0, 120));
+                if (!arVal('ar-usim') && String(f.usimModel || '').trim()) set('ar-usim', String(f.usimModel).trim().slice(0, 40));
+                if (!arVal('ar-usimserial') && String(f.usim || '').trim()) set('ar-usimserial', String(f.usim).trim().slice(0, 40));
+                if (!arVal('ar-prev') && ['SKT', 'KT', 'LG U+', '알뜰폰'].includes(f.prev) && g.actType === '번호이동') set('ar-prev', f.prev);
+            }
             const ss = document.getElementById('ar-store-sel'), d = dealerByName(g.dealer);
             if (ss && d) { ss.value = d.id; ss.dispatchEvent(new Event('change', { bubbles: true })); }
             else if (ss && g.dealer) { ss.value = '__direct'; ss.dispatchEvent(new Event('change', { bubbles: true })); set('ar-store', g.dealer); }
@@ -28633,7 +28678,7 @@ familyStr + `\n` +
                 if (sub && !arVal('ar-subsidy')) set('ar-subsidy', sub);
                 if (g.dev.serial) set('ar-serial', g.dev.serial);
             }
-            const comb = [g.plan.combName && gdNum(g.plan.comb) ? g.plan.combName : '', g.plan.welType && !gdNoSel(g) ? `복지(${gdWelLabel(g)})` : ''].filter(Boolean).join(' / ');
+            const comb = [String(g.plan.combName || '').trim(),   /* 🤝 V580 결합 할인 금액이 0이어도 결합 이름은 (결합 칸 따로) */ g.plan.welType && !gdNoSel(g) ? `복지(${gdWelLabel(g)})` : ''].filter(Boolean).join(' / ');
             if (comb || g.plan.cardName || gdNum(g.plan.card) || gdNum(g.plan.comb)) { check('ar-tg-comb', true); if (comb) set('ar-comb', comb); if (gdNum(g.plan.comb)) money('ar-combdisc', g.plan.comb); /* 🤝 V376 안내서 결합 할인 금액도 */ if (g.plan.cardName) set('ar-card', g.plan.cardName); if (gdNum(g.plan.card)) money('ar-cardamt', g.plan.card); if (gdNum(g.plan.cardReq)) money('ar-cardreq', g.plan.cardReq); }   // 💳 V290 요금DC카드 월 할인 금액도
             // 부가 · 보험 약속: 거래처 자동 줄 중 안내서에서 뺀 건 빼고, 안내서에 직접 넣은 줄은 더함
             const want = gdPr(g).filter(p => p.kind !== '기타' && (String(p.name || '').trim() || p.code));
@@ -29157,7 +29202,7 @@ familyStr + `\n` +
         const cmpInp = (path, v, o = {}) => `<input data-cm="${path}" ${o.money ? 'inputmode="numeric"' : ''} ${o.list ? `list="${o.list}" autocomplete="off"` : ''} ${o.type ? `type="${o.type}"` : ''} value="${escapeHtml(o.money ? (gdNum(v) ? arWon(v) : '') : (v ?? ''))}" placeholder="${escapeHtml(o.ph || (o.money ? '0' : ''))}" class="${gdCls} ${o.money ? 'text-right' : ''}">`;
         const cmpPick = (key, list, cur) => `<div class="flex flex-wrap gap-1.5">${list.map(v => `<button type="button" data-cm-pick="${key}" data-v="${escapeHtml(v)}" class="h-10 px-3 rounded-xl border text-[14px] font-bold ${cur === v ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-gray-300 text-gray-700'}">${escapeHtml(v)}</button>`).join('')}</div>`;
         const cmpSec = (t, inner, extra = '') => `<section class="bg-white rounded-2xl border border-gray-200 overflow-hidden"><div class="flex items-center justify-between gap-2 px-3 py-2 bg-gray-50 border-b border-gray-200 min-h-[44px]"><h3 class="text-[15px] font-bold text-gray-900">${t}</h3>${extra}</div><div class="p-3 space-y-2.5">${inner}</div></section>`;
-        function cmpWelHint(cm) { const t = cm.plan.welType || '', fee = gdNum(cm.plan.fee); return t && cm.plan.welAuto !== false && gdWelAuto(t, 1) !== null && fee ? `자동: 선택약정이면 매달 −${arWon(gdWelAuto(t, Math.max(0, fee - (welFullBase(cm.carrier, t) ? 0 : Math.round(fee * 0.25)) - gdNum(cm.plan.comb))))}원 · 공시면 −${arWon(gdWelAuto(t, Math.max(0, fee - gdNum(cm.plan.comb))))}원` : ''; }
+        function cmpWelHint(cm) { const t = cm.plan.welType || '', fee = gdNum(cm.plan.fee); return t && cm.plan.welAuto !== false && gdWelAuto(t, 1) !== null && fee ? `자동: 선택약정이면 매달 −${arWon(gdWelAuto(t, Math.max(0, fee - (welFullBase(cm.carrier, t) ? 0 : Math.round(fee * 0.25)) - (welNoComb(t) ? 0 : gdNum(cm.plan.comb)))))}원 · 공시면 −${arWon(gdWelAuto(t, Math.max(0, fee - (welNoComb(t) ? 0 : gdNum(cm.plan.comb)))))}원` : ''; }
         function cmpWelHtml(cm) {   // 🤝 V217 복지할인: 기초생활 · 기초연금은 요금에 맞춰 자동 (선약 · 공시마다 다름) · 나머지는 금액 입력
             const t = cm.plan.welType || '', autoOk = !!t && gdWelAuto(t, 1) !== null, auto = autoOk && cm.plan.welAuto !== false, fee = gdNum(cm.plan.fee);
             const hint = cmpWelHint(cm);
@@ -32844,7 +32889,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V579';
+        const APP_VER = 'V580';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -32852,6 +32897,12 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V580', d: '2026-12-28', items: [
+                ['🤝 차상위(주거 · 교육급여) · 기초생활(생계 · 의료급여) 복지할인을 통신사 화면처럼 선택약정 · 결합 빼기 전 월정액에서 계산해요 — 예) SKT T플랜 세이브 33,000원: 선약 −8,250 · 복지 −19,415 → 5,330원 (예전엔 −16,528로 8,220원) · 이미 서명한 안내서는 그대로'],
+                ['📶 개통등록 유심단독(유심신규 · 유심MNP): 거래처의 부가 · 보험 추가/차감 · 그레이드를 저절로 넣지 않아요 — 필요하면 거래처 조건 아래 [넣기 (선택)]를 눌러요'],
+                ['🤝 개통등록 결합 · 복지 칸을 따로 나눴어요 (결합 이름 칸 + 복지 고르기)'],
+                ['📝 구매 안내서 · 가입서류를 쓰고 개통등록을 열면 생년월일 · 주소 · 유심 모델 · 유심 번호 · 전통신사 빈칸도 채워져요']
+            ] },
             { v: 'V579', d: '2026-12-28', items: [
                 ['🤝 LG U+ 장애인 · 국가유공자 복지할인(35%)을 LG 가입 화면처럼 선택약정 빼기 전 월정액에서 계산해요 — 예) 데이터플랜31GB 61,000원: 선약 −15,250 · 복지 −21,350 → 24,400원 (예전엔 −16,012로 29,730원) · 안내서 · 고객카드 · 개통등록 · 상담 견적 모두 · 이미 서명한 안내서는 그대로']
             ] },
