@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V585">
+    <link rel="stylesheet" href="crm.css?v=V586">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -4545,7 +4545,7 @@ window.kQRCanvas=function(text,px,lv){var m=window.kQR(text,lv),quiet=4,size=m.n
            ===================================================================== */
         const MVNO_BUF = 2;
         const MVNO_RULES_DEF = [
-            { id: 'u', name: '유모바일', match: ['유모바일', 'U+유모바일', 'LG유모바일'], keep: 183, down: 183, noCall: '개통 후 3개월 안에 통화 20분 또는 데이터 200MB 이상', doc: 2, short: 0 },
+            { id: 'u', name: '유모바일', match: ['유모바일', 'U+유모바일', 'LG유모바일'], keep: 183, keepM: 8, down: 183, noCall: '개통 후 3개월 안에 통화 20분 또는 데이터 200MB 이상', doc: 2, short: 0 },
             { id: 'm', name: 'M모바일', match: ['M모바일', 'KT M모바일', 'KTM모바일', '케이티엠모바일'], keep: 243, down: 183, noCall: '개통 다음 달부터 3개월 동안 통화 10분 이상', doc: 5, short: 31 },
             { id: 't', name: '텔링크(세븐모바일)', match: ['텔링크', 'SK텔링크', '세븐모바일', '7모바일'], keep: 185, down: 185, noCall: '개통 후 3개월 안에 음성통화 10분 이상', doc: 0, short: 31 },
             { id: 'h', name: '헬로모바일', match: ['헬로모바일', 'LG헬로모바일', 'CJ헬로모바일'], keep: 215, down: 0, noCall: '개통 2달째부터 5달째까지 음성통화 합 10분 이상', doc: 0, short: 31 }
@@ -4553,13 +4553,15 @@ window.kQRCanvas=function(text,px,lv){var m=window.kQR(text,lv),quiet=4,size=m.n
         /* 💳 V514 유심비: SKT · KT · LG U+ 7,700 고정 · 알뜰폰 KT M모바일 · 세븐모바일(SK7) 6,600 · 유모바일 · 헬로모바일 일반 6,600 / NFC 7,700 (선납 · 비구매는 정산에서 차감) */
         function joinFeeBrand(brand) { return /세븐모바일|7모바일|텔링크/i.test(String(brand || '').replace(/\s/g, '')); }   // 💳 V514 알뜰폰 가입비는 SK 알뜰 세븐모바일만
         function usimNfcBrand(brand) { return /유모바일|헬로/.test(String(brand || '').replace(/\s/g, '')); }
-        function usimFeeAuto(carrier, brand, nfc) {
-            const c = String(carrier || '').trim(), b = String(brand || '').replace(/\s/g, '');
+        function usimMvnoKnown(brand) { const b = String(brand || '').replace(/\s/g, ''); return usimNfcBrand(b) || /M모바일|KTM|케이티엠|세븐모바일|7모바일|텔링크/i.test(b); }   // 💳 V586 유심비표에 있는 알뜰 브랜드 (일반 / NFC 고르기)
+        function usimFeeAuto(carrier, brand, nfc, pay) {   // 💳 V586 심코리아 유심비표: 알뜰 일반 = 선납(정산 차감) 6,600 · 후납(고객 청구) 유모바일 · 헬로 7,700 / M모바일 · 7모바일 6,600 · NFC 8,800
+            const c = String(carrier || '').trim(), b = String(brand || '').replace(/\s/g, ''), post = /후납|첫 달 청구/.test(String(pay || ''));
             if (/^(SKT|KT|LG\s*U\+)$/i.test(c)) return 7700;
             if (!/알뜰/.test(c)) return 0;
-            if (/M모바일|KTM|케이티엠|세븐모바일|7모바일|텔링크/i.test(b)) return 6600;
-            if (usimNfcBrand(b)) return nfc ? 7700 : 6600;
-            return 0;
+            const known = usimMvnoKnown(b);
+            if (!known) return 0;
+            if (nfc) return 8800;
+            return post && usimNfcBrand(b) ? 7700 : 6600;
         }
         const mvnoNorm = (x) => String(x || '').replace(/\s|\(.*?\)/g, '').toLowerCase();
         // 🏢 V272 알뜰 거래처별: 심코리아(=심커넥트SK/KT/LG) · 고고모바일 — 거래처 이름에 '고고'가 있으면 고고모바일 표, 아니면 심코리아 표
@@ -4579,7 +4581,9 @@ window.kQRCanvas=function(text,px,lv){var m=window.kQR(text,lv),quiet=4,size=m.n
             const D = typeof dealer === 'object' ? dealer : (dealer ? dealerByName(dealer) : null);
             return dealerMvnoRules(D).find(r => [r.name, ...(r.match || [])].some(m => { const n = mvnoNorm(m); return n && (b === n || b.includes(n) || n.includes(b)); })) || null;
         }
-        const mvnoKeepCode = (r) => r ? 'D' + (Number(r.keep) + MVNO_BUF) : '';
+        const mvnoKeepM = (r) => { if (!r) return 0; if (r.keepM !== undefined) return Number(r.keepM) > 0 ? Number(r.keepM) : 0; return Number(r.keep) === 183 && [r.name, ...(r.match || [])].some(m => /유모바일/.test(String(m || ''))) ? 8 : 0; };   // 📅 V586 심코리아 표: 유모바일 유지 M+8 (예전에 저장된 D+183 표도 M+8로)
+        const mvnoKeepTxt = (r) => mvnoKeepM(r) ? `M+${mvnoKeepM(r)}` : `D+${Number(r && r.keep) || 0}`;
+        const mvnoKeepCode = (r) => r ? (mvnoKeepM(r) ? 'M' + mvnoKeepM(r) : 'D' + (Number(r.keep) + MVNO_BUF)) : '';
         const mvnoDownCode = (r) => r && Number(r.down) > 0 ? 'D' + (Number(r.down) + MVNO_BUF) : '';
         function carrierKeepKey(carrier) {
             if (carrier === 'SKT') return 'SKT';
@@ -9239,7 +9243,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             const items = W ? [] : (Array.isArray(a.policyItems) ? a.policyItems.map(it => ({ ...it, amount: Number(it.amount) || 0, neg: (Number(it.amount) || 0) < 0 })) : []);   // ➕➖ V205: 부가·보험·추가정책 줄도 여기서 고침
             const itemSumOf = () => items.reduce((t, it) => t + (Number(it.amount) || 0), 0);
             const fields = W ? [['정책금액', '정책금액'], ['추가정책', '추가정책'], ['유통지원', '유통지원 (사은품 등)'], ['할인금액', '할인금액']]
-                : [['기본정책', '기본정책'], ['추가정책', '추가정책 (기타)'], ['구두추가1', '🗣 구두추가 1'], ['구두추가2', '🗣 구두추가 2'], ['수수료', '수수료 (MNP 대납 등)'], ['유심대납', '💳 유심비 매장대납'], ['할인금액', '할인금액'], ['유통망지원금', '유통망지원금'], ['중고폰', '📱 중고폰 판매금액 (세금 X)']];
+                : [['기본정책', '기본정책'], ['추가정책', '추가정책 (기타)'], ['구두추가1', '🗣 구두추가 1'], ['구두추가2', '🗣 구두추가 2'], ['수수료', '수수료 (MNP 대납 등)'], ['유심대납', '💳 유심비 (선납 · 매장대납)'], ['할인금액', '할인금액'], ['유통망지원금', '유통망지원금'], ['중고폰', '📱 중고폰 판매금액 (세금 X)']];
             const wPay = W && !Number(S.할인금액) ? wiredPayAmt(c, a.date) : 0;   // 💸 V455 유선 할인금액이 비어 있으면 매장대납 (유선) 금액으로
             const v0 = (k) => (k === '중고폰' ? (S.중고폰 ?? (a.used && a.used.amount)) : (k === '유통망지원금' ? (S.유통망지원금 ?? a.dist) : (k === '할인금액' && wPay ? wPay : S[k])));
             let sh = document.getElementById('actSettleSheet');
@@ -10993,7 +10997,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                 addons: [0, 1, 2].map(i => { const x = (Array.isArray(d.addons) ? d.addons[i] : null) || {}; return { name: String(x.name || '').trim().slice(0, 30), code: String(x.code || ''), ...dlPM(x) }; }),
                 ins: { name: String((d.ins && d.ins.name) || '').trim().slice(0, 30), code: String((d.ins && d.ins.code) || ''), ...dlPM(d.ins) },
                 grade: dlAmt(d.grade), distAdd: dlAmt(d.distAdd), card: dlAmt(d.card), cardDev: dlAmt(d.cardDev !== undefined ? d.cardDev : d.card),
-                mvnoRules: Array.isArray(d.mvnoRules) ? d.mvnoRules.filter(x => x && String(x.name || '').trim()).map(x => ({ id: String(x.id || ''), name: String(x.name).trim().slice(0, 30), match: Array.isArray(x.match) ? x.match.map(String).slice(0, 8) : [], keep: Math.max(0, Math.min(730, parseInt(x.keep, 10) || 0)), down: Math.max(0, Math.min(730, parseInt(x.down, 10) || 0)), noCall: String(x.noCall || '').slice(0, 80), doc: parseInt(x.doc, 10) || 0, short: parseInt(x.short, 10) || 0 })) : null }));   /* 📶 V273 알뜰 거래처 브랜드별 유지기간 (null = 아직 안 넣음) */   /* V212 card = 요금DC카드 · cardDev = 단말할인카드 (예전 값은 둘 다로) */
+                mvnoRules: Array.isArray(d.mvnoRules) ? d.mvnoRules.filter(x => x && String(x.name || '').trim()).map(x => ({ id: String(x.id || ''), name: String(x.name).trim().slice(0, 30), match: Array.isArray(x.match) ? x.match.map(String).slice(0, 8) : [], keep: Math.max(0, Math.min(730, parseInt(x.keep, 10) || 0)), ...(x.keepM !== undefined ? { keepM: Math.max(0, Math.min(24, parseInt(x.keepM, 10) || 0)) } : {}), down: Math.max(0, Math.min(730, parseInt(x.down, 10) || 0)), noCall: String(x.noCall || '').slice(0, 80), doc: parseInt(x.doc, 10) || 0, short: parseInt(x.short, 10) || 0 })) : null }));   /* 📶 V273 알뜰 거래처 브랜드별 유지기간 (null = 아직 안 넣음) */   /* V212 card = 요금DC카드 · cardDev = 단말할인카드 (예전 값은 둘 다로) */
         }
         function dealerByName(name) {   // 띄어쓰기·대소문자 상관없이 (V192) · 🔗 합친 거래처의 예전 이름으로도 (V203)
             const key = (v) => String(v || '').replace(/\s+/g, '').toUpperCase(), n = key(name);
@@ -11024,12 +11028,12 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
         function dlmHtml(d, lock) {
             const R = dealerMvnoRules(d), legacy = !Array.isArray(d.mvnoRules) && R.length;
             const others = dealerList().filter(x => x.id !== d.id && isMvno(x.carrier) && dealerMvnoRules(x).length);
-            const inp = (k, i, v, cls) => `<input data-dlm-${k}="${i}" value="${escapeHtml(String(v || ''))}" ${k === 'name' ? 'placeholder="브랜드 (예: KT M모바일)"' : 'type="number" inputmode="numeric" min="0" max="730"'} ${lock ? 'disabled' : ''} class="h-10 min-w-0 w-full px-2 border border-gray-300 rounded-lg text-[14px] ${cls} bg-white disabled:bg-gray-50">`;
+            const inp = (k, i, v, cls) => `<input data-dlm-${k}="${i}" value="${escapeHtml(String(v || ''))}" ${k === 'name' ? 'placeholder="브랜드 (예: KT M모바일)"' : k === 'keep' ? 'placeholder="183 · M8" autocomplete="off"' : 'type="number" inputmode="numeric" min="0" max="730"'} ${lock ? 'disabled' : ''} class="h-10 min-w-0 w-full px-2 border border-gray-300 rounded-lg text-[14px] ${cls} bg-white disabled:bg-gray-50">`;
             return `<div class="rounded-xl bg-yellow-50/70 border border-yellow-200 p-2 space-y-1.5" data-dlm>
                 <p class="text-xs font-bold text-yellow-900">📶 브랜드별 유지기간 <span class="font-medium text-yellow-800">· 개통등록 · 안내서 · '미정' 자동 변경에 일수 + ${MVNO_BUF}일로 (표에 있는 브랜드는 위 '요금제 유지'보다 먼저)</span></p>
                 ${legacy ? '<p class="text-[11px] text-yellow-800">지금은 예전 공통 표(심코리아 기본값)를 쓰는 중이에요. 고치면 이 거래처 표로 저장돼요.</p>' : ''}
-                <div class="grid gap-1.5 items-center text-[11px] font-bold text-gray-600" style="grid-template-columns:1fr 64px 64px 32px"><span>브랜드</span><span class="text-right">유지 D+</span><span class="text-right">하향 D+</span><span></span>
-                ${R.map((r, i) => `${inp('name', i, r.name, 'font-bold')}${inp('keep', i, r.keep, 'text-right')}${inp('down', i, r.down, 'text-right')}<button type="button" data-dlm-del="${i}" ${lock ? 'disabled' : ''} class="h-10 rounded-lg text-gray-400 text-lg" aria-label="${escapeHtml(r.name)} 지우기">✕</button>`).join('')}
+                <div class="grid gap-1.5 items-center text-[11px] font-bold text-gray-600" style="grid-template-columns:1fr 64px 64px 32px"><span>브랜드</span><span class="text-right">유지 D+ · M</span><span class="text-right">하향 D+</span><span></span>
+                ${R.map((r, i) => `${inp('name', i, r.name, 'font-bold')}${inp('keep', i, mvnoKeepM(r) ? 'M' + mvnoKeepM(r) : r.keep, 'text-right')}${inp('down', i, r.down, 'text-right')}<button type="button" data-dlm-del="${i}" ${lock ? 'disabled' : ''} class="h-10 rounded-lg text-gray-400 text-lg" aria-label="${escapeHtml(r.name)} 지우기">✕</button>`).join('')}
                 ${R.length ? '' : '<span class="text-[12px] font-medium text-gray-500 py-1" style="grid-column:1/-1">아직 없어요. 정책표 사진 · 엑셀을 올리거나 [+ 브랜드]로 넣어요.</span>'}</div>
                 ${lock ? '' : `<div class="grid grid-cols-3 gap-1.5"><button type="button" data-dlm-add class="h-10 rounded-lg border border-yellow-300 bg-white text-[12px] font-bold text-yellow-900">+ 브랜드</button><button type="button" data-dlm-photo class="h-10 rounded-lg border border-indigo-200 bg-indigo-50 text-[12px] font-bold text-indigo-800">📷 사진</button><button type="button" data-dlm-xlsx class="h-10 rounded-lg border border-emerald-200 bg-emerald-50 text-[12px] font-bold text-emerald-800">📄 엑셀</button></div>
                 ${others.length ? `<select data-dlm-copy class="h-10 w-full px-2 border border-gray-300 rounded-lg text-[13px] bg-white"><option value="">📋 다른 거래처 표 그대로 복사…</option>${others.map(x => `<option value="${escapeHtml(x.id)}">${escapeHtml(x.name)} (${dealerMvnoRules(x).length}곳)</option>`).join('')}</select>` : ''}`}
@@ -11041,7 +11045,8 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             return [...card.querySelectorAll('[data-dlm-name]')].map(el => { const i = +el.dataset.dlmName, b = base[i] || {}, name = el.value.trim().slice(0, 30);
                 const num = (k) => Math.max(0, Math.min(730, parseInt((card.querySelector(`[data-dlm-${k}="${i}"]`) || {}).value, 10) || 0));
                 const known = MVNO_BRANDS.filter(x => { const n = mvnoNorm(x), m = mvnoNorm(name); return m && (n.includes(m) || m.includes(n)); });
-                return { id: b.id || 'r' + Date.now().toString(36) + i, name, match: name === b.name ? (b.match || []) : [...new Set([name, ...known])], keep: num('keep'), down: num('down'), noCall: b.noCall || '', doc: b.doc || 0, short: b.short || 0 };
+                const kv = String((card.querySelector(`[data-dlm-keep="${i}"]`) || {}).value || '').trim(), km = /^M\s*\+?\s*(\d+)/i.exec(kv);   // 📅 V586 'M8' = 개통달 + 8달 (유모바일)
+                return { id: b.id || 'r' + Date.now().toString(36) + i, name, match: name === b.name ? (b.match || []) : [...new Set([name, ...known])], keep: km ? (Number(b.keep) || 183) : num('keep'), keepM: km ? Math.min(24, +km[1]) : 0, down: num('down'), noCall: b.noCall || '', doc: b.doc || 0, short: b.short || 0 };
             }).filter(r => r.name);
         }
         let dealerOpenId = '', dealerSaveT = null;
@@ -23303,7 +23308,7 @@ familyStr + `\n` +
         const arSupNow = () => (document.querySelector('input[name="ar-sup"]:checked') || {}).value || '선약';
         const arDistOn = () => arNum('ar-dist') > 0 && !((document.getElementById('ar-tg-usim') || {}).checked);
         function arPlanWhy() {   // 🏢 V211 요금제 유지가 어디서 왔는지 (거래처 · 공시/선약 · 유통망지원금)
-            { const mr = appSettings.autoPlanOn !== false && mvnoRuleFor(arVal('ar-carrier'), arVal('ar-mvno'), arDealer); if (mr) return { code: mvnoKeepCode(mr), why: `📶 ${mr.name} 유지 D+${mr.keep} + 여유 ${MVNO_BUF}일` }; }   // 📶 V271
+            { const mr = appSettings.autoPlanOn !== false && mvnoRuleFor(arVal('ar-carrier'), arVal('ar-mvno'), arDealer); if (mr) return { code: mvnoKeepCode(mr), why: mvnoKeepM(mr) ? `📶 ${mr.name} 유지 ${mvnoKeepTxt(mr)} (개통달 + ${mvnoKeepM(mr)}달 끝나고 다음 달 1일)` : `📶 ${mr.name} 유지 D+${mr.keep} + 여유 ${MVNO_BUF}일` }; }   // 📶 V271
             if (!arDealer) return arDistOn() && appSettings.autoPlanOn !== false ? { code: planDistFor(arVal('ar-carrier')), why: `${arSupNow()} + 유통망지원금`, base: true } : null;   // 🏷 V213 거래처 없이도 유통망지원금이면 통신사 기본 오른쪽 칸
             if (arDistOn()) return { code: dealerDistCode(arDealer, arVal('ar-carrier')), why: `${arSupNow()} + 유통망지원금` };
             const c = arSupNow() === '공시' ? arDealer.planPub : arDealer.planSel;
@@ -23361,7 +23366,7 @@ familyStr + `\n` +
         }
         function arFeeAuto() {
             const f = document.getElementById('ar-fee'); if (!f || arMode !== 'mobile') return;
-            const mnp = /번호이동|MNP/.test(arVal('ar-type')), fee = mnpFee(), note = document.getElementById('ar-fee-note');
+            const mnp = /번호이동|MNP/.test(arVal('ar-type')) && (!/알뜰/.test(arVal('ar-carrier')) || usimNfcBrand(arVal('ar-mvno'))), fee = mnpFee(), note = document.getElementById('ar-fee-note');   // 📱 V586 알뜰폰은 유모바일 · 헬로모바일만
             if (mnp && fee > 0 && f.dataset.manual !== '1') { if (!String(f.value).trim() || f.dataset.auto === '1') { if (arNum('ar-fee') !== fee) f.value = arWon(fee); f.dataset.auto = '1'; } }
             else if (!mnp && f.dataset.auto === '1') { f.value = ''; f.dataset.auto = ''; }
             if (note) { const on = f.dataset.auto === '1'; note.classList.toggle('hidden', !on); note.textContent = on ? `📱 번호이동 수수료 −${arWon(fee)}원을 수수료 칸에 넣었어요 (정산에서 빠져요 · 고쳐도 돼요)` : ''; }
@@ -23489,7 +23494,7 @@ familyStr + `\n` +
                     ${arSel('ar-term', '약정개월', ['24개월', '12개월', '12+12개월', '무약정'], '24개월')}
                     ${arSel('ar-inst', '단말기할부', ['24개월', '36개월', '30개월', '48개월', '12개월', '일시불'], '24개월')}
                     ${arSel('ar-usimfee', '유심비', ['후납', '선납', '매장대납', '면제'], '후납')}
-                    <div data-usimnfc class="${usimNfcBrand(isMvno(car0) ? (c.mvnoBrand || '') : '') ? '' : 'hidden'} min-w-0">${arSel('ar-usimnfc', '유심 종류', ['일반 6,600', 'NFC 7,700'], '일반 6,600')}</div>
+                    <div data-usimnfc class="${usimMvnoKnown(isMvno(car0) ? (c.mvnoBrand || '') : '') ? '' : 'hidden'} min-w-0">${arSel('ar-usimnfc', '유심 종류', ['일반', 'NFC'], '일반')}</div>
                     <div data-joinfee class="${isMvno(car0) && joinFeeBrand(c.mvnoBrand) ? '' : 'hidden'} col-span-2 grid grid-cols-2 gap-2">${arMoney('ar-joinamt', '가입비 (세븐모바일 · 다르면 직접)', 9900)}${arSel('ar-joinpay', '가입비 처리', ['분납', '면제', '매장지원', '고객선납'], '분납')}</div>   ${''/* 💳 V462 */}
                     </div>
                     <div data-tg="ar-tg-comb" class="col-span-2 grid grid-cols-2 gap-2 ${tgComb ? '' : 'hidden'}">
@@ -23574,7 +23579,7 @@ familyStr + `\n` +
                     <div class="grid grid-cols-2 gap-2">${arMoney('ar-add', '추가정책 (기타)')}<div></div>${arMoney('ar-oral1', '🗣 구두추가 1')}${arMoney('ar-oral2', '🗣 구두추가 2')}</div>
                     <p class="text-[13px] font-bold text-red-700 pt-1">➖ 빠지는 돈</p>
                     <div class="grid grid-cols-2 gap-2"><div class="min-w-0"><span class="block text-xs font-bold text-gray-600 mb-1">유통망지원금 <span class="font-normal text-gray-500">(할부원금에서)</span></span><div class="h-11 px-3 rounded-xl bg-gray-50 border border-gray-200 flex items-center justify-end text-[15px] font-bold text-gray-800">−<span id="ar-dist-show">0</span>원</div></div>${arMoney('ar-fee', '수수료 (MNP 대납 등)')}</div>
-                    <div id="ar-usimded-box" class="hidden rounded-xl bg-red-50 border border-red-200 px-3 py-2 flex items-center justify-between gap-2"><span class="text-[13px] font-bold text-red-800">💳 유심비 매장대납 <span class="font-normal text-red-700">(정산에서 차감)</span></span><b class="text-[15px] text-red-800">−<span id="ar-usimded-show">0</span>원</b></div>
+                    <div id="ar-usimded-box" class="hidden rounded-xl bg-red-50 border border-red-200 px-3 py-2 flex items-center justify-between gap-2"><span class="text-[13px] font-bold text-red-800">💳 유심비 선납 · 매장대납 <span class="font-normal text-red-700">(정산에서 차감)</span></span><b class="text-[15px] text-red-800">−<span id="ar-usimded-show">0</span>원</b></div>
                     <p id="ar-usimded-note" class="hidden text-[12px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">💳 이 알뜰 브랜드는 유심비 금액을 몰라서 차감하지 못했어요 · 수수료 칸에 직접 넣어 주세요</p>
                     <p id="ar-fee-note" class="hidden text-[12px] font-bold text-red-700 bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5"></p>
                     <div class="rounded-xl bg-indigo-50 border border-indigo-200 px-3 py-2.5 flex items-center justify-between"><span class="text-sm font-bold text-indigo-900">= 정산금액</span><span><b id="ar-settle" class="text-xl text-indigo-900">0</b><span class="text-sm text-indigo-900">원</span></span></div>
@@ -23584,7 +23589,7 @@ familyStr + `\n` +
                         ${[['판매마진', 'ar-margin'], ['정산부가세', 'ar-vat'], ['실판매마진', 'ar-real']].map(([l, id]) => `<div class="rounded-xl bg-gray-50 px-2.5 py-2 min-w-0"><span class="block text-xs text-gray-600">${l}</span><b id="${id}" class="text-[16px] text-gray-900">0</b>원</div>`).join('')}
                     </div>
                     <div class="grid grid-cols-2 gap-2"><div class="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2"><span class="block text-xs font-bold text-emerald-800">💰 총매출</span><b id="ar-total" class="text-[19px] text-emerald-900">0</b><span class="text-sm text-emerald-900">원</span></div><div class="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2"><span class="block text-xs font-bold text-emerald-800">실마진 (세금 제외)</span><b id="ar-realtotal" class="text-[19px] text-emerald-900">0</b><span class="text-sm text-emerald-900">원</span></div></div>
-                    <p class="text-xs text-gray-500 leading-relaxed">정산금액 = 기본정책 + 부가·추가정책 줄 금액 + 추가정책(기타) + 구두추가 − 유통망지원금 − 수수료 − 유심비 매장대납 · 판매마진 = 정산금액 − 할인금액 · 부가세 = 정산금액 ÷ 11 · <b class="text-emerald-800">총매출 = 판매마진 + 중고폰 · 실마진 = 실판매마진 + 중고폰</b> (중고폰은 부가세 계산에 안 들어가요)</p>`,
+                    <p class="text-xs text-gray-500 leading-relaxed">정산금액 = 기본정책 + 부가·추가정책 줄 금액 + 추가정책(기타) + 구두추가 − 유통망지원금 − 수수료 − 유심비(선납 · 매장대납) · 판매마진 = 정산금액 − 할인금액 · 부가세 = 정산금액 ÷ 11 · <b class="text-emerald-800">총매출 = 판매마진 + 중고폰 · 실마진 = 실판매마진 + 중고폰</b> (중고폰은 부가세 계산에 안 들어가요)</p>`,
                     isSuperAdmin && appSettings.hideSettleFromStaff ? '<span class="text-xs font-bold text-amber-700">🔒 직원에게 숨김</span>' : '');
                 const accOpen = !!(c.promAccDate && !c.promAccChk && c.promAccMemo), driveOn = driveMode() !== 'off';
                 html += arSec('기타정보', `<div data-tg="ar-tg-acc" class="${accOpen ? '' : 'hidden'} rounded-xl border border-pink-200 bg-pink-50/50 p-2.5 space-y-2">
@@ -23919,7 +23924,7 @@ familyStr + `\n` +
                         const fs = document.querySelectorAll(k === '그레이드' ? '#arPolLines [data-f="name"]' : '#arItemsBox [data-f="name"]'), f = fs[fs.length - 1]; if (f) { f.scrollIntoView({ block: 'center' }); setTimeout(() => f.focus(), 250); } }); }
                 } }
                 set('ar-dist-show', arNum('ar-dist'));   // 💰 V356 빠지는 돈 칸에 유통망지원금
-                { set('ar-usimded-show', r.usimDed); const ub = document.getElementById('ar-usimded-box'); if (ub) ub.classList.toggle('hidden', !r.usimDed); const un = document.getElementById('ar-usimded-note'); if (un) un.classList.toggle('hidden', !(arVal('ar-usimfee') === '매장대납' && !r.usimDed)); }   // 💳 V515
+                { set('ar-usimded-show', r.usimDed); const ub = document.getElementById('ar-usimded-box'); if (ub) ub.classList.toggle('hidden', !r.usimDed); const un = document.getElementById('ar-usimded-note'); if (un) un.classList.toggle('hidden', !(['선납', '매장대납'].includes(arVal('ar-usimfee')) && !r.usimDed)); }   // 💳 V515
                 set('ar-settle', r.settle); set('ar-margin', r.margin); set('ar-vat', r.vat); set('ar-real', r.real); set('ar-total', r.total); set('ar-realtotal', r.realTotal);
                 { const un = document.getElementById('ar-used-note'); if (un) { un.classList.toggle('hidden', !r.used); un.textContent = r.used ? `📱 중고폰 판매금액 +${arWon(r.used)}원 → 총매출 · 실마진에 더함 (부가세 X)` : ''; } }
                 const ks = arKeepPlan();
@@ -27213,8 +27218,13 @@ familyStr + `\n` +
         { const prev = window.__actRegBack; window.__actRegBack = () => { if (gdEl.style.display === 'flex') { gdBackStep(true); return true; } return prev ? prev() : false; }; }
         gdEl.querySelector('#gdBack').onclick = () => gdBackStep();
         gdEl.querySelector('#gdDraft').onclick = () => gdSaveDraft();
-        function gdUsimUnknown(g) { return !!g && g.carrier === '알뜰폰' && g.usim && !Array.isArray(g.usim) && g.usim.feeAuto !== false && !usimFeeAuto(g.carrier, g.mvnoName, g.usim.nfc); }   // 🛠 V519 모르는 알뜰 브랜드면 확인 안내
-        function gdUsimAuto() { try { const u = gd && gd.usim; if (!u || Array.isArray(u) || !u.feeAuto) return false; const a = usimFeeAuto(gd.carrier, gd.mvnoName, u.nfc); if (a && gdNum(u.fee) !== a) { u.fee = a; return true; } } catch (e) { /* 💳 V514 */ } return false; }
+        function gdUsimUnknown(g) { return !!g && g.carrier === '알뜰폰' && g.usim && !Array.isArray(g.usim) && g.usim.feeAuto !== false && !usimFeeAuto(g.carrier, g.mvnoName, g.usim.nfc, g.usim.pay); }   // 🛠 V519 모르는 알뜰 브랜드면 확인 안내
+        function gdSendDefDate(day) {   // 💰 V586 지원금 송금 예정일 = 판매일 다음 달 16일 · 토 · 일이면 월요일 (공휴일은 직접 고치기)
+            const d = parseDateString(String(day || '').slice(0, 10)) || new Date(), t = new Date(d.getFullYear(), d.getMonth() + 1, 16), w = t.getDay();
+            if (w === 6) t.setDate(t.getDate() + 2); else if (w === 0) t.setDate(t.getDate() + 1);
+            return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+        }
+        function gdUsimAuto() { try { const u = gd && gd.usim; if (!u || Array.isArray(u) || !u.feeAuto) return false; const a = usimFeeAuto(gd.carrier, gd.mvnoName, u.nfc, u.pay); if (a && gdNum(u.fee) !== a) { u.fee = a; return true; } } catch (e) { /* 💳 V514 */ } return false; }
         function gdRender() {
             const top = gdEl.querySelector('#gdBody').scrollTop;
             gdUsimAuto();   // 💳 V514 통신사 · 알뜰 브랜드 · 일반/NFC → 유심비
@@ -27508,7 +27518,7 @@ familyStr + `\n` +
                     <div class="grid gap-2" style="grid-template-columns: minmax(0, 1fr) 130px">${gdLbl('2차로 바꿀 요금제', gdInp('keep2.target', g.keep2.target || '', { list: 'gdPlanList', ph: '예) 33 요금제' }))}${gdLbl('2차 월정액', gdInp('keep2.targetFee', g.keep2.targetFee || 0, { money: true }))}</div>
                     <div id="gdKeep2After" class="rounded-xl bg-white/70 px-3 py-2.5">${gdAfterBox(gdAfterPay(g, g.keep2.targetFee, g.keep2.target || ''), '2차 변경 후 월 요금')}</div>
                 </div>` : `<button type="button" data-gd-k2add class="w-full h-11 rounded-xl border border-dashed border-purple-300 bg-white text-[14px] font-bold text-purple-800"><i class="fa-solid fa-plus mr-1"></i>요금제 변경 한 번 더 (예: 3개월 85 → 그 뒤 저가)</button>`}`);
-            h += gdSec('C · 유심 · 부가 · 보험', `<div class="grid grid-cols-2 gap-2">${gdLbl('유심비', gdInp('usim.fee', g.usim.fee, { money: true }))}${gdLbl('유심 납부', `<select data-gd="usim.pay" class="${gdCls}">${GD_USIM_PAY.map(v => `<option value="${v}" ${g.usim.pay === v ? 'selected' : ''}>${v}</option>`).join('')}</select>`)}<div id="gdUsimNfc" class="col-span-2 ${g.carrier === '알뜰폰' && usimNfcBrand(g.mvnoName) ? '' : 'hidden'}"><span class="block text-xs font-bold text-gray-600 mb-1">유심 종류 (유모바일 · 헬로모바일)</span>${gdChips('usim.nfc', [['0', '일반 6,600'], ['1', 'NFC 7,700']], g.usim.nfc ? '1' : '0')}</div><p id="gdUsimUnk" class="col-span-2 ${gdUsimUnknown(g) ? '' : 'hidden'} text-[12px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">💳 이 알뜰 브랜드는 유심비 금액을 몰라요 · 위 유심비가 맞는지 확인해 주세요</p>${g.carrier === '알뜰폰' ? (() => { const j = gdJoinOf(g); return `<div id="gdJoinBox" class="col-span-2 grid grid-cols-2 gap-2 ${joinFeeBrand(g.mvnoName) ? '' : 'hidden'}">${gdLbl('가입비 (세븐모바일)', gdInp('join.fee', j.fee || '', { money: true, ph: '없으면 비움 · 기본 9,900' }))}${gdLbl('가입비 처리', `<select data-gd="join.pay" class="${gdCls}">${GD_JOIN_PAY.map(v => `<option value="${v}" ${j.pay === v ? 'selected' : ''}>${v}</option>`).join('')}</select>`)}</div>`; })() : ''}</div>
+            h += gdSec('C · 유심 · 부가 · 보험', `<div class="grid grid-cols-2 gap-2">${gdLbl('유심비', gdInp('usim.fee', g.usim.fee, { money: true }))}${gdLbl('유심 납부', `<select data-gd="usim.pay" class="${gdCls}">${GD_USIM_PAY.map(v => `<option value="${v}" ${g.usim.pay === v ? 'selected' : ''}>${v}</option>`).join('')}</select>`)}<div id="gdUsimNfc" class="col-span-2 ${g.carrier === '알뜰폰' && usimMvnoKnown(g.mvnoName) ? '' : 'hidden'}"><span class="block text-xs font-bold text-gray-600 mb-1">유심 종류 (알뜰폰 · NFC 8,800)</span>${gdChips('usim.nfc', [['0', '일반'], ['1', 'NFC']], g.usim.nfc ? '1' : '0')}</div><p id="gdUsimUnk" class="col-span-2 ${gdUsimUnknown(g) ? '' : 'hidden'} text-[12px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">💳 이 알뜰 브랜드는 유심비 금액을 몰라요 · 위 유심비가 맞는지 확인해 주세요</p>${g.carrier === '알뜰폰' ? (() => { const j = gdJoinOf(g); return `<div id="gdJoinBox" class="col-span-2 grid grid-cols-2 gap-2 ${joinFeeBrand(g.mvnoName) ? '' : 'hidden'}">${gdLbl('가입비 (세븐모바일)', gdInp('join.fee', j.fee || '', { money: true, ph: '없으면 비움 · 기본 9,900' }))}${gdLbl('가입비 처리', `<select data-gd="join.pay" class="${gdCls}">${GD_JOIN_PAY.map(v => `<option value="${v}" ${j.pay === v ? 'selected' : ''}>${v}</option>`).join('')}</select>`)}</div>`; })() : ''}</div>
                 <div id="gdProms" class="space-y-1.5">${gdPromRows(g)}</div>
                 <p id="gdAddFee" class="text-[12px] font-bold text-indigo-800">${c.addFee ? `부가 · 보험 매달 +${arWon(c.addFee)}원 (유지 기간 동안 · 위 매달 금액과 따로 안내해요)` : ''}</p>
                 <div class="grid grid-cols-3 gap-1.5"><button type="button" data-gd-padd="부가" class="h-10 rounded-xl border border-indigo-200 bg-indigo-50 text-[13px] font-bold text-indigo-800">+ 부가</button><button type="button" data-gd-padd="보험" class="h-10 rounded-xl border border-emerald-200 bg-emerald-50 text-[13px] font-bold text-emerald-800">+ 보험</button><button type="button" data-gd-padd="기타" class="h-10 rounded-xl border border-gray-300 bg-white text-[13px] font-bold text-gray-700">+ 기타 약속</button></div>
@@ -27592,7 +27602,7 @@ familyStr + `\n` +
                 const c = gdFindCust(gd.phone); gd.custId = c ? c.id : '';
                 if (c && c.name && !gd.name) { gd.name = String(c.name).slice(0, 30); gdPutInput('name', gd.name); }
             }
-            if (path === 'mvnoName') { const nb = document.getElementById('gdUsimNfc'); if (nb) nb.classList.toggle('hidden', !(gd.carrier === '알뜰폰' && usimNfcBrand(gd.mvnoName))); { const uk = document.getElementById('gdUsimUnk'); if (uk) uk.classList.toggle('hidden', !gdUsimUnknown(gd)); } if (gdUsimAuto()) gdPutInput('usim.fee', gd.usim.fee); const jb = document.getElementById('gdJoinBox'); if (jb) { const on = joinFeeBrand(gd.mvnoName); jb.classList.toggle('hidden', !on); if (on) gdPutInput('join.fee', gdJoinOf(gd).fee || ''); } }   // 💳 V514 · 가입비는 세븐모바일만
+            if (path === 'mvnoName') { const nb = document.getElementById('gdUsimNfc'); if (nb) nb.classList.toggle('hidden', !(gd.carrier === '알뜰폰' && usimMvnoKnown(gd.mvnoName))); { const uk = document.getElementById('gdUsimUnk'); if (uk) uk.classList.toggle('hidden', !gdUsimUnknown(gd)); } if (gdUsimAuto()) gdPutInput('usim.fee', gd.usim.fee); const jb = document.getElementById('gdJoinBox'); if (jb) { const on = joinFeeBrand(gd.mvnoName); jb.classList.toggle('hidden', !on); if (on) gdPutInput('join.fee', gdJoinOf(gd).fee || ''); } }   // 💳 V514 · 가입비는 세븐모바일만
             if (path === 'plan.name') { const f = gdPlanFee(gd.carrier, gd.plan.name); if (f && (!gd.plan.fee || gd.plan.feeAuto)) { gd.plan.fee = f; gd.plan.feeAuto = true; gdPutInput('plan.fee', f); } }
             if (path === 'keep.target') { const f = gdPlanFee(gd.carrier, gd.keep.target); if (f && (!gd.keep.targetFee || gd.keep.feeAuto)) { gd.keep.targetFee = f; gd.keep.feeAuto = true; gdPutInput('keep.targetFee', f); } }
             if (path === 'keep2.target') { const f = gdPlanFee(gd.carrier, gd.keep2.target); if (f && (!gd.keep2.targetFee || gd.keep2.feeAuto)) { gd.keep2.targetFee = f; gd.keep2.feeAuto = true; gdPutInput('keep2.targetFee', f); } }   // 📶 V368
@@ -27669,6 +27679,7 @@ familyStr + `\n` +
                     if (o.kind) saved[o.kind] = Object.fromEntries(F.filter(f => o[f] !== undefined).map(f => [f, o[f]]));
                     gd.money = { kind: v, saved, ...(o.both ? { both: true } : {}), ...(v && saved[v] ? saved[v] : {}) };
                     if (v === 'Pay' && !Array.isArray(gd.money.parts)) gd.money.parts = [{ date: '', amt: 0 }];
+                    if (v === 'Send' && !gd.money.date) gd.money.date = gdSendDefDate(gd.date || getTodayStr());   // 💰 V586 보낼 날 기본 = 다음 달 16일 (주말이면 월요일)
                 }
                 else if (k === 'money.what' || k === 'money.car' || k === 'money.how') { const f = k.slice(6); gd.money = { ...(gd.money || {}), [f]: gd.money && gd.money[f] === v ? '' : v }; }   // 💸 V396 대납 항목 · 통신사 · 방법 (한 번 더 누르면 빼기)
                 else gd[k] = v;
@@ -28688,7 +28699,7 @@ familyStr + `\n` +
             set('ar-term', g.sup === '없음' ? '무약정' : `${g.term || 24}개월`);
             const sup = document.querySelector(`input[name="ar-sup"][value="${g.sup === '공시' ? '공시' : '선약'}"]`); if (sup && !sup.checked) { sup.checked = true; sup.dispatchEvent(new Event('change', { bubbles: true })); }
             set('ar-usimfee', g.usim.pay === '선납' ? '선납' : (g.usim.pay === '첫 달 청구' ? '후납' : (g.usim.pay === '매장대납' ? '매장대납' : '면제')));
-            set('ar-usimnfc', g.usim && g.usim.nfc ? 'NFC 7,700' : '일반 6,600'); try { arUsimNfcSync(false); } catch (e) { /* 💳 V514 */ }
+            set('ar-usimnfc', g.usim && g.usim.nfc ? 'NFC' : '일반'); try { arUsimNfcSync(false); } catch (e) { /* 💳 V514 */ }
             if (gdJoinOn(g)) { const j = gdJoinOf(g); money('ar-joinamt', j.fee); set('ar-joinpay', j.pay); } else if (g.carrier === '알뜰폰') { const je = document.getElementById('ar-joinamt'); if (je) { je.value = ''; je.dispatchEvent(new Event('input', { bubbles: true })); } }   // 💳 V462 알뜰폰 가입비 (안내서에서 비웠으면 개통등록도 비움)
             if (usim) set('ar-inst', '일시불');   // 💳 V459 유심 안내서 → 할부 없음
             if (!usim) {
@@ -29626,10 +29637,10 @@ familyStr + `\n` +
             }
             if (act) {   /* 💳 V516 고치는 개통의 유심비 (후납 · 선납 · 매장대납 · 면제) · 일반/NFC도 그대로 (예전엔 후납 · 일반으로 돌아가서 다시 저장하면 정산이 틀어짐) */
                 const ue = document.getElementById('ar-usimfee'), ns = document.getElementById('ar-usimnfc'), up = String(act.repUsimPay || ''), S0 = act.settle || {};
-                const pay = Number(S0.유심대납) > 0 ? '매장대납' : ((up.match(/^(후납|선납|매장대납|면제)/) || [])[1] || '');
+                const pay = (up.match(/^(후납|선납|매장대납|면제)/) || [])[1] || (Number(S0.유심대납) > 0 ? '매장대납' : '');   // 💳 V586 선납도 정산 차감이라 저장된 납부 방식을 먼저
                 if (ue && pay && ue.value !== pay) { arPrefillVals.__usimfee = { put: pay, prev: ue.value }; ue.value = pay; }
                 const amt = Number(S0.유심대납) || Number(((up.match(/\(([\d,]+)원\)/) || [])[1] || '').replace(/,/g, ''));
-                if (ns && amt && isMvno(arVal('ar-carrier')) && usimNfcBrand(arVal('ar-mvno'))) { const nv = amt === 7700 ? 'NFC 7,700' : '일반 6,600'; if (ns.value !== nv) { arPrefillVals.__usimnfc = { put: nv, prev: ns.value }; ns.value = nv; } }
+                if (ns && amt && isMvno(arVal('ar-carrier')) && usimMvnoKnown(arVal('ar-mvno'))) { const nv = amt === 8800 || (amt === 7700 && !/후납/.test(up)) ? 'NFC' : '일반';   /* 💳 V586 NFC 8,800 (예전 기록 NFC 7,700) · 유모 · 헬로 후납 일반 7,700 */ if (ns.value !== nv) { arPrefillVals.__usimnfc = { put: nv, prev: ns.value }; ns.value = nv; } }
             }
             if (act) {   /* 🔒 V547 예전 개통(회선 유지 없음)을 고칠 땐 기본 회선 유지를 새로 넣지 않아요 */
                 const kl = document.getElementById('ar-k-line');
@@ -29718,14 +29729,14 @@ familyStr + `\n` +
         arEl.addEventListener('input', (e) => { if (e.target.id === 'ar-usim') arUsimNote(); });
         // 💳 V514 유심비 금액 (통신사 · 알뜰 브랜드 · 일반/NFC) → 개통보고 '유심 선납: 선납 (6,600원)'
         function arJoinOn() { return isMvno(arVal('ar-carrier')) && joinFeeBrand(arVal('ar-mvno')); }   // 💳 V514 가입비는 세븐모바일만
-        function arUsimAmt() { return usimFeeAuto(arVal('ar-carrier'), arVal('ar-mvno'), /NFC/i.test(arVal('ar-usimnfc'))); }
-        function arUsimDed() { return arVal('ar-usimfee') === '매장대납' ? arUsimAmt() : 0; }   // 💳 V515
+        function arUsimAmt() { return usimFeeAuto(arVal('ar-carrier'), arVal('ar-mvno'), /NFC/i.test(arVal('ar-usimnfc')), arVal('ar-usimfee')); }
+        function arUsimDed() { return ['선납', '매장대납'].includes(arVal('ar-usimfee')) ? arUsimAmt() : 0; }   // 💳 V515 · V586 선납도 정산에서 차감 (거래처 기준: 선납 · 비구매 = 정산 차감 · 후납 = 고객 청구)
         function arUsimPayTxt() { const pay = arVal('ar-usimfee'), a = pay && pay !== '면제' ? arUsimAmt() : 0; return `${pay}${a ? ` (${arWon(a)}원)` : ''}`; }
         function arUsimNfcSync(fromUsim) {
             { const jw = arEl.querySelector('[data-joinfee]'); if (jw) jw.classList.toggle('hidden', !arJoinOn()); }
             const w = arEl.querySelector('[data-usimnfc]'); if (!w) return;
-            const on = isMvno(arVal('ar-carrier')) && usimNfcBrand(arVal('ar-mvno')); w.classList.toggle('hidden', !on);
-            const sel = document.getElementById('ar-usimnfc'); if (on && fromUsim && sel && /NFC/i.test(arVal('ar-usim'))) sel.value = 'NFC 7,700';
+            const on = isMvno(arVal('ar-carrier')) && usimMvnoKnown(arVal('ar-mvno')); w.classList.toggle('hidden', !on);
+            const sel = document.getElementById('ar-usimnfc'); if (on && fromUsim && sel && /NFC/i.test(arVal('ar-usim'))) sel.value = 'NFC';
         }
         ['input', 'change'].forEach(t => arEl.addEventListener(t, (e) => { if (['ar-carrier', 'ar-mvno', 'ar-usim'].includes(e.target.id)) arUsimNfcSync(e.target.id === 'ar-usim'); }));
         arEl.addEventListener('change', (e) => { if (['ar-usim', 'ar-store-sel', 'ar-store', 'ar-carrier', 'ar-date'].includes(e.target.id)) arUsimNote(); });
@@ -29747,7 +29758,7 @@ familyStr + `\n` +
                             if (Number(S.유통망지원금)) out.push(ln('유통망지원금', S.유통망지원금, { neg: true }));
                             if (wired && Number(S.유통지원)) out.push(ln('유통지원 (사은품 등)', S.유통지원, { neg: true }));
                             if (Number(S.수수료)) out.push(ln('수수료', S.수수료, { neg: true }));
-                            if (Number(S.유심대납)) out.push(ln('💳 유심비 매장대납', S.유심대납, { neg: true }));   // 💳 V515
+                            if (Number(S.유심대납)) out.push(ln('💳 유심비 (선납 · 매장대납)', S.유심대납, { neg: true }));   // 💳 V515
                             out.push(`<div class="border-t border-amber-300 mt-1 pt-1">${ln('<b class="text-amber-950">= 정산금액</b>', S.정산금액)}</div>`);
                             if (Number(S.할인금액)) out.push(ln('고객 할인금액', S.할인금액, { neg: true }));
                             [['판매마진', S.판매마진], ['실판매마진', S.실판매마진], ...(Number(S.중고폰) ? [['📱 중고폰 판매 (세금 X)', S.중고폰]] : []), ['총매출', sv.gross], ['실마진 (세금 제외)', sv.real]].filter(([, v]) => v || v === 0).forEach(([l, v]) => out.push(ln(l, v)));
@@ -30916,9 +30927,17 @@ familyStr + `\n` +
                 if (await docRenderOne(body, f)) body.dataset.done = '1';
             }
         }
-        function docViewAll(cid, onlyId, kind) {   // 👀 서류 보기 (V218: 앱 안에서 바로 · 못 받으면 드라이브 미리보기) — onlyId면 그 서류 하나
+        function docSameDayIds(cid, id) {   // 📅 V586 같은 날 올린 서류(구매안내서 · 가입서류 · 신분증 …)는 하나를 눌러도 한 번에 보기 · 누른 서류가 맨 위 · 녹음은 빼고
+            const c = customerDB.find(x => x.id === cid), V = c ? docVisibleOf(c) : null, f = V && V.all.find(x => x.id === id);
+            if (!f || appSettings.docSameDayView === false) return id;
+            const day = String(f.at || '').slice(0, 10), same = V.shown.filter(x => x.id !== f.id && x.fileId && !/^audio\//.test(x.mime || '') && (x.kind === 'wired') === (f.kind === 'wired') && day && String(x.at || '').slice(0, 10) === day)
+                .sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')));
+            return same.length ? [f.id, ...same.map(x => x.id)] : id;
+        }
+        function docViewAll(cid, onlyId0, kind) {   // 👀 서류 보기 (V218: 앱 안에서 바로 · 못 받으면 드라이브 미리보기) — onlyId면 그 서류 하나 · 📅 V586 [id, ...]면 그 서류들 (같은 날 서류)
             const c = customerDB.find(x => x.id === cid); if (!c) return;
-            const V = docVisibleOf(c, onlyId ? undefined : kind), list = onlyId ? V.all.filter(f => f.id === onlyId) : V.shown;
+            const ids = Array.isArray(onlyId0) ? onlyId0 : null, onlyId = ids ? '' : onlyId0;
+            const V = docVisibleOf(c, onlyId || ids ? undefined : kind), list = ids ? ids.map(id => V.all.find(f => f.id === id)).filter(Boolean) : (onlyId ? V.all.filter(f => f.id === onlyId) : V.shown);
             if (!list.length) return;
             const old = document.getElementById('docViewSheet'); if (old) old.remove();
             docViewFree();
@@ -31613,7 +31632,7 @@ familyStr + `\n` +
             const up = ev.target.closest('[data-paction="docup"]');
             const del = ev.target.closest('[data-docdel]');
             { const va = ev.target.closest('[data-paction="docviewall"]'); if (va && currentProfileId) { docViewAll(currentProfileId, '', va.dataset.dockind === 'all' ? '' : (va.dataset.dockind || 'mobile')); return; } }   // 👀 V216
-            const dv1 = ev.target.closest('[data-docview]'); if (dv1 && currentProfileId) { docViewAll(currentProfileId, dv1.dataset.docview); return; }   // 👀 V218 하나만
+            const dv1 = ev.target.closest('[data-docview]'); if (dv1 && currentProfileId) { docViewAll(currentProfileId, docSameDayIds(currentProfileId, dv1.dataset.docview)); return; }   // 👀 V218 하나만 · 📅 V586 같은 날 서류는 한 번에
             { const dm = ev.target.closest('[data-paction="docmerge"]'); if (dm && currentProfileId) { docMergeExisting(currentProfileId, dm.dataset.dockind === 'all' ? '' : (dm.dataset.dockind || 'mobile')); return; } }   // 📑 V216
             if (ev.target.closest('[data-paction="idscan"]') && currentProfileId) {   // 🪪 V269 신분증 스캐너 → 다 찍으면 이 고객 서류로 (폰에 안 남김)
                 const c = customerDB.find(x => x.id === currentProfileId); if (!c) return;
@@ -32917,7 +32936,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V585';
+        const APP_VER = 'V586';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -32925,6 +32944,13 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V586', d: '2026-12-29', items: [
+                ['📱 알뜰폰 번호이동 수수료 800원은 유모바일 · 헬로모바일만 자동으로 빠져요 (다른 알뜰폰은 안 빠짐 · 일반 통신사는 그대로)'],
+                ['💳 유심비 선납도 정산금액에서 빠져요 (거래처 기준: 선납 · 비구매 = 정산 차감 · 후납 = 고객 청구) · 일반 통신사 7,700 · 알뜰 6,600 · NFC 8,800 · 알뜰 후납은 유모바일 · 헬로 7,700'],
+                ['📅 알뜰폰 유지일: 유모바일은 심코리아 표대로 M+8 (예: 12월 개통 → 8월 끝까지 유지 · 9월 1일부터 바꿔도 돼요) · M모바일 D+243 · 텔링크 D+185 · 헬로모바일 D+215는 그대로 · 거래처 표 유지 칸에 M8처럼 적으면 달로 계산'],
+                ['👀 고객카드 서류: 같은 날 올린 서류(구매안내서 · 가입서류 등)는 하나만 눌러도 그날 서류가 한 번에 이어서 보여요 (누른 서류가 맨 위)'],
+                ['💰 안내서에서 고객송금을 고르면 보낼 날이 다음 달 16일로 먼저 들어가요 (토 · 일이면 월요일 · 공휴일은 직접 고쳐 주세요)']
+            ] },
             { v: 'V585', d: '2026-12-29', items: [
                 ['✍ 구매 안내서 휴대폰 칸에 일련번호를 직접 적는 칸이 생겼어요 (바코드로 찍어도 여기에 들어가요)'],
                 ['📦 단말 안내서를 일련번호 없이 서명하려 하면 한 번 물어봐요 — 취소하면 일련번호 칸으로 · 그대로 서명도 돼요']
