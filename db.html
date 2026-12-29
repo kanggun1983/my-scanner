@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V584">
+    <link rel="stylesheet" href="crm.css?v=V585">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -27461,6 +27461,7 @@ familyStr + `\n` +
                     ${gdLbl('<span class="text-red-600">*</span> 기종', gdInp('dev.name', g.dev.name, { list: 'gdModelList', ph: '예) 갤럭시 A17 LTE' }), 'col-span-2')}
                     ${gdLbl('모델명', gdInp('dev.code', g.dev.code, { ph: '예) SM-A175N' }))}
                     ${gdLbl('색상', gdInp('dev.color', g.dev.color, { ph: '예) 블랙' }))}
+                    ${gdLbl('일련번호 <span class="font-medium text-gray-500">· 바코드로 찍거나 직접</span>', gdInp('dev.serial', g.dev.serial, { ph: '예) R5CX12ABCDE (S/N · IMEI)' }), 'col-span-2')}
                     <div class="col-span-2 space-y-2">${gdSupHtml}</div>
                     ${gdLbl('<span class="text-red-600">*</span> 출고가', gdInp('dev.price', g.dev.price, { money: true }), g.sup === '공시' ? '' : 'col-span-2')}
                     ${g.sup === '공시' ? gdLbl('공통지원 (공시)', gdInp('dev.pub', g.dev.pub, { money: true })) : ''}
@@ -27583,6 +27584,7 @@ familyStr + `\n` +
                 const hit = L && q.length >= 3 ? (tv ? L.tvs : L.stbs).filter(x => x.id !== 'none').map(x => ({ x, k: nz(x.name) })).filter(o => o.k.length >= 3 && (q.includes(o.k) || o.k.includes(q))).sort((a, b) => b.k.length - a.k.length)[0] : null;
                 if (hit) { const x = hit.x, fee = tv ? Math.max(0, Math.round(x.price * 0.5) - (gd.w.intName && !L.d.tv2NoDisc ? Math.round((x.discount || 0) * 0.5) : 0)) : Math.round(x.price * 0.5); gd.w[tv ? 'tv2Id' : 'stb2Id'] = x.id; gd.w[tv ? 'tv2Fee' : 'stb2Fee'] = fee; gdPutInput(tv ? 'w.tv2Fee' : 'w.stb2Fee', fee); }
             } else if (path === 'dealerText') gd.dealer = el.value.trim().slice(0, 30);
+            else if (path === 'dev.serial') gd.dev.serial = el.value.replace(/\s/g, '').slice(0, 40);   // ✍ V585 일련번호 직접 입력
             else gdSetPath(path, el.value.slice(0, path === 'gift' ? 120 : 60));
             if (/^money\.parts\.\d+\.date$/.test(path)) gdPaySync(gd.money);   // 💸 V396
             if (path === 'phone') {
@@ -27725,6 +27727,11 @@ familyStr + `\n` +
             if (v) { customAlert(v[0]); if (v[1]) { const el = gdInner.querySelector(`[data-gd="${v[1]}"]`); if (el) { el.scrollIntoView({ block: 'center' }); setTimeout(() => el.focus(), 200); } } return; }
             const c = gdFindCust(gd.phone);
             if (c) { if (!protectGate(c)) return; if (!(await lockGate(c, '구매 안내서', 'sale'))) return; }
+            if (gd.kind === 'dev' && !String((gd.dev && gd.dev.serial) || '').trim()) {   // 📦 V585 단말 일련번호 없이 서명하려 하면 한 번 물어봄 (서류 '모델 일련번호' 칸이 비어요)
+                if (!(await customConfirm('📦 단말기 일련번호가 비었어요.\n가입서류의 일련번호 칸이 빈 채로 서명돼요.\n\n그대로 서명할까요?\n(취소 → 일련번호 칸으로 가요 · 바코드로 찍거나 직접 적어 주세요)'))) {
+                    const el = gdInner.querySelector('[data-gd="dev.serial"]'); if (el) { el.scrollIntoView({ block: 'center' }); setTimeout(() => el.focus(), 200); } return;
+                }
+            }
             gdRecGate(gd, () => { gdStage = 'sign'; gdRender(); });   // 🎙 V267 서명 전 구매 내용 확인 녹음
         }
         /* =====================================================================
@@ -32910,7 +32917,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V584';
+        const APP_VER = 'V585';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -32918,6 +32925,10 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V585', d: '2026-12-29', items: [
+                ['✍ 구매 안내서 휴대폰 칸에 일련번호를 직접 적는 칸이 생겼어요 (바코드로 찍어도 여기에 들어가요)'],
+                ['📦 단말 안내서를 일련번호 없이 서명하려 하면 한 번 물어봐요 — 취소하면 일련번호 칸으로 · 그대로 서명도 돼요']
+            ] },
             { v: 'V584', d: '2026-12-29', items: [
                 ['🤝 KT · LG U+ 가입서류에서도 차상위(주거 · 교육급여) 복지 손님은 복지감면 \'주거/교육\' 칸에 ✓가 돼요 (예전엔 아무 칸에도 표시 안 됨)']
             ] },
