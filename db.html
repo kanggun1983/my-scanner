@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V582">
+    <link rel="stylesheet" href="crm.css?v=V583">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -23119,7 +23119,7 @@ familyStr + `\n` +
         let arEditing = false;   /* ✏️ V556 고치기로 연 개통등록 (홈상품 탭도 저장된 내용으로) */
         function openActReg(c, mode, opts = {}) {
             arHomeDone = !!opts.homeDone; arEditing = !!opts.edit; clearTimeout(arDraftT);
-            arItems = []; arPickerOpen = false; arPresetEdit = false; arDealer = null; arPlanSrc = 'auto'; arUsimTouched = false; arAutoOff = new Set(); arUsimPol = false; arLastGd = null;
+            arItems = []; arPickerOpen = false; arPresetEdit = false; arDealer = null; arPlanSrc = 'auto'; arUsimTouched = false; arAutoOff = new Set(); arUsimPol = false; arLastGd = null; arEtcPrev = 0; arDiscAuto = -1;
             arStockHit = null; arStockAddMiss = false; arStockAuto = { model: '', color: '' }; arStockPickOpen = false; arStockPickAll = false;   // 📦 재고 (V189)
             arCust = c || null;
             arMode = mode || 'mobile'; arDirty = false;
@@ -23181,6 +23181,20 @@ familyStr + `\n` +
             div.className = 'rounded-2xl border border-amber-300 bg-amber-50 px-3 py-2.5 flex items-center gap-2';
             div.innerHTML = `<span class="flex-1 min-w-0"><b class="block text-[14px] text-amber-900">📝 저장 안 한 ${arMode === 'home' ? '홈상품' : '무선 개통'} 내용이 있어요</b><span class="block text-xs text-amber-800">${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}에 적던 것</span></span><button type="button" data-ar-draft="load" class="flex-shrink-0 h-10 px-3 rounded-xl bg-amber-600 text-white text-[13px] font-bold">불러오기</button><button type="button" data-ar-draft="drop" class="flex-shrink-0 h-10 px-2.5 rounded-xl border border-amber-300 bg-white text-[13px] font-bold text-amber-900">지우기</button>`;
             ab.prepend(div);
+        }
+        arEl.addEventListener('focusin', (ev) => { if (ev.target && ev.target.id === 'ar-etcdisc') arEtcPrev = arNum('ar-etcdisc'); });
+        arEl.addEventListener('input', (ev) => {   // 💸 V583 추가할인(매장 할인) = 매장이 내는 돈 → 정산 '고객 할인금액'도 같이 (직접 다르게 적은 금액은 그대로)
+            if (!ev.target || ev.target.id !== 'ar-etcdisc') return; const de = document.getElementById('ar-disc'); if (!de) return;
+            const cur = arNum('ar-etcdisc'), d = arNum('ar-disc');
+            if (d === 0 || d === arDiscAuto || d === arEtcPrev) { const nv = Math.max(0, d - arEtcPrev + cur); de.value = nv ? arWon(nv) : ''; arDiscAuto = nv; de.dispatchEvent(new Event('input', { bubbles: true })); }
+            arEtcPrev = cur;
+        });
+        function arDobJumin(v) {   // 🛠 V583 생년월일 → 주민번호 앞자리 (YYMMDD · 성별 숫자 있으면 -N) · 못 읽으면 ''
+            const t = String(v || '').trim(), dg = t.replace(/\D/g, ''), ok = (m, d) => +m >= 1 && +m <= 12 && +d >= 1 && +d <= 31;
+            if (dg.length === 8 && /^(19|20)/.test(dg) && ok(dg.slice(4, 6), dg.slice(6, 8))) return dg.slice(2, 8);
+            if ((dg.length === 6 || dg.length === 7 || dg.length === 13) && ok(dg.slice(2, 4), dg.slice(4, 6)) && (dg.length === 6 || /[1-8]/.test(dg[6]))) return dg.slice(0, 6) + (dg.length > 6 ? '-' + dg[6] : '');
+            const m = t.match(/^((?:19|20)\d{2})\D+(\d{1,2})\D+(\d{1,2})(?!\d)/); if (m && ok(m[2], m[3])) return m[1].slice(2) + m[2].padStart(2, '0') + m[3].padStart(2, '0');
+            return '';
         }
         let arCombSync = false;
         ['input', 'change'].forEach(t => arEl.addEventListener(t, (ev) => {   // 🤝 V580 결합 · 복지 두 칸 ↔ 숨은 칸
@@ -23284,7 +23298,7 @@ familyStr + `\n` +
             el.value = v; el.dispatchEvent(new Event('change', { bubbles: true }));
         }
         /* 🏢 거래처 고르면 → 그 거래처 조건으로 요금제 유지 + 부가(최대 3)·보험 줄 자동 (손대지 않은 자동 줄은 거래처를 바꾸면 바뀜) */
-        let arDealer = null, arPlanSrc = 'auto', arUsimTouched = false, arAutoOff = new Set(), arUsimPol = false, arLastGd = null;   // 📶 V580 유심단독: 거래처 부가 · 보험 추가/차감 · 그레이드는 [넣기]를 눌렀을 때만
+        let arDealer = null, arPlanSrc = 'auto', arUsimTouched = false, arAutoOff = new Set(), arUsimPol = false, arLastGd = null, arEtcPrev = 0, arDiscAuto = -1;   // 💸 V583 추가할인 → 고객 할인금액 · 📶 V580 유심단독: 거래처 부가 · 보험 추가/차감 · 그레이드는 [넣기]를 눌렀을 때만
         const arUsimNoPol = () => /^유심/.test(arVal('ar-type')) && !arUsimPol;
         const arSupNow = () => (document.querySelector('input[name="ar-sup"]:checked') || {}).value || '선약';
         const arDistOn = () => arNum('ar-dist') > 0 && !((document.getElementById('ar-tg-usim') || {}).checked);
@@ -28220,7 +28234,7 @@ familyStr + `\n` +
                 P.i(S.n, 905, 1640, 1060, 32); P.i(S.s, 1068, 1640, 1138, 34);
             },
             LG1(P, d, S) {
-                P.t([d.devName, d.serial].filter(Boolean).join(' / '), 205, 249, { w: 900, s: 20 });
+                P.t(d.serial, 205, 249, { w: 900, s: 20 });   // 🛠 V583 '모델 일련번호' 칸 = 일련번호만 (모델명은 아래 '단말기 모델명' 칸)
                 P.c(true, 208, 293); P.c(!d.usimOnly, 684, 293);
                 P.c(d.type === '신규', 208, 351); P.c(d.type === '번호이동', 292, 351); P.c(d.type === '기기변경', 458, 351);
                 P.t(d.devName, 190, 412, { w: 110, s: 17 }); P.t(d.price, 545, 412, { a: 'r', w: 140, s: 19 });
@@ -28634,9 +28648,10 @@ familyStr + `\n` +
             if (usim) check('ar-tg-usim', true);
             if (!arVal('ar-name') && g.name) set('ar-name', g.name);
             if (!arVal('ar-phone') && g.phone) set('ar-phone', formatPhone(phoneDigits(g.phone)));
+            if (!arVal('ar-jumin')) { const c0 = customerDB.find(x => x.id === (g.custId || phoneDigits(g.phone))); const b = c0 && c0.dob ? parseBirth(c0.dob) : null; if (b && !arDobJumin(g.fx && g.fx.dob)) set('ar-jumin', `${String(b.y).slice(2)}${String(b.m).padStart(2, '0')}${String(b.d).padStart(2, '0')}`); }   // 🛠 V583 서류에 없으면 고객카드 생년월일
             if (g.fx) {   // 📝 V580 가입서류에 적은 것으로 개통등록 빈칸 채우기 (이미 적은 칸은 그대로)
-                const f = g.fx, dm = String(f.dob || '').match(/^(\d{4})[-./]?(\d{2})[-./]?(\d{2})/);
-                if (!arVal('ar-jumin') && dm) set('ar-jumin', `${dm[1].slice(2)}${dm[2]}${dm[3]}`);
+                const f = g.fx, jm = arDobJumin(f.dob);   // 🛠 V583 '660220' · '660220-2' · '1966.02.20' · '1990-3-4' 다 읽기
+                if (!arVal('ar-jumin') && jm) set('ar-jumin', jm);
                 if (!arVal('ar-address') && String(f.addr || '').trim()) set('ar-address', String(f.addr).trim().slice(0, 120));
                 if (!arVal('ar-usim') && String(f.usimModel || '').trim()) set('ar-usim', String(f.usimModel).trim().slice(0, 40));
                 if (!arVal('ar-usimserial') && String(f.usim || '').trim()) set('ar-usimserial', String(f.usim).trim().slice(0, 40));
@@ -28698,7 +28713,7 @@ familyStr + `\n` +
                 const mk = gdMoneyOn(g) ? g.money.kind : '', mAmt = gdMoneyAmt(g), etc = (g.kind !== 'usim' ? gdNum(g.dev && g.dev.etc) : 0) + (gdJoinOn(g) && gdJoinOf(g).pay === '매장지원' ? gdJoinOf(g).fee : 0), sum = mAmt + etc;   // 💳 V462 가입비 매장지원도 매장이 내는 돈
                 const de = document.getElementById('ar-disc');
                 if (de && sum > 0) {
-                    if (!arNum('ar-disc')) de.value = arWon(sum);
+                    if (!arNum('ar-disc') || arNum('ar-disc') === arDiscAuto) { de.value = arWon(sum); arDiscAuto = sum; }   // 💸 V583 추가할인 칸이 먼저 채운 금액이면 안내서 합계로
                     let nt = document.getElementById('ar-disc-note'); if (!nt) { nt = document.createElement('p'); nt.id = 'ar-disc-note'; nt.className = 'mt-1 text-[11px] font-bold text-amber-800'; (de.closest('label') || de).after(nt); }
                     nt.textContent = `📝 안내서: ${[mAmt ? `${gdMoneyParts(g).length > 1 ? '매장대납 + 고객송금' : (mk === 'Pay' ? '매장대납' : '고객송금')} ${arWon(mAmt)}원` : '', etc ? `매장 추가할인${gdJoinOn(g) && gdJoinOf(g).pay === '매장지원' ? '(가입비 지원 포함)' : ''} ${arWon(etc)}원` : ''].filter(Boolean).join(' + ')} → 판매마진에서 빠져요${arNum('ar-disc') !== sum ? ` (지금 칸 ${arWon(arNum('ar-disc'))}원 · 맞는지 확인)` : ''}`;
                 }
@@ -32895,7 +32910,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V582';
+        const APP_VER = 'V583';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -32903,6 +32918,11 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V583', d: '2026-12-29', items: [
+                ['💸 개통등록에서 추가할인(매장 할인 등)을 적으면 정산의 고객 할인금액에도 같이 들어가요 (직접 다른 금액을 적어 둔 칸은 그대로)'],
+                ['🛠 안내서로 개통등록을 채울 때 서류에 6자리(예: 660220)로 적은 생년월일도 넘어와요 · 서류에 없으면 고객카드 생년월일'],
+                ['🛠 LG U+ 가입서류 맨 위 \'모델 일련번호\' 칸에 모델명 대신 일련번호만 들어가요 (모델명은 아래 단말기 모델명 칸)']
+            ] },
             { v: 'V582', d: '2026-12-29', items: [
                 ['✍ SK 가입서류: (자필: ___ 서명) 칸에 \'요금할인\' 글자 대신 고객 이름 필기가 들어가요 (이름 필기가 없으면 예전처럼 글자)'],
                 ['🤝 SK 가입서류: 복지감면 서명이 \'비밀번호 및 이용한도액 …\' 글자 위에 찍히던 것을 아래 신청고객(대리인) 칸으로 옮기고 · 주거/교육(차상위)도 ○ 표시돼요']
