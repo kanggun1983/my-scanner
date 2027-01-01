@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V593">
+    <link rel="stylesheet" href="crm.css?v=V594">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -31518,9 +31518,13 @@ familyStr + `\n` +
             if (callAiCan(L) && !callAiWorking(L) && st !== 'skip') h += `<div class="mt-2 flex justify-end"><button type="button" data-crs-ai="${id}" class="h-9 px-3 rounded-lg border border-violet-200 bg-white text-xs font-bold text-violet-800">🤖 ${st === 'done' ? (tr.length ? '다시 만들기' : '📝 대본 만들기') : '통화 요약 · 대본 만들기'}</button></div>`;
             h += '<p class="text-[13px] font-bold text-gray-500 mt-4 mb-2">녹음 내용</p>';
             if (tr.length) {
+                // V594 누가 한 말인지: 말하는 사람이 바뀔 때마다 말풍선 위에 이름 (고객 왼쪽 · 직원 오른쪽)
+                const cu = customerDB.find(x => x.id === L.customerId) || customerDB.find(x => prevIdsOf(x).includes(L.customerId));
+                const youName = `고객${((cu && cu.name) || L.customerName || '').trim() ? ' · ' + ((cu && cu.name) || L.customerName).trim() : ''}`;
+                const meName = `직원${String(L.staff || '').trim() ? ' · ' + String(L.staff).trim() : ''}`;
                 h += `<div class="space-y-2" data-crs-tr>${tr.map((x, i) => {
-                    const me = x.s === 'me', sec = callAtSec(x.at);
-                    return `<div class="flex ${me ? 'justify-end' : 'justify-start'}"><button type="button" data-crs-at="${sec}" data-crs-i="${i}" class="max-w-[82%] text-left rounded-2xl px-3.5 py-2 text-[14px] leading-snug transition ${me ? 'bg-gray-200 text-gray-900' : 'bg-white border border-gray-300 text-gray-900'}">${escapeHtml(x.t)}${sec >= 0 ? `<span class="block text-[10px] text-gray-400 mt-0.5">${callFmtSec(sec)}</span>` : ''}</button></div>`;
+                    const me = x.s === 'me', sec = callAtSec(x.at), turn = i === 0 || (tr[i - 1].s === 'me') !== me;
+                    return `${turn ? `<p class="text-[11px] font-bold ${me ? 'text-right text-gray-600' : 'text-left text-indigo-700'} ${i ? 'pt-1' : ''}" data-crs-who="${me ? 'me' : 'you'}">${escapeHtml(me ? meName : youName)}</p>` : ''}<div class="flex ${me ? 'justify-end' : 'justify-start'}"><button type="button" data-crs-at="${sec}" data-crs-i="${i}" class="max-w-[82%] text-left rounded-2xl px-3.5 py-2 text-[14px] leading-snug transition ${me ? 'bg-gray-200 text-gray-900' : 'bg-white border border-gray-300 text-gray-900'}">${escapeHtml(x.t)}${sec >= 0 ? `<span class="block text-[10px] text-gray-400 mt-0.5">${callFmtSec(sec)}</span>` : ''}</button></div>`;
                 }).join('')}</div>`;
             } else if (L.extText) h += `<div class="rounded-2xl border border-gray-200 bg-white px-3.5 py-2.5" data-crs-ext><p class="text-[11px] font-bold text-gray-500 mb-1">📝 공유한 대본</p><p class="text-[14px] text-gray-800 whitespace-pre-wrap break-words">${escapeHtml(String(L.extText).slice(0, 12000))}</p></div>`;
             else h += `<p class="text-[13px] text-gray-500">${st === 'done' ? '이 녹음은 요약만 있고 대본은 없어요 (위 [📝 대본 만들기])' : '대본은 통화 요약을 만들 때 같이 만들어져요'}</p>`;
@@ -33105,7 +33109,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V593';
+        const APP_VER = 'V594';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -33113,6 +33117,9 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V594', d: '2027-01-01', items: [
+                ['통화 녹음 대본: 누가 한 말인지 말풍선 위에 이름이 보여요 (왼쪽 흰 칸 = 고객 · 오른쪽 회색 칸 = 직원)']
+            ] },
             { v: 'V593', d: '2027-01-01', items: [
                 ['손님 문자 · 푸시: 나가는 글에서 이모지를 빼요 (기본 문구 · 직접 고친 문구 · 문자 초안 모두) · 설정 문구 칸도 이모지 없이 보여요'],
                 ['문자 초안 · 문구 다듬기: 이모지 없이, 느낌표는 한 번까지, 매장 직원이 직접 쓴 것처럼 담백하게'],
