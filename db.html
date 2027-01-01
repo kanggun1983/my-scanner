@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V589">
+    <link rel="stylesheet" href="crm.css?v=V590">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -31159,8 +31159,9 @@ familyStr + `\n` +
         function moodRowHtml(c) {
             const m = moodOf(c), M = m && MOODS.find(x => x[0] === m.v);
             const can = !!geminiApiKey;
-            return `<div class="mt-1.5 flex items-center gap-1.5 flex-wrap text-[12.5px]" data-mood-row>${M ? `<span class="font-bold rounded-md border px-1.5 py-0.5 ${M[3]}">${M[1]} ${M[2] === '주의' ? '주의 (까다로움)' : M[2]}</span><span class="text-gray-600 min-w-0 flex-1 truncate">${escapeHtml(m.why || '')}${m.by === 'staff' ? ` <span class="text-gray-400">· ${escapeHtml(m.name || '직원')} 고름</span>` : ' <span class="text-gray-400">· AI</span>'}</span>` : '<span class="text-gray-400">🤖 고객 성향 아직 없음</span>'}
-                <button type="button" data-mood-pick class="h-7 px-2 rounded-md border border-gray-300 bg-white text-[11.5px] font-bold text-gray-700">성향 ${M ? '바꾸기' : '고르기'}</button>${can ? `<button type="button" data-mood-ai class="h-7 px-2 rounded-md border border-violet-200 bg-violet-50 text-[11.5px] font-bold text-violet-800">🤖 AI로 ${M ? '다시' : '판단'}</button>` : ''}</div>`;
+            // 📝 V590 이유는 아래 줄에 전부 (예전엔 한 줄로 잘려서 … 로 끝남)
+            return `<div class="mt-1.5 text-[12.5px]" data-mood-row><div class="flex items-center gap-1.5 flex-wrap">${M ? `<span class="font-bold rounded-md border px-1.5 py-0.5 ${M[3]}">${M[1]} ${M[2] === '주의' ? '주의 (까다로움)' : M[2]}</span><span class="text-gray-400 flex-1 min-w-0">${m.by === 'staff' ? `${escapeHtml(m.name || '직원')} 고름` : 'AI 판단'}</span>` : '<span class="text-gray-400 flex-1">🤖 고객 성향 아직 없음</span>'}
+                <button type="button" data-mood-pick class="h-7 px-2 rounded-md border border-gray-300 bg-white text-[11.5px] font-bold text-gray-700">성향 ${M ? '바꾸기' : '고르기'}</button>${can ? `<button type="button" data-mood-ai class="h-7 px-2 rounded-md border border-violet-200 bg-violet-50 text-[11.5px] font-bold text-violet-800">🤖 AI로 ${M ? '다시' : '판단'}</button>` : ''}</div>${M && m.why ? `<p class="mt-1 text-gray-700 leading-snug break-words whitespace-normal" data-mood-why>${escapeHtml(m.why)}</p>` : ''}</div>`;
         }
         function moodMask(t, c) {   // 이름 · 전화번호 · 숫자 가리기
             let s = String(t || '');
@@ -31185,11 +31186,11 @@ familyStr + `\n` +
         const moodEnough = (c) => moodSource(c).replace(/\[[^\]]*\]/g, '').replace(/\s+/g, '').length >= 12;
         async function moodAsk(c) {
             const src = moodSource(c);
-            const prompt = `휴대폰 매장 직원이 남긴 고객 응대 기록이에요. 이 고객의 응대 성향을 하나로 골라 주세요.\n- good: 호의적 (친절 · 협조적 · 재방문/구매 의향)\n- normal: 보통 (특별한 점 없음 · 판단할 근거 부족)\n- care: 주의 (까다로움 · 항의 · 무리한 요구 · 말 바꿈 · 다툼)\n- avoid: 연락 꺼림 (전화 거부 · 연락하지 말라 · 계속 안 받음)\n근거가 약하면 normal. why는 판단 근거를 한국어 25자 안으로 (사람 이름 · 번호 쓰지 말 것).\n\n${src}`;
+            const prompt = `휴대폰 매장 직원이 남긴 고객 응대 기록이에요. 이 고객의 응대 성향을 하나로 골라 주세요.\n- good: 호의적 (친절 · 협조적 · 재방문/구매 의향)\n- normal: 보통 (특별한 점 없음 · 판단할 근거 부족)\n- care: 주의 (까다로움 · 항의 · 무리한 요구 · 말 바꿈 · 다툼)\n- avoid: 연락 꺼림 (전화 거부 · 연락하지 말라 · 계속 안 받음)\n근거가 약하면 normal. why는 판단 근거를 한국어 40자 안으로 (사람 이름 · 번호 쓰지 말 것).\n\n${src}`;
             const { text } = await callGemini({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', properties: { v: { type: 'STRING', enum: ['good', 'normal', 'care', 'avoid'] }, why: { type: 'STRING' } }, required: ['v', 'why'] }, temperature: 0 } }, { timeoutMs: 40000 });
             const j = JSON.parse(String(text || '').replace(/^```(json)?|```$/g, '').trim());
             if (!MOODS.some(x => x[0] === j.v)) throw new Error('AI 답을 읽지 못했어요');
-            return { v: j.v, why: String(j.why || '').replace(/\s+/g, ' ').trim().slice(0, 40), at: new Date().toISOString(), by: 'ai' };
+            return { v: j.v, why: String(j.why || '').replace(/\s+/g, ' ').trim().slice(0, 80), at: new Date().toISOString(), by: 'ai' };
         }
         async function moodSave(cid, m) { await saveUpdate(doc(db, 'smart_customers', cid), { aiMood: m, updatedAt: new Date().toISOString() }); const cc = customerDB.find(x => x.id === cid); if (cc) cc.aiMood = m; }
         async function moodAuto(cid) {   // OB 기록 뒤 자동 (조용히)
@@ -33040,7 +33041,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V589';
+        const APP_VER = 'V590';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -33048,6 +33049,10 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V590', d: '2027-01-01', items: [
+                ['🤖 고객카드 성향 판단 이유가 잘리지 않고 아래 줄에 다 보여요'],
+                ['📞 콜마스터(강CRM 전화 앱 v6.7)에도 고객 성향 표시 — 통화 기록 · 통화 한 건 화면 · 전화 올 때 카드 (잠금 화면 알림에는 안 보임)']
+            ] },
             { v: 'V589', d: '2027-01-01', items: [
                 ['🤖 고객 성향 AI: OB 메모 · 연락 기록 · 상담일지 · 통화 녹음 요약으로 😊 호의적 · 🙂 보통 · ⚠️ 주의 · 📵 연락 꺼림 — 고객 목록 이름칸 밑에 · 고객카드에 이유 한 줄'],
                 ['🤖 OB 통화 결과를 기록하면 AI가 다시 판단 · 고객카드 [성향 바꾸기]로 직원이 직접 고르면 AI가 안 바꿔요 · [🤖 AI로 다시]'],
