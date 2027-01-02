@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V597">
+    <link rel="stylesheet" href="crm.css?v=V598">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -28173,7 +28173,7 @@ familyStr + `\n` +
             document.getElementById('gdDraft').classList.add('hidden');
             gdInner.innerHTML = `<div class="px-1"><p class="text-[13px] font-bold text-indigo-700">${escapeHtml(g.store.name || '')}</p><h2 class="text-[23px] font-extrabold text-gray-900 tracking-tight">구매 안내서를 확인해 주세요</h2></div>
                 <div class="relative rounded-2xl overflow-hidden border border-gray-200 bg-white" style="height: 250px"><img id="gdPrevImg" alt="구매 안내서" class="hidden w-full h-full object-cover object-top"><p id="gdPrevWait" class="absolute inset-0 flex items-center justify-center text-sm text-gray-500">안내서를 만드는 중…</p><button type="button" data-gd-zoom class="absolute right-2.5 bottom-2.5 h-11 px-3.5 rounded-xl bg-gray-900/90 text-white text-[15px] font-bold flex items-center gap-1.5"><i class="fa-solid fa-magnifying-glass-plus" aria-hidden="true"></i>크게 보기</button></div>
-                ${gdSummaryHtml(g, true)}${gfP.length ? gfFxHtml(g) : ''}
+                ${gdSummaryHtml(g, true)}${gfP.some(k => GF_DRAW[k]) ? gfFxHtml(g) : ''}
                 <label class="flex items-start gap-3 px-1 py-1 text-[16px] font-bold leading-relaxed text-gray-900"><input type="checkbox" id="gdAgree" class="w-6 h-6 mt-0.5 accent-indigo-600 flex-shrink-0"><span>위 안내서와 약속을 설명 듣고 확인했습니다<span class="block text-[14px] text-red-700">📌 ${escapeHtml(gdTermInfo(g).line)}</span></span></label>
                 ${gfP.length ? gfSignHtml(g, gfP) : `<section><div class="flex items-center justify-between mb-1.5"><span class="text-[16px] font-extrabold text-gray-900">서명</span><button type="button" data-gd-clear class="h-10 px-3 rounded-xl border border-gray-300 bg-white text-[14px] font-bold text-gray-700">지우기</button></div>
                     <div class="relative rounded-2xl border-2 border-dashed border-indigo-300 bg-white" style="height: 190px"><canvas id="gdPad" class="absolute inset-0 w-full h-full rounded-2xl" style="touch-action: none" aria-label="서명 칸"></canvas><div class="pointer-events-none absolute left-4 right-4 bottom-8 border-t border-indigo-200"></div><span id="gdPadHint" class="pointer-events-none absolute left-4 bottom-2 text-[13px] text-gray-500">손가락으로 이름을 써 주세요</span></div></section>`}`;
@@ -28353,11 +28353,28 @@ familyStr + `\n` +
         const GF_CARS = [['SKT', 'SK', ['SK1', 'SK2'], '1쪽 신규 · 번호이동 / 2쪽 기기변경'], ['KT', 'KT', ['KT1', 'KT2'], '1쪽 서비스 신청서 / 2쪽 무선 신청서'], ['LG U+', 'LG U+', ['LG1', 'LG2'], '1쪽 가입신청서 (1) / 2쪽 가입신청서 (2) · 약관 · 서명']];
         const GF_PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
         function gfOn() { return appSettings.formsOff !== true; }
-        function gfMeta() { return (appSettings && appSettings.forms) || {}; }
+        // V598 유선(인터넷 · TV) 서류 · 알뜰폰 브랜드 서류: 올리고 [자리 정하기]로 고객 이름 · 번호 · 날짜 · 이름 필기 · 서명 자리를 찍어 두면 그 자리에 채움
+        const GF_WIRED = [['W:SK', 'SK브로드밴드 인터넷 · TV', ['WSK1', 'WSK2']], ['W:KT', 'KT 인터넷 · TV', ['WKT1', 'WKT2']], ['W:LG', 'LG U+ 인터넷 · TV', ['WLG1', 'WLG2']]];
+        const GF_MV_DEF = [{ id: 'sv', name: '세븐모바일', net: 'SK', match: ['세븐모바일', '7모바일', '텔링크'] }, { id: 'km', name: 'KT M모바일', net: 'KT', match: ['M모바일', 'KTM', '케이티엠'] }, { id: 'hl', name: '헬로모바일', net: 'LG', match: ['헬로모바일'] }, { id: 'um', name: 'U+유모바일', net: 'LG', match: ['유모바일'] }];
+        const GF_SPOTS = [['nm', '고객 이름 (글자)'], ['ph', '휴대폰 번호'], ['dt', '날짜'], ['n', '이름 필기'], ['s', '서명']];
+        function gfMvList() { const add = Array.isArray(appSettings && appSettings.formsMv) ? appSettings.formsMv.filter(x => x && x.id && x.name) : []; return [...GF_MV_DEF, ...add.map(x => ({ id: String(x.id), name: String(x.name).slice(0, 20), net: x.net || '', custom: true }))]; }
+        function gfMvOf(name) {
+            const norm = (v) => String(v || '').replace(/\s/g, '').toLowerCase(), b = norm(name); if (!b) return null;
+            return gfMvList().find(x => (x.match || [x.name]).some(t => { const tn = norm(t); return tn && (b.includes(tn) || tn.includes(b)); })) || null;
+        }
+        function gfExtraGroups() { return [...GF_WIRED.map(([car, lab, slots]) => [car, lab, slots, '1쪽 · 2쪽 (있는 만큼)', 'wired']), ...gfMvList().map(x => ['M:' + x.id, `알뜰폰 ${x.name}${x.net ? ` (${x.net}망)` : ''}`, ['M' + x.id + '1', 'M' + x.id + '2'], '1쪽 · 2쪽 (있는 만큼)', 'mv', x])]; }
+        function gfAllGroups() { return [...GF_CARS, ...gfExtraGroups()]; }
+        function gfGeneric(k) { return /^[WM]/.test(String(k || '')); }
+        function gfSlotsSync() { gfExtraGroups().forEach(([, lab, slots]) => slots.forEach((k, i) => { GF_SLOTS[k] = `${lab} (${i + 1})`; })); }
+        function gfMeta() { try { gfSlotsSync(); } catch (e) { /* 무시 */ } return (appSettings && appSettings.forms) || {}; }
         function gfPagesFor(g) {   // 이 안내서에 같이 나올 서류 (설정에서 올린 것만)
-            if (!g || g.kind === 'wired' || !gfOn()) return [];
+            if (!g || !gfOn()) return [];
             const m = gfMeta();
-            const L = Array.isArray(g.forms) && g.st && g.st !== 'draft' ? g.forms : (g.carrier === 'SKT' ? [g.actType === '기기변경' ? 'SK2' : 'SK1'] : (g.carrier === 'KT' ? ['KT1', 'KT2'] : (g.carrier === 'LG U+' ? ['LG1', 'LG2'] : [])));
+            let L;
+            if (Array.isArray(g.forms) && g.st && g.st !== 'draft') L = g.forms;
+            else if (g.kind === 'wired') { const ck = (g.w && g.w.ck) || GDW_CK[g.carrier]; L = ck ? ['W' + ck + '1', 'W' + ck + '2'] : []; }   // V598 유선 서류
+            else if (g.carrier === '알뜰폰') { const b = gfMvOf(g.mvnoName); L = b ? ['M' + b.id + '1', 'M' + b.id + '2'] : []; }   // V598 알뜰폰 브랜드 서류
+            else L = g.carrier === 'SKT' ? [g.actType === '기기변경' ? 'SK2' : 'SK1'] : (g.carrier === 'KT' ? ['KT1', 'KT2'] : (g.carrier === 'LG U+' ? ['LG1', 'LG2'] : []));
             return L.filter(k => GF_SLOTS[k] && m[k] && m[k].at);
         }
         const gfTplCache = new Map(), gfSignDocs = new Map(), gfImgCache = new Map();
@@ -28522,13 +28539,23 @@ familyStr + `\n` +
             P.t(d.dealer, 178, 1582, { w: 180, s: 17 }); P.t(d.store, 428, 1582, { w: 180, s: 17 }); P.t(d.tel, 678, 1582, { w: 200, s: 17 }); P.t(d.staff, 948, 1582, { w: 110, s: 17 });
         };
         async function gfCanvas(g, k, S) {   // S: { nImg, sImg, hnImg, hsImg } (그림 주소)
-            const tpl = await gfTpl(k); if (!tpl || !GF_DRAW[k]) return null;
+            const tpl = await gfTpl(k); if (!tpl || (!GF_DRAW[k] && !gfGeneric(k))) return null;
             try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) { /* 무시 */ }
             const [n, s, hn, hs] = await Promise.all([S.nImg, S.sImg, S.hnImg, S.hsImg].map(v => gdLoadImg(v || '')));
             const cv = document.createElement('canvas'); cv.width = tpl.width; cv.height = tpl.height;
             const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(tpl, 0, 0);
-            GF_DRAW[k](gfPainter(x, tpl.width / 1240), gfData(g), { n, s, hn: hn || n, hs: hs || s });
+            if (GF_DRAW[k]) GF_DRAW[k](gfPainter(x, tpl.width / 1240), gfData(g), { n, s, hn: hn || n, hs: hs || s });
+            else gfDrawSpots(gfPainter(x, tpl.width / 1240), g, (gfMeta()[k] || {}).spots || {}, n, s);   // V598 찍어 둔 자리에
             return cv;
+        }
+        function gfDrawSpots(P, g, sp, n, s) {
+            const at = (v) => Array.isArray(v) && v.length === 2 && isFinite(v[0]) && isFinite(v[1]);
+            const dd = String(g.date || getTodayStr()).split('-');
+            if (at(sp.nm)) P.t(g.name || '', sp.nm[0], sp.nm[1], { a: 'c', w: 260, s: 24 });
+            if (at(sp.ph)) P.t(g.phone ? formatPhone(phoneDigits(g.phone)) : '', sp.ph[0], sp.ph[1], { a: 'c', w: 280, s: 23 });
+            if (at(sp.dt)) P.t(`${dd[0]}. ${Number(dd[1]) || ''}. ${Number(dd[2]) || ''}.`, sp.dt[0], sp.dt[1], { a: 'c', w: 220, s: 22 });
+            if (at(sp.n) && n) P.i(n, sp.n[0] - 120, sp.n[1], sp.n[0] + 120, 46);
+            if (at(sp.s) && s) P.i(s, sp.s[0] - 75, sp.s[1], sp.s[0] + 75, 50);
         }
         async function gfImages(g) {   // 서명한 안내서의 가입서류 [{ k, url }]
             const P = gfPagesFor(g); if (!P.length || !g.st || g.st === 'draft') return [];
@@ -28655,25 +28682,78 @@ familyStr + `\n` +
             const k = 1240 / im.width, cv = document.createElement('canvas'); cv.width = 1240; cv.height = Math.round(im.height * k);
             const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(im, 0, 0, cv.width, cv.height); return cv;
         }
+        async function gfSpotOpen(k) {   // V598 서류 그림에서 자리 찍기 (1240 폭 기준 좌표)
+            if (!isSuperAdmin) return;
+            const tpl = await gfTpl(k); if (!tpl) { customAlert('서류 그림을 못 불러왔어요.'); return; }
+            const sp = { ...((gfMeta()[k] || {}).spots || {}) }, H = tpl.height * 1240 / tpl.width;
+            let cur = GF_SPOTS.find(([id]) => !sp[id]) ? GF_SPOTS.find(([id]) => !sp[id])[0] : 'nm';
+            const old = document.getElementById('gfSpotSheet'); if (old) old.remove();
+            const el = document.createElement('div'); el.id = 'gfSpotSheet'; el.className = 'fixed inset-0 z-[9999] flex flex-col bg-gray-900/95';
+            el.innerHTML = `<div class="bg-white px-3 pt-3 pb-2 space-y-2 flex-shrink-0" style="padding-top: max(12px, env(safe-area-inset-top))"><div class="flex items-center justify-between gap-2"><h3 class="text-[16px] font-extrabold text-gray-900">${escapeHtml(GF_SLOTS[k] || '')} · 자리 정하기</h3><button type="button" data-sp-x class="h-10 px-3 rounded-xl border border-gray-300 bg-white text-[14px] font-bold text-gray-700">닫기</button></div>
+                <p class="text-[12.5px] font-medium text-gray-600 leading-relaxed">아래에서 고른 것을 서류 그림의 칸 가운데에 눌러 주세요. 잘못 찍었으면 다시 누르면 옮겨져요. 필요 없는 것은 비워 둬도 돼요.</p>
+                <div id="gfSpChips" class="flex flex-wrap gap-1.5"></div>
+                <div class="grid grid-cols-2 gap-2"><button type="button" data-sp-clr class="h-10 rounded-xl border border-gray-300 bg-white text-[13px] font-bold text-gray-700">고른 것 빼기</button><button type="button" data-sp-save class="h-10 rounded-xl bg-gray-900 text-white text-[14px] font-bold">자리 저장</button></div></div>
+                <div class="flex-1 overflow-auto p-2"><div id="gfSpWrap" class="relative mx-auto bg-white" style="max-width: 900px"><img src="${tpl.src}" alt="서류" class="block w-full select-none" draggable="false"></div></div>`;
+            document.body.appendChild(el);
+            const wrap = el.querySelector('#gfSpWrap');
+            const draw = () => {
+                el.querySelector('#gfSpChips').innerHTML = GF_SPOTS.map(([id, lab]) => `<button type="button" data-sp-pick="${id}" class="h-9 px-3 rounded-full border text-[13px] font-bold ${id === cur ? 'bg-indigo-600 text-white border-indigo-600' : (sp[id] ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-white text-gray-700 border-gray-300')}">${lab}${sp[id] ? ' (찍음)' : ''}</button>`).join('');
+                wrap.querySelectorAll('[data-sp-mark]').forEach(m => m.remove());
+                GF_SPOTS.forEach(([id, lab]) => { const v = sp[id]; if (!v) return; wrap.insertAdjacentHTML('beforeend', `<span data-sp-mark="${id}" class="absolute pointer-events-none rounded-lg border-2 ${id === cur ? 'border-indigo-600 bg-indigo-50/60' : 'border-emerald-600 bg-emerald-50/60'} text-[11.5px] font-bold text-gray-900 px-1.5 py-0.5" style="left: ${(v[0] / 1240 * 100).toFixed(2)}%; top: ${(v[1] / H * 100).toFixed(2)}%; transform: translate(-50%, -50%); white-space: nowrap">${lab}</span>`); });
+            };
+            draw();
+            el.addEventListener('click', async (e) => {
+                if (e.target.closest('[data-sp-x]')) { el.remove(); return; }
+                const pk = e.target.closest('[data-sp-pick]'); if (pk) { cur = pk.dataset.spPick; draw(); return; }
+                if (e.target.closest('[data-sp-clr]')) { delete sp[cur]; draw(); return; }
+                if (e.target.closest('[data-sp-save]')) {
+                    try { const forms = { ...gfMeta() }; forms[k] = { ...(forms[k] || {}), spots: sp }; await saveDoc(doc(db, 'smart_global', 'settings'), { forms }, { merge: true }); appSettings = { ...appSettings, forms }; gfImgCache.clear(); el.remove(); gfSetRender(); stockToast(`자리 ${Object.keys(sp).length}곳을 저장했어요`); } catch (err) { customAlert(koreanError(err, '저장')); }
+                    return;
+                }
+                const img = e.target.closest('#gfSpWrap img'); if (!img) return;
+                const r = img.getBoundingClientRect(), X = Math.round((e.clientX - r.left) / r.width * 1240), Y = Math.round((e.clientY - r.top) / r.width * 1240);
+                sp[cur] = [X, Y]; const nx = GF_SPOTS.find(([id]) => !sp[id]); if (nx) cur = nx[0]; draw();
+            });
+        }
         function gfSetRender() {
             const box = document.getElementById('gfSetList'); if (!box) return;
             const m = gfMeta(), on = document.getElementById('gfOnChk'); if (on) on.checked = gfOn();
-            box.innerHTML = GF_CARS.map(([car, lab, slots, note]) => `<div class="rounded-xl border border-gray-200 px-3 py-2.5 space-y-1.5"><div class="flex items-center justify-between gap-2"><span class="text-[15px] font-extrabold text-gray-900">${lab}</span><button type="button" data-gf-up="${escapeHtml(car)}" class="h-10 px-3 rounded-xl bg-indigo-600 text-white text-[13px] font-bold">📤 PDF · 사진 올리기</button></div>
+            const row = ([car, lab, slots, note, kind, mv]) => `<div class="rounded-xl border border-gray-200 px-3 py-2.5 space-y-1.5"><div class="flex items-center justify-between gap-2"><span class="text-[15px] font-extrabold text-gray-900">${lab}</span><button type="button" data-gf-up="${escapeHtml(car)}" class="h-10 px-3 rounded-xl bg-indigo-600 text-white text-[13px] font-bold">📤 PDF · 사진 올리기</button></div>
                 <p class="text-[12px] text-gray-500">${note}</p>
-                ${slots.map(k => `<div class="flex items-center justify-between gap-2 text-[13px]"><span class="${m[k] && m[k].at ? 'text-emerald-800 font-bold' : 'text-gray-500'}">${m[k] && m[k].at ? '✅' : '⬜'} ${escapeHtml(GF_SLOTS[k])}${m[k] && m[k].at ? ` <span class="font-normal text-gray-500">· ${gdMD(isoDay(m[k].at))} ${escapeHtml(m[k].by || '')}</span>` : ' <span class="font-normal">· 없음</span>'}</span>${m[k] && m[k].at ? `<span class="flex gap-1"><button type="button" data-gf-see="${k}" class="h-9 px-2.5 rounded-lg border border-gray-300 bg-white font-bold text-gray-700">보기</button><button type="button" data-gf-del="${k}" class="h-9 px-2.5 rounded-lg border border-red-200 bg-red-50 font-bold text-red-700">지우기</button></span>` : ''}</div>`).join('')}</div>`).join('');
+                ${slots.map(k => `<div class="flex flex-wrap items-center justify-between gap-2 text-[13px]"><span class="${m[k] && m[k].at ? 'text-emerald-800 font-bold' : 'text-gray-500'}">${m[k] && m[k].at ? '✅' : '⬜'} ${escapeHtml(GF_SLOTS[k])}${m[k] && m[k].at ? ` <span class="font-normal text-gray-500">· ${gdMD(isoDay(m[k].at))} ${escapeHtml(m[k].by || '')}</span>` : ' <span class="font-normal">· 없음</span>'}${m[k] && m[k].at && gfGeneric(k) ? (Object.keys(m[k].spots || {}).length ? ` <span class="font-normal text-emerald-700">· 자리 ${Object.keys(m[k].spots).length}곳</span>` : ' <span class="font-bold text-amber-700">· 자리를 정해 주세요</span>') : ''}</span>${m[k] && m[k].at ? `<span class="flex gap-1 flex-shrink-0 ml-auto">${gfGeneric(k) ? `<button type="button" data-gf-spot="${k}" class="h-9 px-2.5 rounded-lg border border-indigo-300 bg-indigo-50 font-bold text-indigo-800">자리 정하기</button>` : ''}<button type="button" data-gf-see="${k}" class="h-9 px-2.5 rounded-lg border border-gray-300 bg-white font-bold text-gray-700">보기</button><button type="button" data-gf-del="${k}" class="h-9 px-2.5 rounded-lg border border-red-200 bg-red-50 font-bold text-red-700">지우기</button></span>` : ''}</div>`).join('')}${mv && mv.custom ? `<button type="button" data-gf-mvdel="${escapeHtml(mv.id)}" class="h-9 px-3 rounded-lg border border-gray-300 bg-white text-[12.5px] font-bold text-gray-600">이 알뜰폰 브랜드 빼기</button>` : ''}</div>`;
+            const ex = gfExtraGroups(), hd = (t, sub) => `<p class="pt-2 text-[14px] font-extrabold text-gray-800">${t}<span class="block text-[12px] font-medium text-gray-500">${sub}</span></p>`;
+            box.innerHTML = hd('휴대폰 (SK · KT · LG U+)', '서류 칸마다 자동으로 채워져요') + GF_CARS.map(row).join('')
+                + hd('인터넷 · TV', '올린 뒤 [자리 정하기]로 고객 이름 · 번호 · 날짜 · 이름 필기 · 서명 자리를 찍어 주세요') + ex.filter(x => x[4] === 'wired').map(row).join('')
+                + hd('알뜰폰 유심', '안내서의 알뜰폰 브랜드 이름으로 서류를 골라요 · 올린 뒤 [자리 정하기]') + ex.filter(x => x[4] === 'mv').map(row).join('')
+                + `<div class="rounded-xl border border-dashed border-gray-300 px-3 py-2.5 space-y-2"><p class="text-[13px] font-bold text-gray-800">알뜰폰 브랜드 추가</p><div class="grid grid-cols-4 gap-2"><input id="gfMvName" type="text" maxlength="20" placeholder="예: 스카이라이프모바일" class="col-span-2 h-10 px-3 rounded-xl border border-gray-300 text-[14px]"><select id="gfMvNet" class="h-10 px-2 rounded-xl border border-gray-300 text-[14px]"><option value="">망</option><option value="SK">SK망</option><option value="KT">KT망</option><option value="LG">LG망</option></select><button type="button" data-gf-mvadd class="h-10 rounded-xl bg-gray-900 text-white text-[14px] font-bold">추가</button></div></div>`;
         }
         {
             const fileEl = document.getElementById('gfFile'), list = document.getElementById('gfSetList'), onEl = document.getElementById('gfOnChk');
             if (onEl) onEl.addEventListener('change', async () => { if (!isSuperAdmin) { onEl.checked = gfOn(); return; } try { await saveDoc(doc(db, 'smart_global', 'settings'), { formsOff: !onEl.checked }, { merge: true }); appSettings = { ...appSettings, formsOff: !onEl.checked }; stockToast(onEl.checked ? '📄 안내서 서명 때 가입서류도 같이 만들어요' : '📄 가입서류는 안 만들어요'); } catch (err) { onEl.checked = gfOn(); customAlert(koreanError(err, '저장')); } });
             if (list) list.addEventListener('click', async (e) => {
                 const up = e.target.closest('[data-gf-up]'); if (up && fileEl) { fileEl.dataset.car = up.dataset.gfUp; fileEl.value = ''; fileEl.click(); return; }
+                const sp = e.target.closest('[data-gf-spot]'); if (sp) { gfSpotOpen(sp.dataset.gfSpot); return; }   // V598
+                if (e.target.closest('[data-gf-mvadd]') && isSuperAdmin) {
+                    const nm = String((document.getElementById('gfMvName') || {}).value || '').trim().slice(0, 20), net = String((document.getElementById('gfMvNet') || {}).value || '');
+                    if (!nm) { customAlert('알뜰폰 브랜드 이름을 써 주세요.'); return; }
+                    if (gfMvList().some(x => x.name.replace(/\s/g, '') === nm.replace(/\s/g, ''))) { customAlert('이미 있는 브랜드예요.'); return; }
+                    const formsMv = [...(Array.isArray(appSettings.formsMv) ? appSettings.formsMv : []), { id: 'c' + Date.now().toString(36), name: nm, net }];
+                    try { await saveDoc(doc(db, 'smart_global', 'settings'), { formsMv }, { merge: true }); appSettings = { ...appSettings, formsMv }; gfSetRender(); stockToast(`${nm} 칸을 만들었어요 · 서류를 올려 주세요`); } catch (err) { customAlert(koreanError(err, '저장')); }
+                    return;
+                }
+                const mvd = e.target.closest('[data-gf-mvdel]');
+                if (mvd && isSuperAdmin) { const id = mvd.dataset.gfMvdel, it = gfMvList().find(x => x.id === id); if (!it || !it.custom) return;
+                    if (!(await customConfirm(`${it.name} 브랜드를 뺄까요?\n(올린 서류도 같이 지워져요)`))) return;
+                    try { const forms = { ...gfMeta() }; for (const k of ['M' + id + '1', 'M' + id + '2']) { if (forms[k] && forms[k].at) await deleteDoc(doc(db, 'smart_global', `form_${k}`)); delete forms[k]; gfTplCache.delete(k); }
+                        const formsMv = (appSettings.formsMv || []).filter(x => x && x.id !== id); await saveDoc(doc(db, 'smart_global', 'settings'), { formsMv, forms }, { merge: true }); appSettings = { ...appSettings, formsMv, forms }; gfSetRender(); stockToast('뺐어요'); } catch (err) { customAlert(koreanError(err, '삭제')); }
+                    return; }
                 const see = e.target.closest('[data-gf-see]'); if (see) { const im = await gfTpl(see.dataset.gfSee); if (im) gfShow([im.src], GF_SLOTS[see.dataset.gfSee]); else customAlert('서류 그림을 못 불러왔어요.'); return; }
                 const del = e.target.closest('[data-gf-del]');
                 if (del && isSuperAdmin) { const k = del.dataset.gfDel; if (!(await customConfirm(`${GF_SLOTS[k]} 서류를 지울까요?\n(지우면 이 서류는 안내서와 같이 안 나와요)`))) return;
                     try { await deleteDoc(doc(db, 'smart_global', `form_${k}`)); const forms = { ...gfMeta(), [k]: { at: '', by: getStaffName() || '' } }; await saveDoc(doc(db, 'smart_global', 'settings'), { forms }, { merge: true }); appSettings = { ...appSettings, forms }; gfTplCache.delete(k); gfSetRender(); stockToast('🗑 지웠어요'); } catch (err) { customAlert(koreanError(err, '삭제')); } }
             });
             if (fileEl) fileEl.addEventListener('change', async () => {
-                const files = [...(fileEl.files || [])], ent = GF_CARS.find(c => c[0] === fileEl.dataset.car); if (!files.length || !ent || !isSuperAdmin) return;
+                const files = [...(fileEl.files || [])], ent = gfAllGroups().find(c => c[0] === fileEl.dataset.car); if (!files.length || !ent || !isSuperAdmin) return;
                 const slots = ent[2];
                 try {
                     showUploadToast(`📄 ${ent[1]} 서류를 올리는 중…`);
@@ -28685,12 +28765,13 @@ familyStr + `\n` +
                     for (let i = 0; i < Math.min(cvs.length, slots.length); i++) {
                         const k = slots[i], img = gdJpegOf(cvs[i], 640 * 1024);
                         await setDoc(doc(db, 'smart_global', `form_${k}`), { img, at: now, by: me, w: cvs[i].width, h: cvs[i].height });
-                        forms[k] = { at: now, by: me }; gfTplCache.delete(k);
+                        forms[k] = { at: now, by: me, ...(gfGeneric(k) && forms[k] && forms[k].spots ? { spots: forms[k].spots } : {}) }; gfTplCache.delete(k);
                     }
                     await saveDoc(doc(db, 'smart_global', 'settings'), { forms }, { merge: true });
                     appSettings = { ...appSettings, forms };
                     hideUploadToast(); gfSetRender();
                     stockToast(`📄 ${ent[1]} 서류 ${Math.min(cvs.length, slots.length)}쪽을 올렸어요${cvs.length < slots.length ? ` (${slots.length}쪽 중 ${cvs.length}쪽만 있어요)` : ''}`);
+                    if (gfGeneric(slots[0]) && !(forms[slots[0]] || {}).spots) setTimeout(() => gfSpotOpen(slots[0]), 400);   // V598 바로 자리 정하기
                 } catch (err) { try { hideUploadToast(); } catch (e2) { /* 무시 */ } console.warn('서류 올리기 실패', err); customAlert(`서류를 못 올렸어요.\n${err && err.message ? err.message : ''}`); }
             });
         }
@@ -29052,6 +29133,13 @@ familyStr + `\n` +
                 gdList = snap.docs.map(d => ({ ...d.data(), id: d.id })); gdListReady = true; gdRenderList();
             }, (err) => { console.warn('안내서 목록', err); gdListReady = true; gdRenderList(); });
         }
+        const GD_LIST_DAYS = 60;   // V598 안내서 목록은 안내서 날짜부터 60일 (gdListen의 cut과 같음)
+        function gdOutDay(g) { return g && g.date ? addDaysStr(String(g.date).slice(0, 10), GD_LIST_DAYS) : ''; }
+        function gdOutTag(g) {   // V598 목록에서 빠지는 날 (임시 저장은 그날 완전히 안 보임 · 서명한 것은 고객카드에 남음)
+            const d = gdOutDay(g); if (!d) return '';
+            const left = Math.round((Date.parse(d) - Date.parse(getTodayStr())) / 864e5), near = left <= 7;
+            return `<span class="text-[11px] font-bold ${near ? 'text-red-700 bg-red-50' : 'text-gray-600 bg-gray-50'} rounded px-1.5 py-0.5">${gdMD(d)} 목록에서 빠짐${near ? ` · ${Math.max(0, left)}일 남음` : ''}</span>`;
+        }
         function gdPendCount() {
             const me = getStaffName() || '';
             let n = 0; custView().forEach(c => { gdPendingFor(c).forEach(e => { if (isSuperAdmin || !e.by || e.by === me) n++; }); });
@@ -29116,7 +29204,7 @@ familyStr + `\n` +
             gdShown = rows.slice(0, 150);
             if (gdSel) [...gdSel].forEach(id => { if (!gdList.some(x => x.id === id)) gdSel.delete(id); });
             const selBar = gdSel ? `<div class="sticky top-0 z-10 rounded-2xl border border-red-200 bg-red-50 px-3 py-2 flex items-center gap-2"><span class="flex-1 min-w-0 text-[14px] font-bold text-red-900">${gdSel.size ? `${gdSel.size}개 골랐어요` : '지울 안내서를 눌러서 골라요'}</span><button type="button" data-gd-selall class="h-9 px-2.5 rounded-lg border border-red-200 bg-white text-[12px] font-bold text-red-800">전체</button><button type="button" data-gd-seldel ${gdSel.size ? '' : 'disabled'} class="h-9 px-3 rounded-lg bg-red-600 text-white text-[13px] font-bold disabled:opacity-40">🗑 삭제</button><button type="button" data-gd-selx class="w-9 h-9 rounded-lg text-red-800 text-[15px] font-bold" aria-label="고르기 끝">✕</button></div>` : '';
-            box.innerHTML = selBar + (rows.length ? rows.slice(0, 150).map(g => {
+            box.innerHTML = selBar + (rows.length ? `<p class="px-1 text-[12px] font-medium text-gray-500 leading-relaxed">안내서는 날짜부터 ${GD_LIST_DAYS}일 동안 이 목록에 보여요. 서명한 안내서는 그 뒤에도 고객카드의 안내서에서 볼 수 있어요.</p>` : '') + (rows.length ? rows.slice(0, 150).map(g => {
                 const c = g.calc || gdCalc(g), badge = g.st === 'draft' ? '<span class="text-[11px] font-bold text-gray-700 bg-gray-100 rounded px-1.5 py-0.5">💾 임시 저장</span>'
                     : `${g.sent ? '<span class="text-[11px] font-bold text-indigo-800 bg-indigo-50 rounded px-1.5 py-0.5">📩 보냄</span>' : '<span class="text-[11px] font-bold text-gray-700 bg-gray-100 rounded px-1.5 py-0.5">✍ 서명</span>'}${gdRecMem.has(g.id) && !g.rec ? ' <span class="text-[11px] font-bold text-amber-900 bg-amber-100 rounded px-1.5 py-0.5">🎙 녹음 못 올림</span>' : ''}${g.act && !g.docAt && g.st === 'signed' && driveMode() !== 'off' ? ' <span class="text-[11px] font-bold text-teal-900 bg-teal-50 rounded px-1.5 py-0.5">📎 서류 미첨부</span>' : ''} ${g.act ? '<span class="text-[11px] font-bold text-emerald-800 bg-emerald-50 rounded px-1.5 py-0.5">✅ 개통등록</span>' : (gdIsPending(g) ? '<span class="text-[11px] font-bold text-amber-900 bg-amber-100 rounded px-1.5 py-0.5">⏳ 개통등록 전</span>' : '')}`;
                 const canDel = gdCanDel(g), picked = !!(gdSel && gdSel.has(g.id));   // 🗑 V232
@@ -29124,7 +29212,7 @@ familyStr + `\n` +
                     <span class="flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center ${g.kind === 'usim' ? 'bg-emerald-50 text-emerald-700' : 'bg-indigo-50 text-indigo-700'}"><i class="fa-solid ${g.kind === 'usim' ? 'fa-sim-card' : 'fa-mobile-screen-button'}" aria-hidden="true"></i></span>
                     <span class="flex-1 min-w-0"><span class="block text-[15px] font-bold text-gray-900 truncate">${escapeHtml(g.name || '이름 없음')} <span class="font-medium text-gray-500 text-[13px]">${escapeHtml(phoneDigits(g.phone).slice(-4))}</span></span>
                     <span class="block text-[13px] text-gray-700 truncate">${escapeHtml(g.title || gdTitle(g))}</span>
-                    <span class="flex flex-wrap items-center gap-1 mt-0.5 text-[12px] text-gray-500">${gdMD(g.date)} · ${escapeHtml((g.signed && g.signed.by) || g.createdBy || '')} ${badge}</span></span>
+                    <span class="flex flex-wrap items-center gap-1 mt-0.5 text-[12px] text-gray-500">${gdMD(g.date)} · ${escapeHtml((g.signed && g.signed.by) || g.createdBy || '')} ${badge}${gdOutTag(g)}</span></span>
                     <span class="flex-shrink-0 text-right"><span class="block text-[11px] text-gray-500">매달</span><b class="text-[14px] text-gray-900">${arWon(c.total)}원</b></span></button>${gdSel ? '' : `<div class="flex-shrink-0 w-12 flex flex-col gap-1.5"><button type="button" data-gd-dup="${escapeHtml(g.id)}" class="flex-1 min-h-[44px] rounded-2xl border border-indigo-200 bg-indigo-50 text-indigo-800 text-[11px] font-bold leading-tight flex flex-col items-center justify-center gap-0.5" aria-label="다른 고객으로 복사"><i class="fa-regular fa-copy text-[15px]" aria-hidden="true"></i>복사</button>${canDel ? `<button type="button" data-gd-rm="${escapeHtml(g.id)}" class="h-11 rounded-2xl border border-red-200 bg-red-50 text-red-700 text-[11px] font-bold leading-tight flex flex-col items-center justify-center gap-0.5" aria-label="${escapeHtml(g.name || '안내서')} 안내서 삭제"><i class="fa-regular fa-trash-can text-[14px]" aria-hidden="true"></i>삭제</button>` : ''}</div>`}</div>`;
             }).join('') : `<div class="rounded-2xl border border-dashed border-gray-300 bg-white px-4 py-8 text-center"><p class="text-3xl mb-2">📝</p><p class="text-[15px] font-bold text-gray-900">${q || gdFilter ? '맞는 안내서가 없어요' : '아직 안내서가 없어요'}</p><p class="text-[13px] text-gray-600 mt-1 leading-relaxed">위 <b>단말 구매</b> · <b>유심단독</b>을 눌러서<br>고객 앞에서 쓰고 서명을 받아요.</p></div>`);
             document.getElementById('gdAdminRow').innerHTML = isSuperAdmin ? '<button type="button" data-gd-admin class="w-full h-11 rounded-xl border border-gray-300 bg-white text-[13px] font-bold text-gray-700">👑 안내서 기본값 (매장 이름 · 전화 · 유의사항 · 📌 조건별)</button>' : '';
@@ -33274,7 +33362,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V597';
+        const APP_VER = 'V598';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -33282,6 +33370,11 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V598', d: '2027-01-02', items: [
+                ['설정 → 통신사 가입서류: 인터넷 · TV 서류(SK브로드밴드 · KT · LG U+)와 알뜰폰 서류(세븐모바일 · KT M모바일 · 헬로모바일 · U+유모바일)도 올릴 수 있어요'],
+                ['안내서 목록: 줄마다 목록에서 빠지는 날을 표시 (날짜부터 60일 · 7일 남으면 빨간색) · 서명한 안내서는 그 뒤에도 고객카드에서 볼 수 있어요'],
+                ['알뜰폰 브랜드는 [알뜰폰 브랜드 추가]로 더 넣을 수 있어요 · 올린 서류는 [자리 정하기]로 고객 이름 · 번호 · 날짜 · 이름 필기 · 서명 자리를 찍어 두면 안내서 서명 때 그 자리에 채워져요']
+            ] },
             { v: 'V597', d: '2027-01-02', items: [
                 ['안내서: [먼저 서명 받기] 버튼 · 안내서를 만들기 전에 고객 이름 · 서명을 먼저 받아 둘 수 있어요 (이 폰에 오늘만 보관)'],
                 ['같은 번호로 안내서를 만들면 서명 칸에 자동으로 들어가요 · 고객은 완성된 안내서를 보고 \'확인했습니다\' 체크만 하면 돼요 · 한 번 쓰면 지워져요']
