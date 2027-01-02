@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V596">
+    <link rel="stylesheet" href="crm.css?v=V597">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -720,6 +720,7 @@
                 <button type="button" data-gd-new="usim" class="min-h-[84px] rounded-2xl border border-emerald-200 bg-emerald-50 flex flex-col items-center justify-center gap-0.5 text-center px-2"><i class="fa-solid fa-sim-card text-2xl text-emerald-600" aria-hidden="true"></i><b class="text-[15px] text-emerald-900">유심단독 안내서</b><span class="text-[12px] text-emerald-700">유심만 개통</span></button>
                 <button type="button" data-gd-new="wired" class="min-h-[84px] rounded-2xl border border-sky-200 bg-sky-50 flex flex-col items-center justify-center gap-0.5 text-center px-2"><i class="fa-solid fa-tv text-2xl text-sky-600" aria-hidden="true"></i><b class="text-[15px] text-sky-900">인터넷·TV 안내서</b><span class="text-[12px] text-sky-700">홈상품 가입</span></button>
             </div>
+            <div id="gdPreBox"></div>
             <button type="button" data-cmp-open class="w-full min-h-[56px] rounded-2xl border border-amber-200 bg-amber-50 flex items-center justify-center gap-2 px-3"><i class="fa-solid fa-scale-balanced text-xl text-amber-600" aria-hidden="true"></i><b class="text-[15px] text-amber-900">상담 견적서</b><span class="text-[12px] text-amber-800">기종별 · 선택약정/공시 견적</span></button>
             <div id="gdPendBox"></div>
             <div id="gdChips" class="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1"></div>
@@ -27418,7 +27419,10 @@ familyStr + `\n` +
         }
         function gdNew(kind, c) {
             if (!db) return;
+            const pre = !c && kind !== 'wired' ? gdPreGet() : null;   // V597 먼저 받은 서명 고객으로 시작
+            if (pre) c = customerDB.find(x => x.id === pre.phone || phoneDigits(x.phone) === pre.phone) || null;
             gd = gdBlank(kind, c); gdDirty = false;
+            if (pre && !gd.phone) { gd.name = pre.name; gd.phone = formatPhone(pre.phone); }
             gdOpen('edit');
         }
         async function gdGet(id) {
@@ -28178,10 +28182,81 @@ familyStr + `\n` +
             requestAnimationFrame(gdPadInit);
             gdCanvas(g, '').then(cv => { const img = document.getElementById('gdPrevImg'); if (!img || gdStage !== 'sign') return; img.src = cv.toDataURL('image/jpeg', 0.88); img.classList.remove('hidden'); const w = document.getElementById('gdPrevWait'); if (w) w.remove(); }).catch(err => console.warn(err));
         }
+        // V597 먼저 서명 받기: 안내서 만들기 전에 이름 필기 · 서명을 받아 두고 (이 폰 · 오늘만), 같은 번호 안내서의 서명 칸에 자동으로 넣음. 고객은 완성된 안내서를 보고 확인 체크만
+        const GD_PRE_KEY = 'kcrmPreSign';
+        function gdPreGet() {
+            const v = gdLS(GD_PRE_KEY, null);
+            if (!v || !v.phone || !v.s || !Array.isArray(v.s.st) || !v.s.st.length) return null;
+            if (v.day !== getTodayStr()) { gdPreClear(); return null; }
+            return v;
+        }
+        function gdPreClear() { try { localStorage.removeItem(GD_PRE_KEY); } catch (e) { /* 무시 */ } gdPreRender(); }
+        function gdPreRender() {
+            const box = document.getElementById('gdPreBox'); if (!box) return;
+            const v = gdLS(GD_PRE_KEY, null), ok = v && v.day === getTodayStr() && v.s && Array.isArray(v.s.st) && v.s.st.length;
+            if (!ok) { box.innerHTML = `<button type="button" data-gd-pre-new class="w-full min-h-[52px] rounded-2xl border border-indigo-200 bg-white flex items-center justify-center gap-2 px-3"><i class="fa-solid fa-signature text-lg text-indigo-600" aria-hidden="true"></i><b class="text-[15px] text-indigo-900">먼저 서명 받기</b><span class="text-[13px] font-medium text-indigo-700">안내서 만들기 전에 이름 · 서명부터</span></button>`; return; }
+            box.innerHTML = `<div class="rounded-2xl border border-indigo-300 bg-indigo-50 px-3 py-2.5 space-y-2"><p class="text-[14px] font-bold text-indigo-950">먼저 받은 서명: ${escapeHtml(v.name || '')} · ${escapeHtml(phoneDigits(v.phone).slice(-4))} <span class="text-[12px] font-medium text-indigo-700">(오늘 ${escapeHtml(v.hm || '')} · 이 폰에만 · 오늘 지나면 지워져요)</span></p>
+                <p class="text-[12.5px] font-medium text-indigo-900 leading-relaxed">이 고객 번호로 안내서를 만들면 서명 칸에 자동으로 들어가요. 고객은 완성된 안내서를 보고 확인 체크만 하면 돼요.</p>
+                <div class="grid grid-cols-2 gap-2"><button type="button" data-gd-pre-go="dev" class="h-11 rounded-xl bg-indigo-600 text-white text-[14px] font-bold">단말 구매 안내서 만들기</button><button type="button" data-gd-pre-go="usim" class="h-11 rounded-xl border border-emerald-300 bg-white text-[14px] font-bold text-emerald-800">유심단독 안내서 만들기</button></div>
+                <button type="button" data-gd-pre-del class="w-full h-10 rounded-xl border border-gray-300 bg-white text-[13px] font-bold text-gray-700">먼저 받은 서명 지우기</button></div>`;
+        }
+        function gdPreNorm(P) {   // 칸 크기에 상관없이 다시 그릴 수 있게 0~1로
+            const r = P.cv.getBoundingClientRect(), w = Math.max(1, r.width), h = Math.max(1, r.height);
+            return { w, h, st: P.strokes.map(st => st.map(([a, b]) => [Math.round(a / w * 1e4) / 1e4, Math.round(b / h * 1e4) / 1e4])) };
+        }
+        function gdPreDraw(P, D) {   // 먼저 받은 필기를 서명 칸에 다시 그림 (모양 그대로 · 칸에 맞게)
+            if (!P || !D || !Array.isArray(D.st) || !D.st.length) return false;
+            const r = P.cv.getBoundingClientRect(), W = Math.max(1, r.width), H = Math.max(1, r.height);
+            const k = Math.min(W / (D.w || W), H / (D.h || H)), ox = (W - (D.w || W) * k) / 2, oy = (H - (D.h || H) * k) / 2;
+            P.x.clearRect(0, 0, W + 2, H + 2); P.strokes = []; P.len = 0;
+            D.st.forEach(st => { const pts = st.map(([a, b]) => [ox + a * (D.w || W) * k, oy + b * (D.h || H) * k]); if (!pts.length) return; P.x.beginPath(); pts.forEach(([a, b], i) => { if (i) { P.x.lineTo(a, b); P.len += Math.hypot(a - pts[i - 1][0], b - pts[i - 1][1]); } else { P.x.moveTo(a, b); P.x.lineTo(a + 0.1, b + 0.1); } }); P.x.stroke(); P.strokes.push(pts); });
+            const hint = document.getElementById(P.cv.dataset.hint || 'gdPadHint'); if (hint) hint.classList.add('hidden');
+            return true;
+        }
+        function gdPreApply() {
+            const v = gdPreGet(); if (!v || !gd || phoneDigits(gd.phone) !== v.phone || gdStage !== 'sign') return;
+            let used = false;
+            if (gdPads.gfPadN) { used = gdPreDraw(gdPads.gfPadN, v.n) || used; used = gdPreDraw(gdPads.gdPad, v.s) || used; }
+            else used = gdPreDraw(gdPads.gdPad, v.s);
+            if (!used) return;
+            const a = document.getElementById('gdAgree'); if (a) a.checked = false;   // 확인 체크는 고객이 안내서를 보고 직접
+            const lab = a && a.closest('label');
+            if (lab && !document.getElementById('gdPreNote')) lab.insertAdjacentHTML('beforebegin', `<div id="gdPreNote" class="rounded-2xl border border-indigo-300 bg-indigo-50 px-4 py-3"><p class="text-[15px] font-extrabold text-indigo-950">먼저 받은 서명이 들어가 있어요</p><p class="text-[13px] font-medium text-indigo-900 leading-relaxed mt-0.5">고객에게 위 안내서를 보여 주고, 아래 '확인했습니다'에 직접 체크를 받은 뒤 [서명 완료]를 눌러 주세요. 서명을 다시 받으려면 서명 칸의 [지우기]를 누르면 돼요.</p></div>`);
+            gdSignSync();
+        }
+        function gdPreOpen() {
+            const old = document.getElementById('gdPreSheet'); if (old) old.remove();
+            const el = document.createElement('div'); el.id = 'gdPreSheet';
+            el.className = 'fixed inset-0 z-[9999] bg-black/50 flex items-end sm:items-center justify-center sm:p-4';
+            el.innerHTML = `<div class="w-full sm:max-w-2xl bg-white rounded-t-2xl sm:rounded-2xl max-h-[94vh] flex flex-col overflow-hidden">
+                <div class="px-4 pt-4 pb-3 border-b border-gray-200"><h3 class="text-[18px] font-extrabold text-gray-900">먼저 서명 받기</h3><p class="text-[13px] font-medium text-gray-600 leading-relaxed mt-0.5">여기서 받은 이름 · 서명은 이 폰에 오늘만 보관돼요. 같은 번호로 안내서를 만들면 서명 칸에 자동으로 들어가고, 고객은 완성된 안내서를 보고 확인 체크만 해요.</p></div>
+                <div class="flex-1 overflow-y-auto px-4 py-3 space-y-3">
+                    <div class="grid grid-cols-2 gap-2"><label class="block"><span class="block text-[13px] font-bold text-gray-700 mb-1">고객 이름</span><input id="gdPreName" type="text" maxlength="30" autocomplete="off" class="w-full h-11 px-3 rounded-xl border border-gray-300 text-[15px]"></label><label class="block"><span class="block text-[13px] font-bold text-gray-700 mb-1">휴대폰 번호</span><input id="gdPrePhone" type="tel" inputmode="numeric" maxlength="13" autocomplete="off" placeholder="010-0000-0000" class="w-full h-11 px-3 rounded-xl border border-gray-300 text-[15px]"></label></div>
+                    ${gfPadBox('gdPreN', '이름 (또박또박)', '손가락으로 이름을 또박또박 써 주세요', 150)}
+                    ${gfPadBox('gdPreS', '서명', '서명해 주세요', 170)}
+                </div>
+                <div class="grid grid-cols-2 gap-2 px-4 pt-3 pb-4 border-t border-gray-200" style="padding-bottom: max(16px, env(safe-area-inset-bottom))"><button type="button" data-gd-pre-x class="h-12 rounded-xl border border-gray-300 bg-white text-[15px] font-bold text-gray-800">닫기</button><button type="button" data-gd-pre-save disabled class="h-12 rounded-xl bg-gray-900 disabled:opacity-40 text-white text-[15px] font-bold">서명 저장</button></div></div>`;
+            document.body.appendChild(el);
+            const pads = {};
+            const sync = () => { const ok = String(el.querySelector('#gdPreName').value || '').trim() && /^01\d{8,9}$/.test(phoneDigits(el.querySelector('#gdPrePhone').value)) && pads.gdPreN && pads.gdPreN.len >= 15 && pads.gdPreS && pads.gdPreS.len >= 25; el.querySelector('[data-gd-pre-save]').disabled = !ok; };
+            requestAnimationFrame(() => { ['gdPreN', 'gdPreS'].forEach(id => { const cv = document.getElementById(id); if (cv) { pads[id] = gdPadOn(cv); cv.addEventListener('pointerup', () => setTimeout(sync, 0)); } }); });
+            el.addEventListener('input', (e) => { if (e.target.id === 'gdPrePhone') { const d = phoneDigits(e.target.value).slice(0, 11); e.target.value = d.length >= 10 ? formatPhone(d) : d; } sync(); });
+            el.addEventListener('click', (e) => {
+                if (e.target === el || e.target.closest('[data-gd-pre-x]')) { el.remove(); return; }
+                const cl = e.target.closest('[data-gd-clear]'); if (cl) { const P = pads[cl.dataset.gdClear]; if (P) { const r = P.cv.getBoundingClientRect(); P.x.clearRect(0, 0, r.width + 2, r.height + 2); P.strokes = []; P.len = 0; const h = document.getElementById(P.cv.dataset.hint); if (h) h.classList.remove('hidden'); sync(); } return; }
+                if (e.target.closest('[data-gd-pre-save]')) {
+                    const v = { name: String(el.querySelector('#gdPreName').value || '').trim().slice(0, 30), phone: phoneDigits(el.querySelector('#gdPrePhone').value), day: getTodayStr(), hm: nowHHMM(), by: getStaffName() || '', n: gdPreNorm(pads.gdPreN), s: gdPreNorm(pads.gdPreS) };
+                    try { localStorage.setItem(GD_PRE_KEY, JSON.stringify(v)); } catch (err) { customAlert('이 폰에 서명을 보관하지 못했어요.'); return; }
+                    el.remove(); gdPreRender(); stockToast(`${v.name} 고객 서명을 받아 뒀어요 · 안내서를 만들면 자동으로 들어가요`);
+                }
+            });
+            setTimeout(() => { const i = el.querySelector('#gdPreName'); if (i) i.focus(); }, 50);
+        }
         function gdPadInit() {   // 📄 V573 서명 칸이 여러 개 (이름 · 서명 · 예금주 이름 · 예금주 서명)
             gdPads = {};
             ['gdPad', 'gfPadN', 'gfPadHN', 'gfPadHS'].forEach(id => { const cv = document.getElementById(id); if (cv) gdPads[id] = gdPadOn(cv); });
             gdPad = gdPads.gdPad || null;
+            gdPreApply();
         }
         function gdPadOn(cv) {
             const ratio = Math.max(1, window.devicePixelRatio || 1), r = cv.getBoundingClientRect();
@@ -28259,6 +28334,7 @@ familyStr + `\n` +
                 gdRemember(g);
                 const line = `[${getTodayStr().replace(/-/g, '.')} ${nowHHMM()}] 📝 구매 안내서 서명 · ${gdTitle(g)} (담당: ${me || '-'})`;
                 txCustomerUpdate(g.custId, (cur) => ({ guides: gdIndexUpsert(cur.guides, g), ...Object.assign({}, ...moneyKeys.map(([pg, k]) => gdMoneyProm(pg, k))), contactHistory: appendLine(cur.contactHistory, [line, ...moneyKeys.map(([pg, k]) => `[${getTodayStr().replace(/-/g, '.')} ${nowHHMM()}] ${(PROMISE_DEFS.find(t => t.key === k) || { label: '' }).label} 약속 ${/2$/.test(k) ? '추가' : '등록'} · ${gdMoneyLine(pg, true)}`)].join('\n')), updatedAt: now, __audit: '구매 안내서' })).catch(err => console.error('안내서 고객 기록 실패', err));
+                { const pre = gdPreGet(); if (pre && pre.phone === phoneDigits(g.phone)) gdPreClear(); }   // V597 먼저 받은 서명은 한 번 쓰면 지움
                 gdDirty = false; gdStage = 'done'; gdRender();
                 setTimeout(async () => {   // 📜 V339 서명만 하고 개통등록을 빠뜨리면 실적 · 정산에 안 잡혀서 바로 물어봄 (안내서로 채워짐)
                     if (!gd || gd.id !== g.id || gdStage !== 'done' || g.act || !gdInner.querySelector('[data-gd-act]')) return;
@@ -29021,6 +29097,7 @@ familyStr + `\n` +
         function gdRenderList() {
             const view = document.getElementById('guideView');
             if (!view || view.classList.contains('hidden')) return;
+            gdPreRender();
             const today = getTodayStr(), me = getStaffName() || '';
             const all = gdList.filter(g => g.st !== 'draft' || isSuperAdmin || !g.createdBy || g.createdBy === me).sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
             const pend = all.filter(gdIsPending), drafts = all.filter(g => g.st === 'draft'), todays = all.filter(g => g.date === today), sents = all.filter(g => g.sent && g.st !== 'draft');   /* 📩 V517 보낸 안내서만 */
@@ -29102,6 +29179,9 @@ familyStr + `\n` +
         }
         document.getElementById('guideView').addEventListener('click', (e) => {
             const n = e.target.closest('[data-gd-new]'); if (n) { gdNew(n.dataset.gdNew, null); return; }
+            if (e.target.closest('[data-gd-pre-new]')) { gdPreOpen(); return; }   // V597
+            { const pg = e.target.closest('[data-gd-pre-go]'); if (pg) { gdNew(pg.dataset.gdPreGo, null); return; } }
+            if (e.target.closest('[data-gd-pre-del]')) { customConfirm('먼저 받은 서명을 지울까요?').then(ok => { if (ok) gdPreClear(); }); return; }
             const f = e.target.closest('[data-gd-f]'); if (f) { gdFilter = f.dataset.gdF; gdRenderList(); return; }
             if (e.target.closest('[data-cmp-open]')) { cmpOpen(null); return; }   // ⚖️ V209
             // 🗑 V232 지우기 · 여러 개 고르기
@@ -33194,7 +33274,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V596';
+        const APP_VER = 'V597';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -33202,6 +33282,10 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V597', d: '2027-01-02', items: [
+                ['안내서: [먼저 서명 받기] 버튼 · 안내서를 만들기 전에 고객 이름 · 서명을 먼저 받아 둘 수 있어요 (이 폰에 오늘만 보관)'],
+                ['같은 번호로 안내서를 만들면 서명 칸에 자동으로 들어가요 · 고객은 완성된 안내서를 보고 \'확인했습니다\' 체크만 하면 돼요 · 한 번 쓰면 지워져요']
+            ] },
             { v: 'V596', d: '2027-01-02', items: [
                 ['개통 등록 · 홈상품 등록: [복사+저장]을 누르면 \'저장 전 확인\' 창 — 통신사 · 개통종류 · 모델 · 요금제 · 할부 · 부가 · 보험 등 넣은 내용과 정산 금액(정산금액 · 실마진)을 한 번에 보고 [확인하고 저장]'],
                 ['꼭 필요한 칸이 비어 있으면 확인 창에 주황색으로 보여요 · [다시 수정]을 누르면 저장하지 않고 돌아가요'],
