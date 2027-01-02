@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V606">
+    <link rel="stylesheet" href="crm.css?v=V607">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -28292,7 +28292,7 @@ familyStr + `\n` +
         }
         function gdPadInit() {   // 📄 V573 서명 칸이 여러 개 (이름 · 서명 · 예금주 이름 · 예금주 서명)
             gdPads = {};
-            ['gdPad', 'gfPadN', 'gfPadHN', 'gfPadHS'].forEach(id => { const cv = document.getElementById(id); if (cv) gdPads[id] = gdPadOn(cv); });
+            ['gdPad', 'gfPadN', 'gfPadHN', 'gfPadHS', 'gfPadSL'].forEach(id => { const cv = document.getElementById(id); if (cv) gdPads[id] = gdPadOn(cv); });
             gdPad = gdPads.gdPad || null;
             gdPreApply();
         }
@@ -28367,7 +28367,8 @@ familyStr + `\n` +
                 if (g.carrier === '알뜰폰') { g.mvTxt = 1; g.mv0 = 1; }   // 📶 V384 가입 유지 문구로 서명
                 g.notes = gdNotesFor(g); g.notesV = 2; g.down = gdDownLines(g); g.pi = gdPiSnap(g);   // ⚠️ V267 하향 제한 문구도 그때 것 그대로
                 if (g.plan) g.plan.welV = 8;   // 🛠 V289 · V343 ver 5 이 줄이 주석 안에 들어가 있었음 (예전 임시저장 안내서는 서명 뒤 복지할인이 옛 계산으로 바뀔 수 있었음) · 🤝 지금 복지할인 계산으로 서명 (V240 생계 28,600원까지 · 선약 → 결합 → 복지)   // 📶 V236 그때 요금제 혜택도   // 그때의 유의사항 그대로 남김 (📌 V212 조건별까지)
-                await setDoc(doc(db, 'smart_guide_signs', g.id), { img, ...(F ? { nImg: F.nImg, sImg: F.sImg, ...(F.hnImg ? { hnImg: F.hnImg, hsImg: F.hsImg } : {}) } : {}), at: now, by: me, custId: g.custId });
+                await setDoc(doc(db, 'smart_guide_signs', g.id), { img, ...(F ? { nImg: F.nImg, sImg: F.sImg, ...(F.hnImg ? { hnImg: F.hnImg, hsImg: F.hsImg } : {}), ...(F.slImg ? { slImg: F.slImg } : {}) } : {}), at: now, by: me, custId: g.custId });
+                if (F && gdPads.gfPadSL && gdPads.gfPadSL.len >= 15 && F.slImg) { try { localStorage.setItem(gfSellerKey(), F.slImg); } catch (e) { /* 무시 */ } }   // V607 판매자 서명 기억
                 await setDoc(doc(db, 'smart_guides', g.id), stripUndefined(gdStorable(g)));
                 gdSignCache.set(g.id, img); if (F) gfSignDocs.set(g.id, { img, ...F });
                 gdRemember(g);
@@ -28427,7 +28428,7 @@ familyStr + `\n` +
         }
         async function gfSignsOf(id) {
             if (gfSignDocs.has(id)) return gfSignDocs.get(id);
-            try { const s = await getDocM(doc(db, 'smart_guide_signs', id)); const d = s.exists() ? (s.data() || {}) : {}; const o = { img: String(d.img || ''), nImg: String(d.nImg || ''), sImg: String(d.sImg || ''), hnImg: String(d.hnImg || ''), hsImg: String(d.hsImg || '') }; gfSignDocs.set(id, o); return o; } catch (e) { return {}; }
+            try { const s = await getDocM(doc(db, 'smart_guide_signs', id)); const d = s.exists() ? (s.data() || {}) : {}; const o = { img: String(d.img || ''), nImg: String(d.nImg || ''), sImg: String(d.sImg || ''), hnImg: String(d.hnImg || ''), hsImg: String(d.hsImg || ''), slImg: String(d.slImg || '') }; gfSignDocs.set(id, o); return o; } catch (e) { return {}; }
         }
         function gfDob(v) { const s = String(v || '').trim(); const m = s.match(/^(\d{4})[-./]?(\d{2})[-./]?(\d{2})$/); return m ? `${m[1]}.${m[2]}.${m[3]}` : s; }
         function gfCarOf(v) { const s = String(v || ''); if (/알뜰|mvno/i.test(s)) return '알뜰폰'; if (/sk/i.test(s)) return 'SKT'; if (/lg|u\+|유플/i.test(s)) return 'LG U+'; if (/kt/i.test(s)) return 'KT'; return ''; }
@@ -28450,7 +28451,7 @@ familyStr + `\n` +
             return {
                 name: g.name || '', phone: g.phone ? formatPhone(phoneDigits(g.phone)) : '', dob: gfDob(f.dob), addr: f.addr || '', email: f.email || '', bill: f.bill || '', pay: f.pay || '', bank: f.bank || '', acct: f.acct || '',
                 hOther: !!f.hOther, hName: f.hOther ? (f.hName || '') : (f.pay ? g.name || '' : ''), hRel: f.hOther ? (f.hRel || '') : (f.pay ? '본인' : ''), hDob: f.hOther ? gfDob(f.hDob) : (f.pay ? gfDob(f.dob) : ''),
-                usim: f.usim || '', usimModel: f.usimModel || '', limit: f.limit === '미가입' ? '미가입' : '가입', rnd: f.rnd === '동의' || f.rnd === '미동의' ? f.rnd : '', usimTxt: [f.usimModel, f.usim].map(v => String(v || '').trim()).filter(Boolean).join(' / '), adds: gdPr(g).filter(p => (p.kind === '부가' || p.kind === '보험') && String(p.name || '').trim()).map(p => String(p.name).trim()).join(', '), ins: gdPr(g).filter(p => p.kind === '보험').map(p => String(p.name || '')).join(' '), area: gfArea(String(f.area || '').trim() || f.addr), uBuy: f.uBuy || '', uModel: f.uModel || '', uAmt: (() => { const n = gdNum(f.uAmt); return n > 0 ? n.toLocaleString('ko-KR') : ''; })(), newNum: f.newNum || '', prev: f.prev || gfPrevOf(g, customerDB.find(x => x.id === g.custId) || gdFindCust(g.phone) || {}), prevName: f.prevName || '', type: g.actType || '신규', usimOnly: !dev,
+                usim: f.usim || '', usimModel: f.usimModel || '', ...gfExpOf(f.cexp), limit: f.limit === '미가입' ? '미가입' : '가입', rnd: f.rnd === '동의' || f.rnd === '미동의' ? f.rnd : '', usimTxt: [f.usimModel, f.usim].map(v => String(v || '').trim()).filter(Boolean).join(' / '), adds: gdPr(g).filter(p => (p.kind === '부가' || p.kind === '보험') && String(p.name || '').trim()).map(p => String(p.name).trim()).join(', '), ins: gdPr(g).filter(p => p.kind === '보험').map(p => String(p.name || '')).join(' '), area: gfArea(String(f.area || '').trim() || f.addr), uBuy: f.uBuy || '', uModel: f.uModel || '', uAmt: (() => { const n = gdNum(f.uAmt); return n > 0 ? n.toLocaleString('ko-KR') : ''; })(), newNum: f.newNum || '', prev: f.prev || gfPrevOf(g, customerDB.find(x => x.id === g.custId) || gdFindCust(g.phone) || {}), prevName: f.prevName || '', type: g.actType || '신규', usimOnly: !dev,
                 devName: dev ? String(dv.name || dv.code || '') : '', serial: dev ? String(dv.serial || '') : '', price: W(C.price), pub: W(C.pub), pubAlt: W(dev ? gdNum(dv.pub) : 0), sup: g.sup, pick: g.sup === '선약' ? '요금할인' : (g.sup === '공시' ? '단말기할인' : ''),
                 selAlt: W(Math.round(gdNum(p.fee) * 0.25) * term), plan: String(p.name || ''), fee: W(C.pfee), sel: W(C.sel), disc: W(C.pfee - C.planNet), planNet: W(C.planNet),
                 loan: W(C.loan), n: C.n && C.loan ? String(C.n) : '', month: W(C.month), instFee: W(C.fee), total: W(C.total), supTot: W(C.pub + sw), devDisc: W(Math.max(0, C.price - C.pub - sw - C.loan)), cash: dev && !(C.n && C.loan),
@@ -28513,11 +28514,11 @@ familyStr + `\n` +
                 P.t(Z(d.planNet), 400, 358, { a: 'r', w: 120, s: 19 }); P.t(Z(d.fee), 400, 391, { a: 'r', w: 120, s: 19 }); P.t(nz(d.discN), 400, 434, { a: 'r', w: 120, s: 19 });
                 P.t(Z(d.month), 793, 358, { a: 'r', w: 120, s: 19 }); P.t(Z(d.loan), 793, 385, { a: 'r', w: 120, s: 19 }); P.t(d.n || '0', 537, 413, { a: 'c', w: 40, s: 17 }); P.t(Z(d.month), 793, 413, { a: 'r', w: 120, s: 19 }); P.t(d.n || '0', 547, 441, { a: 'c', w: 40, s: 17 }); P.t(Z(d.instFee), 793, 441, { a: 'r', w: 120, s: 19 });
                 P.t(Z(d.total), 1130, 358, { a: 'r', w: 150, s: 20 });
-                P.t(d.staff, 720, 619, { a: 'c', w: 110, s: 18 }); P.i(S.n, 962, 619, 1052, 30); P.i(S.s, 1055, 619, 1140, 36);
+                P.t(d.staff, 705, 619, { a: 'c', w: 90, s: 18 }); P.i(S.sl, 752, 619, 838, 30); P.i(S.n, 962, 619, 1052, 30);   // V607 판매자 서명 P.i(S.s, 1055, 619, 1140, 36);
                 P.t(d.name, 295, 795, { w: 380 }); P.t(d.dob, 830, 795, { w: 260 }); P.t(d.addr, 272, 825, { w: 420, s: 19 }); P.t(d.phone, 750, 825, { w: 260 });
                 P.c(d.bill === '문자' || d.bill === '앱', 307, 852); P.c(d.bill === '이메일', 307, 870); P.c(d.bill === '우편', 700, 852); if (d.bill === '이메일') gfMail(P, d.email, 582, 600, 870, 160, 160);
                 P.c(d.pay === '은행', 307, 890); P.c(d.pay === '카드', 307, 907); P.c(d.pay === '지로', 307, 924);
-                P.t(d.hName, 485, 893, { w: 200, s: 19 }); P.t(d.hDob, 830, 893, { w: 260, s: 19 }); P.t([d.bank, d.acct].filter(Boolean).join(' '), 538, 925, { w: 430, s: 18 });
+                P.t(d.hName, 485, 893, { w: 200, s: 19 }); P.t(d.hDob, 830, 893, { w: 260, s: 19 }); P.t([d.bank, d.acct].filter(Boolean).join(' '), 538, 925, { w: 430, s: 18 }); if (d.pay === '카드' && d.expY) { P.t(d.expY, 1056, 922, { a: 'c', w: 36, s: 15 }); P.t(d.expM, 1106, 922, { a: 'c', w: 30, s: 15 }); }   // V607 카드 유효기간
                 if (d.pay === '은행' || d.pay === '카드') { P.c(true, 720, 945); P.c(true, 720, 956); P.c(true, 720, 968); P.i(S.hn, 985, 963, 1075, 30); P.i(S.hs, 1075, 963, 1160, 36); }
                 P.t(d.type === '신규' ? d.newNum : d.phone, 272, 1014, { w: 300 });
                 P.t(d.usimModel, 345, 1041, { w: 200, s: 17 }); P.t(d.usim, 355, 1055, { w: 250, s: 17 });
@@ -28529,7 +28530,7 @@ familyStr + `\n` +
                 P.t('사용안함', 943, 1084, { a: 'c', w: 44, s: 14 }); P.t('사용안함', 943, 1121, { a: 'c', w: 44, s: 14 }); P.c(true, 875, 1156);
                 if (d.type === '번호이동') { P.c(true, 321, 1269); P.t(d.phone, 292, 1300, { w: 300 }); P.c(d.prev === 'SKT', 841, 1300); P.c(d.prev === 'KT', 886, 1300); P.c(d.prev === 'LG U+', 925, 1300); P.c(d.prev === '알뜰폰', 978, 1300); P.t(d.prev === '알뜰폰' ? d.prevName : '', 1055, 1300, { a: 'c', w: 80, s: 16 }); P.c(true, 542, 1382); }
                 P.t(d.y, 118, 1587, { a: 'c', w: 60, s: 20 }); P.t(d.m, 180, 1587, { a: 'c', w: 30, s: 20 }); P.t(d.d, 232, 1587, { a: 'c', w: 30, s: 20 });
-                P.t(d.store, 405, 1575, { w: 320, s: 18 }); P.t(d.staff, 385, 1597, { w: 90, s: 17 }); P.t(d.tel, 578, 1597, { w: 150, s: 17 });
+                P.t(d.store, 405, 1575, { w: 320, s: 18 }); P.t(d.staff, 385, 1597, { w: 90, s: 17 }); P.i(S.sl, 466, 1597, 528, 24); P.t(d.tel, 578, 1597, { w: 150, s: 17 });
                 P.i(S.n, 985, 1587, 1075, 32); P.i(S.s, 1075, 1587, 1160, 38);
                 P.t('동의합니다', 685, 1540, { a: 'c', w: 80, s: 18 });   // V601
             },
@@ -28571,7 +28572,8 @@ familyStr + `\n` +
                 if (d.type === '번호이동') { P.t(d.phone, 540, 1208, { w: 170, s: 17 }); P.c(d.prev === 'SKT', 875, 1206); P.c(d.prev === 'KT', 930, 1206); P.c(d.prev === 'LG U+', 1005, 1206); P.c(d.prev === '알뜰폰', 1080, 1206); if (d.prev === '알뜰폰') P.t(d.prevName, 1135, 1206, { a: 'c', w: 50, s: 13 }); }
                 P.t(d.y, 305, 1548, { a: 'c', w: 60, s: 20 }); P.t(d.m, 429, 1548, { a: 'c', w: 30, s: 20 }); P.t(d.d, 540, 1548, { a: 'c', w: 30, s: 20 });
                 P.i(S.n, 980, 1548, 1075, 32); P.i(S.s, 1075, 1548, 1170, 38); P.t('동의합니다', 1063, 1505, { a: 'c', w: 84, s: 18 });   // V601
-                P.t(d.store, 183, 1624, { w: 190, s: 18 }); P.t(d.tel, 131, 1659, { w: 240, s: 17 }); P.t(d.staff, 469, 1659, { w: 100, s: 17 });
+                P.t(d.store, 183, 1624, { w: 190, s: 18 }); P.t(d.tel, 131, 1659, { w: 240, s: 17 }); P.t(d.staff, 469, 1659, { w: 100, s: 17 }); P.i(S.sl, 580, 1659, 680, 28);   // V607 판매자 서명
+                if (d.pay === '카드' && d.expY) { P.t(d.expY, 1062, 801, { a: 'c', w: 54, s: 15 }); P.t(d.expM, 1134, 801, { a: 'c', w: 34, s: 15 }); }   // V607 카드 유효기간
             },
             Mhl2(P) { [[1071, 449], [1071, 1037], [1071, 1362], [1073, 1530]].forEach(([x, y]) => P.c(true, x, y)); },   // 필수 동의
             Mhl3(P, d, S) { P.c(true, 1072, 500); P.c(true, 1066, 1262); P.c(true, 990, 1324); P.c(true, 985, 1543); /* V602 선택 동의(제3자 제공 · 광고 수신)도 동의 */ P.i(S.n, 950, 1607, 1035, 26); P.i(S.s, 1025, 1607, 1110, 32); },   // 동의 4개 (필수 2 · 선택 2) · 서명
@@ -28687,10 +28689,10 @@ familyStr + `\n` +
             let tpl = await gfTpl(k); if (!tpl || (!GF_DRAW[k] && !gfGeneric(k))) return null;
             if (hd) { const h = await gfTplHd(k); if (h) tpl = h; else { const u = document.createElement('canvas'); u.width = tpl.width * 2; u.height = tpl.height * 2; const ux = u.getContext('2d'); ux.imageSmoothingQuality = 'high'; ux.drawImage(tpl, 0, 0, u.width, u.height); tpl = u; } }   // 2배 서류를 아직 안 올렸으면 늘려서 (적은 글씨는 선명)
             try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) { /* 무시 */ }
-            const pv = !S.nImg && !S.sImg, [n, s, hn, hs] = await Promise.all((pv ? [gfSpotMark('이름'), gfSpotMark('서명'), gfSpotMark('예금주 이름'), gfSpotMark('예금주 서명')] : [S.nImg, S.sImg, S.hnImg, S.hsImg]).map(v => gdLoadImg(v || '')));   // V601 서명 전 미리 보기 = 서명 들어갈 자리 표시
+            const pv = !S.nImg && !S.sImg, [n, s, hn, hs, sl] = await Promise.all((pv ? [gfSpotMark('이름'), gfSpotMark('서명'), gfSpotMark('예금주 이름'), gfSpotMark('예금주 서명'), gfSellerSaved() || gfSpotMark('판매자 서명')] : [S.nImg, S.sImg, S.hnImg, S.hsImg, S.slImg]).map(v => gdLoadImg(v || '')));   // V601 서명 전 미리 보기 = 서명 들어갈 자리 표시
             const cv = document.createElement('canvas'); cv.width = tpl.width; cv.height = tpl.height;
             const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(tpl, 0, 0);
-            if (GF_DRAW[k]) GF_DRAW[k](gfPainter(x, tpl.width / 1240), gfData(g), { n, s, hn: hn || n, hs: hs || s });
+            if (GF_DRAW[k]) GF_DRAW[k](gfPainter(x, tpl.width / 1240), gfData(g), { n, s, hn: hn || n, hs: hs || s, sl });
             else gfDrawSpots(gfPainter(x, tpl.width / 1240), g, (gfMeta()[k] || {}).spots || {}, n, s);   // V598 찍어 둔 자리에
             return cv;
         }
@@ -28758,7 +28760,7 @@ familyStr + `\n` +
                     ${row('생년월일', inp('dob', '예: 1983.05.01', 'numeric'))}${row('청구서 받는 방법', sel('bill', [['', '(비워 두기)'], ['문자', '문자 · 모바일'], ['이메일', '이메일'], ['앱', '통신사 앱'], ['우편', '우편']]))}
                     ${row('주소', inp('addr', '주소'), true)}${row('5G 주 생활지역 <span class="font-medium text-gray-500">(비우면 주소에서 자동 · 예: 대구 달서구 상인동)</span>', inp('area', '비우면 주소에서 자동'), true)}${row('이메일', inp('email', '이메일 (이메일 청구서일 때)', 'email'), true)}
                     ${row('요금 내는 방법', sel('pay', [['', '(비워 두기)'], ['은행', '은행 자동이체'], ['카드', '카드 자동이체'], ['지로', '지로 (종이 청구서)']]))}${row('은행 · 카드사', inp('bank', '예: 농협'))}
-                    ${row('계좌 · 카드 번호', inp('acct', '번호', 'numeric'), true)}
+                    ${row('계좌 · 카드 번호', inp('acct', '번호', 'numeric'))}${row('카드 유효기간 <span class="font-medium text-gray-500">(카드일 때)</span>', inp('cexp', '월/년 예: 05/29', 'numeric'))}
                     <label class="col-span-2 flex items-center gap-2 min-h-[44px] text-[14px] font-bold text-gray-800"><input type="checkbox" data-gf="hOther" class="w-5 h-5 accent-indigo-600 flex-shrink-0" ${f.hOther ? 'checked' : ''}><span>자동이체 예금주(카드주)가 가입자와 달라요 <span class="font-medium text-gray-500">(예: 가족 계좌 · 예금주 서명을 따로 받아요)</span></span></label>
                     <div data-gf-show="holder" class="col-span-2 grid grid-cols-3 gap-2${f.hOther ? '' : ' hidden'}">${row('예금주 이름', inp('hName', '이름'))}${row('관계', inp('hRel', '예: 모'))}${row('예금주 생년월일', inp('hDob', '1960.01.01', 'numeric'))}</div>
                     ${gfPagesFor(g).some(k => k === 'KT1' || k === 'LG2' || k === 'Mum1' || k === 'Mhl4') ? row('가입제한서비스 (명의도용 방지)', sel('limit', [['가입', '가입 (동의)'], ['미가입', '미가입 (거부)']]), true) : ''}${gfPagesFor(g).includes('Mhl4') ? row('랜덤결합 개인정보 동의 (헬로모바일 회선끼리 결합)', sel('rnd', [['', '(비워 두기)'], ['동의', '동의'], ['미동의', '미동의']]), true) : ''}${gfPagesFor(g).includes('KT2') ? `${row('중고폰 매입 (KT 무선 신청서)', sel('uBuy', [['', '(비워 두기 · 중고폰 없음)'], ['리본', '안심거래사업자 리본'], ['민팃', '안심거래사업자 민팃'], ['안심기타', '안심거래사업자 기타'], ['일반', '일반 사업자'], ['미반납', '미반납']]), true)}${row('매입 단말 (모델)', inp('uModel', '예: 갤럭시 S21'))}${row('매입 금액 (원)', inp('uAmt', '예: 150000', 'numeric'))}` : ''}${row('유심 모델명', inp('usimModel', '예: 유심 모델명'))}${row('유심 일련번호', inp('usim', '유심 번호', 'numeric'))}
@@ -28767,12 +28769,22 @@ familyStr + `\n` +
                     ${g.actType === '번호이동' ? row('알뜰폰이면 회사 이름', inp('prevName', '예: 세븐모바일')) : ''}
                 </div></details>`;
         }
+        function gfExpOf(v) {   // V607 카드 유효기간 → { expY: '2029', expM: '05' } · 05/29 · 0529 · 2029.05 모두
+            const t = String(v || '').trim(), dd = t.replace(/\D/g, ''); if (!dd) return { expY: '', expM: '' };
+            let y = '', m = '';
+            if (/^\d{4}[.\-/ ]\d{1,2}$/.test(t) || dd.length === 6) { y = dd.slice(0, 4); m = dd.slice(4); }
+            else if (dd.length === 4) { m = dd.slice(0, 2); y = '20' + dd.slice(2); }
+            else if (dd.length === 3) { m = dd.slice(0, 1); y = '20' + dd.slice(1); }
+            const mi = Number(m); if (!(mi >= 1 && mi <= 12) || y.length !== 4) return { expY: '', expM: '' };
+            return { expY: y, expM: String(mi).padStart(2, '0') };
+        }
         function gfSignHtml(g, P) {
             const f = gfFxInit(g);
             return `<div class="rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3 space-y-2"><p class="text-[15px] font-extrabold text-indigo-950 leading-relaxed">✍ 이름 · 서명은 한 번만 받아요</p><p class="text-[13px] font-medium text-indigo-900 leading-relaxed">아래에 쓴 이름과 서명이 <b>구매 안내서</b>와 <b>가입서류 ${P.length}장</b>(${escapeHtml(P.map(k => GF_SLOTS[k]).join(' · '))})의 이름 · 서명 칸에 모두 같이 들어가요.<span data-gf-show="hnote" class="${f.hOther ? 'hidden' : ''}"> 자동이체 예금주가 다르면 위에서 체크하면 예금주 칸만 따로 받아요.</span></p><button type="button" data-gf-prev class="w-full h-11 rounded-xl border border-indigo-300 bg-white text-[14px] font-bold text-indigo-800">👀 가입서류 미리 보기 (채워진 모습)</button></div>
                 ${gfPadBox('gfPadN', '이름 (또박또박)', '손가락으로 이름을 또박또박 써 주세요', 150)}
                 ${gfPadBox('gdPad', '서명', '서명해 주세요', 170)}
-                <div id="gfHolderPads" class="space-y-3 rounded-2xl border border-amber-300 bg-amber-50 p-3${f.hOther ? '' : ' hidden'}"><p class="text-[14px] font-bold text-amber-900">🏦 자동이체 예금주(카드주) — 가입서류의 예금주 칸에만 들어가요</p>${gfPadBox('gfPadHN', '예금주 이름', '예금주 이름을 또박또박 써 주세요', 130)}${gfPadBox('gfPadHS', '예금주 서명', '예금주 서명', 150)}</div>`;
+                <div id="gfHolderPads" class="space-y-3 rounded-2xl border border-amber-300 bg-amber-50 p-3${f.hOther ? '' : ' hidden'}"><p class="text-[14px] font-bold text-amber-900">🏦 자동이체 예금주(카드주) — 가입서류의 예금주 칸에만 들어가요</p>${gfPadBox('gfPadHN', '예금주 이름', '예금주 이름을 또박또박 써 주세요', 130)}${gfPadBox('gfPadHS', '예금주 서명', '예금주 서명', 150)}</div>
+                <div class="space-y-2 rounded-2xl border border-gray-200 bg-gray-50 p-3"><p class="text-[14px] font-bold text-gray-800">판매자(직원) 서명 <span class="font-medium text-gray-500">— 가입서류 판매자 서명 칸에 들어가요 · 한 번 쓰면 이 기기에 기억해요</span></p>${gfSellerSaved() ? `<div class="flex items-center gap-2 text-[13px] text-gray-600"><img src="${gfSellerSaved()}" alt="저장된 판매자 서명" class="h-10 bg-white rounded-lg border border-gray-200 px-2"><span>저장된 서명이 들어가요 · 바꾸려면 아래에 새로 써 주세요</span></div>` : ''}${gfPadBox('gfPadSL', '판매자 서명', gfSellerSaved() ? '새로 쓰면 바뀌어요 (비워 두면 저장된 서명)' : '직원 서명', 110)}</div>`;
         }
         function gfPadsOk() {   // 이름 칸 (+ 예금주가 다르면 예금주 이름 · 서명)
             const n = gdPads.gfPadN; if (!n) return true;
@@ -28780,9 +28792,11 @@ familyStr + `\n` +
             if (gd && gd.fx && gd.fx.hOther) { const hn = gdPads.gfPadHN, hs = gdPads.gfPadHS; return !!(hn && hs && hn.len >= 15 && hs.len >= 15); }
             return true;
         }
+        const gfSellerKey = () => 'gfSeller_' + (getStaffName() || '');   // V607 판매자(직원) 서명 · 이 기기에 기억
+        function gfSellerSaved() { try { return localStorage.getItem(gfSellerKey()) || ''; } catch (e) { return ''; } }
         function gfSignNow() {   // 지금 쓴 이름 · 서명 (서명 칸 · 미리 보기)
             const nImg = gdPadExport(gdPads.gfPadN), sImg = gdPadExport(gdPads.gdPad), other = !!(gd && gd.fx && gd.fx.hOther);
-            return { nImg, sImg, hnImg: other ? gdPadExport(gdPads.gfPadHN) : '', hsImg: other ? gdPadExport(gdPads.gfPadHS) : '' };
+            return { nImg, sImg, hnImg: other ? gdPadExport(gdPads.gfPadHN) : '', hsImg: other ? gdPadExport(gdPads.gfPadHS) : '', slImg: gdPadExport(gdPads.gfPadSL) || gfSellerSaved() };
         }
         async function gfJoin(a, b) {   // 안내서 서명 칸: [이름  서명] 나란히
             const [A, B] = await Promise.all([gdLoadImg(a), gdLoadImg(b)]); if (!A || !B) return b || a || '';
@@ -33543,7 +33557,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V606';
+        const APP_VER = 'V607';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -33551,6 +33565,10 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V607', d: '2027-01-02', items: [
+                ['가입서류 판매자 서명: 서명 화면에서 직원 서명을 한 번 쓰면 이 기기에 기억해서 유모바일 · 헬로모바일 서류 판매자 칸에 들어가요'],
+                ['카드 자동이체일 때 카드 유효기간을 적으면 가입서류 유효기간 칸에 들어가요']
+            ] },
             { v: 'V604', d: '2027-01-02', items: [
                 ['서명 완료 화면 카톡 · 공유와 사진 저장에 가입서류도 같이 들어가요 (가입서류도 같이 보내기 체크)']
             ] },
