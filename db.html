@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V604">
+    <link rel="stylesheet" href="crm.css?v=V605">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -28668,8 +28668,23 @@ familyStr + `\n` +
             P.i(S.n, 680, 1540, 930, 36); P.i(S.s, 950, 1540, 1135, 38);
             P.t(d.dealer, 178, 1582, { w: 180, s: 17 }); P.t(d.store, 428, 1582, { w: 180, s: 17 }); P.t(d.tel, 678, 1582, { w: 200, s: 17 }); P.t(d.staff, 948, 1582, { w: 110, s: 17 });
         };
-        async function gfCanvas(g, k, S) {   // S: { nImg, sImg, hnImg, hsImg } (그림 주소)
-            const tpl = await gfTpl(k); if (!tpl || (!GF_DRAW[k] && !gfGeneric(k))) return null;
+        const GF_HD_CHUNK = 900000, gfHdCache = new Map();
+        async function gfHdDel(k, n) { for (let i = 0; i < n; i++) { try { await deleteDoc(doc(db, 'smart_global', `form_${k}_hd${i}`)); } catch (e) { /* 무시 */ } } }
+        async function gfHdSave(k, cv, at, old) {   // 2배 서류 = 한 문서에 안 들어가서 나눠서 저장 · 칸 수 돌려줌
+            try { const d = gdJpegOf(cv, 1800 * 1024), n = Math.ceil(d.length / GF_HD_CHUNK);
+                for (let i = 0; i < n; i++) await setDoc(doc(db, 'smart_global', `form_${k}_hd${i}`), { d: d.slice(i * GF_HD_CHUNK, (i + 1) * GF_HD_CHUNK), i, n, at });
+                for (let i = n; i < old; i++) { try { await deleteDoc(doc(db, 'smart_global', `form_${k}_hd${i}`)); } catch (e) { /* 무시 */ } }
+                gfHdCache.delete(k); return n; } catch (e) { console.warn('2배 서류 저장 못 함', e); return 0; }
+        }
+        async function gfTplHd(k) {   // 카톡용 2배 서류 · 없으면 null
+            const m = gfMeta()[k] || {}, n = m.hd || 0; if (!n || !m.at) return null;
+            const hit = gfHdCache.get(k); if (hit && hit.at === m.at) return hit.img;
+            try { const parts = []; for (let i = 0; i < n; i++) { const s = await getDocM(doc(db, 'smart_global', `form_${k}_hd${i}`)); const v = s.exists() ? s.data() || {} : {}; if (v.at !== m.at) return null; parts.push(String(v.d || '')); }
+                const img = await gdLoadImg(parts.join('')); if (img) gfHdCache.set(k, { at: m.at, img }); return img || null; } catch (e) { return null; }
+        }
+        async function gfCanvas(g, k, S, hd) {   // S: { nImg, sImg, hnImg, hsImg } (그림 주소) · hd = 카톡용 2배 (2480 폭)
+            let tpl = await gfTpl(k); if (!tpl || (!GF_DRAW[k] && !gfGeneric(k))) return null;
+            if (hd) { const h = await gfTplHd(k); if (h) tpl = h; else { const u = document.createElement('canvas'); u.width = tpl.width * 2; u.height = tpl.height * 2; const ux = u.getContext('2d'); ux.imageSmoothingQuality = 'high'; ux.drawImage(tpl, 0, 0, u.width, u.height); tpl = u; } }   // 2배 서류를 아직 안 올렸으면 늘려서 (적은 글씨는 선명)
             try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) { /* 무시 */ }
             const pv = !S.nImg && !S.sImg, [n, s, hn, hs] = await Promise.all((pv ? [gfSpotMark('이름'), gfSpotMark('서명'), gfSpotMark('예금주 이름'), gfSpotMark('예금주 서명')] : [S.nImg, S.sImg, S.hnImg, S.hsImg]).map(v => gdLoadImg(v || '')));   // V601 서명 전 미리 보기 = 서명 들어갈 자리 표시
             const cv = document.createElement('canvas'); cv.width = tpl.width; cv.height = tpl.height;
@@ -28703,6 +28718,11 @@ familyStr + `\n` +
             return list;
         }
         function gfFileName(g, k, tail) { return `가입서류_${GF_SLOTS[k].replace(/[\s·]+/g, '')}_${String(g.name || phoneDigits(g.phone).slice(-4) || '고객').replace(/[\\/:*?"<>|\s]/g, '')}_${String(g.date || getTodayStr()).replace(/-/g, '')}${tail || ''}.jpg`; }
+        async function gfFilesHd(g) {   // V604 카톡 · 공유용 2배 가입서류
+            try { const P = gfPagesFor(g); if (!P.length || !g.st || g.st === 'draft') return []; const S = await gfSignsOf(g.id), out = [];
+                for (const k of P) { const cv = await gfCanvas(g, k, S, true); if (!cv) continue; const b = await (await fetch(gdJpegOf(cv, 1600 * 1024))).blob(); out.push(new File([b], gfFileName(g, k, '_서명'), { type: 'image/jpeg' })); }
+                return out; } catch (e) { console.warn('2배 가입서류 못 만듦', e); return gfFiles(g); }
+        }
         async function gfFiles(g) {
             try { const L = await gfImages(g); const out = []; for (const it of L) { const b = await (await fetch(it.url)).blob(); out.push(new File([b], gfFileName(g, it.k, '_서명'), { type: 'image/jpeg' })); } return out; } catch (e) { console.warn('가입서류 못 만듦', e); return []; }
         }
@@ -28813,10 +28833,10 @@ familyStr + `\n` +
             window.pdfjsLib.GlobalWorkerOptions.workerSrc = `${GF_PDFJS}pdf.worker.min.js`;
             return window.pdfjsLib;
         }
-        async function gfPdfPages(file, n) {
+        async function gfPdfPages(file, n, W = 1240) {
             const L = await gfLoadPdfJs(), pdf = await L.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise, out = [];
             for (let i = 1; i <= Math.min(n, pdf.numPages); i++) {
-                const pg = await pdf.getPage(i), v1 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: 1240 / v1.width });
+                const pg = await pdf.getPage(i), v1 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: W / v1.width });
                 const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
                 const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height);
                 await pg.render({ canvasContext: x, viewport: vp }).promise; out.push(cv);
@@ -28826,8 +28846,10 @@ familyStr + `\n` +
         async function gfImgCanvas(file) {
             const url = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('사진을 못 읽었어요')); r.readAsDataURL(file); });
             const im = await gdLoadImg(url); if (!im) throw new Error('사진을 못 읽었어요');
-            const k = 1240 / im.width, cv = document.createElement('canvas'); cv.width = 1240; cv.height = Math.round(im.height * k);
-            const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(im, 0, 0, cv.width, cv.height); return cv;
+            const mk = (W) => { const k = W / im.width, cv = document.createElement('canvas'); cv.width = W; cv.height = Math.round(im.height * k);
+                const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(im, 0, 0, cv.width, cv.height); return cv; };
+            const cv = mk(1240); if (im.width >= 1800) cv.hd = mk(2480);   // V604 사진이 크면 카톡용 2배 서류도
+            return cv;
         }
         async function gfSpotOpen(k) {   // V598 서류 그림에서 자리 찍기 (1240 폭 기준 좌표)
             if (!isSuperAdmin) return;
@@ -28891,13 +28913,13 @@ familyStr + `\n` +
                 const mvd = e.target.closest('[data-gf-mvdel]');
                 if (mvd && isSuperAdmin) { const id = mvd.dataset.gfMvdel, it = gfMvList().find(x => x.id === id); if (!it || !it.custom) return;
                     if (!(await customConfirm(`${it.name} 브랜드를 뺄까요?\n(올린 서류도 같이 지워져요)`))) return;
-                    try { const forms = { ...gfMeta() }; for (const k of ['M' + id + '1', 'M' + id + '2']) { if (forms[k] && forms[k].at) await deleteDoc(doc(db, 'smart_global', `form_${k}`)); delete forms[k]; gfTplCache.delete(k); }
+                    try { const forms = { ...gfMeta() }; for (const k of ['M' + id + '1', 'M' + id + '2']) { if (forms[k] && forms[k].at) { await deleteDoc(doc(db, 'smart_global', `form_${k}`)); await gfHdDel(k, forms[k].hd || 0); } delete forms[k]; gfTplCache.delete(k); }
                         const formsMv = (appSettings.formsMv || []).filter(x => x && x.id !== id); await saveDoc(doc(db, 'smart_global', 'settings'), { formsMv, forms }, { merge: true }); appSettings = { ...appSettings, formsMv, forms }; gfSetRender(); stockToast('뺐어요'); } catch (err) { customAlert(koreanError(err, '삭제')); }
                     return; }
                 const see = e.target.closest('[data-gf-see]'); if (see) { const im = await gfTpl(see.dataset.gfSee); if (im) gfShow([im.src], GF_SLOTS[see.dataset.gfSee]); else customAlert('서류 그림을 못 불러왔어요.'); return; }
                 const del = e.target.closest('[data-gf-del]');
                 if (del && isSuperAdmin) { const k = del.dataset.gfDel; if (!(await customConfirm(`${GF_SLOTS[k]} 서류를 지울까요?\n(지우면 이 서류는 안내서와 같이 안 나와요)`))) return;
-                    try { await deleteDoc(doc(db, 'smart_global', `form_${k}`)); const forms = { ...gfMeta(), [k]: { at: '', by: getStaffName() || '' } }; await saveDoc(doc(db, 'smart_global', 'settings'), { forms }, { merge: true }); appSettings = { ...appSettings, forms }; gfTplCache.delete(k); gfSetRender(); stockToast('🗑 지웠어요'); } catch (err) { customAlert(koreanError(err, '삭제')); } }
+                    try { await deleteDoc(doc(db, 'smart_global', `form_${k}`)); await gfHdDel(k, (gfMeta()[k] || {}).hd || 0); const forms = { ...gfMeta(), [k]: { at: '', by: getStaffName() || '' } }; await saveDoc(doc(db, 'smart_global', 'settings'), { forms }, { merge: true }); appSettings = { ...appSettings, forms }; gfTplCache.delete(k); gfSetRender(); stockToast('🗑 지웠어요'); } catch (err) { customAlert(koreanError(err, '삭제')); } }
             });
             if (fileEl) fileEl.addEventListener('change', async () => {
                 const files = [...(fileEl.files || [])], ent = gfAllGroups().find(c => c[0] === fileEl.dataset.car); if (!files.length || !ent || !isSuperAdmin) return;
@@ -28905,14 +28927,15 @@ familyStr + `\n` +
                 try {
                     showUploadToast(`📄 ${ent[1]} 서류를 올리는 중…`);
                     let cvs = [];
-                    if (files.some(f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name))) cvs = await gfPdfPages(files.find(f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)), slots.length);
+                    if (files.some(f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name))) { const pf = files.find(f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)); cvs = await gfPdfPages(pf, slots.length); try { const H = await gfPdfPages(pf, slots.length, 2480); H.forEach((h, i) => { if (cvs[i]) cvs[i].hd = h; }); } catch (e) { console.warn('2배 서류 못 만듦', e); } }
                     else for (const f of files.slice(0, slots.length)) cvs.push(await gfImgCanvas(f));
                     if (!cvs.length) throw new Error('서류에서 쪽을 못 찾았어요');
                     const now = new Date().toISOString(), me = getStaffName() || '', forms = { ...gfMeta() };
                     for (let i = 0; i < Math.min(cvs.length, slots.length); i++) {
                         const k = slots[i], img = gdJpegOf(cvs[i], 640 * 1024);
                         await setDoc(doc(db, 'smart_global', `form_${k}`), { img, at: now, by: me, w: cvs[i].width, h: cvs[i].height });
-                        forms[k] = { at: now, by: me, ...(gfGeneric(k) && forms[k] && forms[k].spots ? { spots: forms[k].spots } : {}) }; gfTplCache.delete(k);
+                        const hd = cvs[i].hd ? await gfHdSave(k, cvs[i].hd, now, (forms[k] || {}).hd || 0) : 0;   // V604 카톡용 2배 서류 (나눠서 저장)
+                        forms[k] = { at: now, by: me, ...(hd ? { hd } : {}), ...(gfGeneric(k) && forms[k] && forms[k].spots ? { spots: forms[k].spots } : {}) }; gfTplCache.delete(k);
                     }
                     await saveDoc(doc(db, 'smart_global', 'settings'), { forms }, { merge: true });
                     appSettings = { ...appSettings, forms };
@@ -29006,7 +29029,7 @@ familyStr + `\n` +
                 if (mode === 'share') {
                     const blob = await (await fetch(url)).blob(), file = new File([blob], gdFileName(g), { type: 'image/jpeg' });
                     const cfiles = []; for (const x of cimgs) { try { const b = await (await fetch(x.img)).blob(); cfiles.push(new File([b], `카드안내_${String(x.name).replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 30)}.jpg`, { type: b.type || 'image/jpeg' })); } catch (e) { console.warn('카드 안내 사진 못 받음', e); } }   // 📷 V438
-                    const ffiles = fOn ? await gfFiles(g) : [];   // V604 가입서류도 같이
+                    const ffiles = fOn ? await gfFilesHd(g) : [];   // V604 가입서류도 같이 (카톡은 2배 크기)
                     const files = [file, ...ffiles, ...cfiles], fw = ffiles.length ? ` · 가입서류 ${ffiles.length}장` : '';
                     if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files, text: text + card }); await gdMarkSent(g, '공유', !!card); status(`📤 보냈어요${cfiles.length || ffiles.length ? ` (${[ffiles.length ? `가입서류 ${ffiles.length}장` : '', cfiles.length ? `카드 안내 사진 ${cfiles.length}장` : ''].filter(Boolean).join(' · ')} 같이)` : ''}.`, 'green'); }
                     else if (ffiles.length && cfiles.length && navigator.canShare && navigator.canShare({ files: [file, ...ffiles] })) { await navigator.share({ files: [file, ...ffiles], text: text + cardLinks + card }); await gdMarkSent(g, '공유', !!card); status(`📤 보냈어요 (가입서류 ${ffiles.length}장 같이 · 카드 안내는 링크로).`, 'green'); }
@@ -29284,7 +29307,7 @@ familyStr + `\n` +
             if (gdUnsub || !db || !dbLoaded) return;
             const cut = addDaysStr(getTodayStr(), -60);
             gdUnsub = liveSnap(query(collection(db, 'smart_guides'), where('date', '>=', cut)), (snap) => {
-                gdList = snap.docs.map(d => ({ ...d.data(), id: d.id })); gdListReady = true; gdRenderList();
+                gdList = snap.docs.map(d => ({ ...d.data(), id: d.id })); gdListReady = true; gdListOk = true; gdRenderList(); try { gdBadge(); } catch (e) { /* 무시 */ }
             }, (err) => { console.warn('안내서 목록', err); gdListReady = true; gdRenderList(); });
         }
         const GD_LIST_DAYS = 60;   // V598 안내서 목록은 안내서 날짜부터 60일 (gdListen의 cut과 같음)
@@ -29294,9 +29317,11 @@ familyStr + `\n` +
             const left = Math.round((Date.parse(d) - Date.parse(getTodayStr())) / 864e5), near = left <= 7;
             return `<span class="text-[11px] font-bold ${near ? 'text-red-700 bg-red-50' : 'text-gray-600 bg-gray-50'} rounded px-1.5 py-0.5">${gdMD(d)} 목록에서 빠짐${near ? ` · ${Math.max(0, left)}일 남음` : ''}</span>`;
         }
+        let gdListOk = false;   // V605 안내서 목록을 제대로 받았을 때만 (숫자를 목록과 맞춤)
         function gdPendCount() {
             const me = getStaffName() || '';
-            let n = 0; custView().forEach(c => { gdPendingFor(c).forEach(e => { if (isSuperAdmin || !e.by || e.by === me) n++; }); });
+            const live = gdListOk ? new Map(gdList.map(g => [g.id, g])) : null;   // 고객카드 기록만 남고 안내서는 지웠거나 이미 개통등록한 건 빼요
+            let n = 0; custView().forEach(c => { gdPendingFor(c).forEach(e => { if (live) { const g = live.get(e.id); if (!g || !gdIsPending(g)) return; } if (isSuperAdmin || !e.by || e.by === me) n++; }); });
             return n;
         }
         let gdRecRestoreAt = 0;
@@ -33517,7 +33542,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V604';
+        const APP_VER = 'V605';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -33527,6 +33552,11 @@ familyStr + `\n` +
         const WHATS_NEW = [
             { v: 'V604', d: '2027-01-02', items: [
                 ['서명 완료 화면 카톡 · 공유와 사진 저장에 가입서류도 같이 들어가요 (가입서류도 같이 보내기 체크)']
+            ] },
+            { v: 'V605', d: '2027-01-02', items: [
+                ['카톡 · 공유로 보내는 가입서류는 2배 크기로 만들어서 출력해도 글씨가 덜 깨져요'],
+                ['설정에서 가입서류 PDF를 다시 올리면 서류 바탕 글씨까지 2배로 선명해져요'],
+                ['안내서 탭 빨간 숫자가 목록의 개통등록 전 안내서와 맞게 나와요 (지운 안내서 · 이미 개통등록한 안내서는 안 세요)']
             ] },
             { v: 'V603', d: '2027-01-02', items: [
                 ['알뜰폰 요금제표(U+유모바일 · KT M모바일 · 세븐모바일 · 헬로모바일)를 넣었어요: 요금제 칸에서 고르면 월정액 · 프로모션 할인이 자동으로 들어가요'],
