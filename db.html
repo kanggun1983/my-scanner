@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V595">
+    <link rel="stylesheet" href="crm.css?v=V596">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -24102,6 +24102,84 @@ familyStr + `\n` +
             else customAlert(t);
         };
 
+        // V596 저장 전 확인 창: 넣은 내용과 정산 금액을 한 번에 보고 [확인하고 저장]을 눌러야 저장 (빈 칸은 주황색으로)
+        function arReviewData(isM) {
+            const r = arCalc(), won = (n) => `${arWon(n)}원`, sg = (n) => `${n < 0 ? '-' : ''}${arWon(Math.abs(n))}원`;
+            const names = (k) => arItems.filter(it => it.kind === k && it.name && !it.auto && it.join !== false).map(it => it.name).join(', ');
+            const F = [], add = (l, v, need) => F.push({ l, v: String(v || '').trim(), need: !!need });
+            const M = [];
+            let big = [];
+            if (isM) {
+                const usimOnly = !!(document.getElementById('ar-tg-usim') || {}).checked, inst = arVal('ar-inst'), mv = isMvno(arVal('ar-carrier')) ? arVal('ar-mvno') : '';
+                add('통신사', arVal('ar-carrier') + (mv ? ` (${mv})` : ''), 1);
+                add('개통종류', arVal('ar-type') + (arVal('ar-prev') ? ` · ${arVal('ar-prev')}에서` : ''), 1);
+                add('개통일', arVal('ar-date'), 1); add('개통 거래처', arVal('ar-store'), 1);
+                add('고객명', arVal('ar-name'), 1); add('개통번호', arVal('ar-phone'), 1);
+                if (usimOnly) add('유심', arVal('ar-usim') || '유심만 개통'); else add('모델', [arVal('ar-model'), arVal('ar-color')].filter(Boolean).join(' '), 1);
+                add('요금제', arVal('ar-plan') + (arNum('ar-planfee') > 0 ? ` · 월 ${won(arNum('ar-planfee'))}` : ''), 1);
+                add('약정', [arVal('ar-term'), r.sup === '공시' ? '공통지원금' : '선택약정'].filter(Boolean).join(' · '));
+                add('할부', !inst || inst === '0' ? '없음' : (/^\d+$/.test(inst) ? `${inst}개월` : inst));
+                add('할부원금', won(r.loan)); add('유심비', arVal('ar-usimfee'));
+                add('부가서비스', names('부가')); add('보험', names('보험'));
+                add('결합', arVal('ar-combc')); add('제휴카드', arVal('ar-card') || names('제휴카드'));
+                add('개통직원', arVal('ar-manager'), 1);
+                add('미비서류', (document.getElementById('ar-missing') || {}).checked ? (arVal('ar-missing-text') || '있음') : '없음');
+                if (canSeeSettle()) {
+                    const m = (l, n, always) => { if (always || n) M.push([l, n]); };
+                    m('기본정책', arNum('ar-base'), 1);
+                    ['그레이드', '부가', '보험', '제휴카드', '기타'].forEach(k => m(`정책 줄 · ${k}`, arItems.filter(it => it.kind === k).reduce((t, it) => t + (Number(it.amount) || 0), 0)));
+                    m('추가정책', arNum('ar-add'), 1); m('구두추가 1', arNum('ar-oral1')); m('구두추가 2', arNum('ar-oral2'));
+                    m('유통망지원금', -arNum('ar-dist')); m('수수료', -arNum('ar-fee')); m('유심비 공제', -r.usimDed);
+                    m('고객 할인금액', -arNum('ar-disc')); m('부가세 (정산 ÷ 11)', -r.vat, 1); m('중고폰 판매금액', r.used);
+                    big = [['정산금액', r.settle], [r.used ? '실마진 (중고폰 포함)' : '실마진', r.used ? r.realTotal : r.real]];
+                }
+            } else {
+                const items = [...document.querySelectorAll('input[name="hr-item"]:checked')].map(x => x.value).join(' · ');
+                add('구분', arVal('hr-kind')); add('상태', arVal('hr-status'), 1); add('거래처', arVal('hr-store'), 1); add('개통직원', arVal('hr-manager'), 1);
+                add('신청일', arVal('hr-apply')); add('개통일', arVal('hr-date'), arVal('hr-status') === '완료');
+                add('고객명', arVal('hr-name'), 1); add('연락처', arVal('hr-phone'), 1); add('유형', arVal('hr-type')); add('상품', items, 1);
+                add('인터넷', arVal('hr-internet')); add('와이파이', arVal('hr-wifi')); add('TV', arVal('hr-tv')); add('셋탑', arVal('hr-stb'));
+                if (arVal('hr-extratv')) add('TV (부)', arVal('hr-extratv'));
+                add('월 요금', arNum('hr-fee') > 0 ? won(arNum('hr-fee')) : ''); add('결합', arVal('hr-comb'));
+                if (canSeeSettle()) {
+                    M.push(['정책금액', arNum('hr-base')], ['추가정책', arNum('hr-add')]);
+                    if (arNum('hr-dist')) M.push(['유통지원 (사은품 등)', -arNum('hr-dist')]);
+                    if (arNum('hr-disc')) M.push(['할인금액', -arNum('hr-disc')]);
+                    M.push(['부가세 (정산 ÷ 11)', -r.vat]);
+                    big = [['정산금액', r.settle], ['실마진', r.real]];
+                }
+            }
+            return { F, M: M.map(([l, n]) => [l, sg(n)]), big: big.map(([l, n]) => [l, sg(n)]), blanks: F.filter(f => f.need && !f.v).map(f => f.l) };
+        }
+        function arReviewSheet(isM) {
+            return new Promise(resolve => {
+                const D = arReviewData(isM), esc = escapeHtml;
+                const el = document.createElement('div');
+                el.id = 'arReview'; el.className = 'fixed inset-0 z-[9999] bg-black/50 flex items-end sm:items-center justify-center sm:p-4';
+                el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '저장 전 확인');
+                const card = (f) => `<div class="rounded-xl border ${f.need && !f.v ? 'border-amber-300 bg-amber-50' : 'border-gray-200 bg-gray-50'} px-3 py-2 min-w-0" data-arv-f="${esc(f.l)}"><p class="text-[11.5px] text-gray-500">${esc(f.l)}</p><p class="text-[14px] font-bold break-words ${f.v ? 'text-gray-900' : (f.need ? 'text-amber-800' : 'text-gray-400')}">${f.v ? esc(f.v) : (f.need ? '비어 있음' : '없음')}</p></div>`;
+                el.innerHTML = `<div class="bg-white w-full sm:max-w-2xl max-h-[94vh] rounded-t-2xl sm:rounded-2xl flex flex-col overflow-hidden">
+                    <div class="px-4 pt-4 pb-3 border-b border-gray-100 bg-emerald-50/60"><p class="text-[18px] font-bold text-gray-900">저장 전 확인</p><p class="text-[13px] text-gray-600 mt-0.5">아래 내용${D.big.length ? '과 정산 금액' : ''}이 맞는지 확인해 주세요.</p>
+                    ${D.blanks.length ? `<p class="mt-1.5 text-[12.5px] font-bold text-amber-800" data-arv-blank>비어 있는 칸 ${D.blanks.length}개: ${esc(D.blanks.join(' · '))}</p>` : ''}</div>
+                    <div class="flex-1 overflow-y-auto px-4 py-3">
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">${D.F.map(card).join('')}</div>
+                        ${D.big.length ? `<p class="mt-4 mb-1 text-[14px] font-bold text-gray-900">정산 금액</p>
+                        <div>${D.M.map(([l, v]) => `<div class="flex items-center justify-between border-b border-gray-100 py-2 text-[13.5px]" data-arv-m><span class="text-gray-600">${esc(l)}</span><b class="${/^-/.test(v) ? 'text-red-600' : 'text-gray-900'}">${esc(v)}</b></div>`).join('')}</div>
+                        <div class="grid grid-cols-2 gap-2 mt-3">${D.big.map(([l, v]) => `<div class="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5" data-arv-big><p class="text-[12.5px] text-gray-600">${esc(l)}</p><p class="text-[20px] font-bold ${/^-/.test(v) ? 'text-red-600' : 'text-gray-900'}">${esc(v)}</p></div>`).join('')}</div>` : ''}
+                    </div>
+                    <div class="px-4 py-3 border-t border-gray-100 flex gap-2" style="padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));">
+                        <button type="button" data-arv-no class="flex-1 h-12 rounded-xl border border-gray-300 bg-white text-[15px] font-bold text-gray-800">다시 수정</button>
+                        <button type="button" data-arv-ok class="flex-1 h-12 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-[15px] font-bold text-white">확인하고 저장</button>
+                    </div></div>`;
+                const done = (v) => { el.remove(); resolve(v); };
+                el.querySelector('[data-arv-no]').onclick = () => done(false);
+                el.querySelector('[data-arv-ok]').onclick = () => done(true);
+                el.addEventListener('click', (e) => { if (e.target === el) done(false); });
+                document.body.appendChild(el);
+                setTimeout(() => { try { el.querySelector('[data-arv-ok]').focus(); } catch (e) { /* 무시 */ } }, 50);
+            });
+        }
+
         // 📋 V239 개통거래처를 고르면 접수처(개통보고 복사)도 같은 거래처로 (그 뒤에 접수처만 따로 고쳐도 돼요)
         function arBranchSync() { const v = arVal('ar-store'), b = document.getElementById('ar-branch'); if (v && b) b.value = v; }
         document.getElementById('arSave').onclick = async () => {
@@ -24128,6 +24206,7 @@ familyStr + `\n` +
                 if (!document.querySelector('input[name="hr-item"]:checked')) return fail('상품을 하나 이상 골라주세요.');
                 if (arVal('hr-status') === '완료' && !arVal('hr-date')) return fail('완료면 개통일을 넣어주세요.', 'hr-date');
             }
+            if (!(await arReviewSheet(isM))) return;   // V596 저장 전 확인 ([확인하고 저장]을 누른 순간 아래에서 복사)
             // 예전 '복사+저장'처럼: 저장 전에 보고서 문구부터 복사 (누른 순간이어야 폰이 복사를 허락해요)
             const copied = await copyTextSafe(arReportText());
             const cur = customerDB.find(x => x.id === digits) || trashDB.find(x => x.id === digits) || (arCust && arCust.id === digits ? arCust : null);
@@ -28220,10 +28299,16 @@ familyStr + `\n` +
         }
         function gfDob(v) { const s = String(v || '').trim(); const m = s.match(/^(\d{4})[-./]?(\d{2})[-./]?(\d{2})$/); return m ? `${m[1]}.${m[2]}.${m[3]}` : s; }
         function gfCarOf(v) { const s = String(v || ''); if (/알뜰|mvno/i.test(s)) return '알뜰폰'; if (/sk/i.test(s)) return 'SKT'; if (/lg|u\+|유플/i.test(s)) return 'LG U+'; if (/kt/i.test(s)) return 'KT'; return ''; }
+        function gfPrevOf(g, c) {   // V596 번호이동 이전 통신사: 고객카드 전통신사 → 없으면 고객카드의 지금 통신사(새 통신사와 다를 때)
+            if (!g || g.actType !== '번호이동') return '';
+            const p = gfCarOf(c && c.prevCarrier); if (p) return p;
+            const cur = gfCarOf(c && c.carrier), nw = gfCarOf(g.carrier);
+            return cur && cur !== nw ? cur : '';
+        }
         function gfFxInit(g) {   // 고객카드에 있는 것은 먼저 채움
             if (g.fx) return g.fx;
             const c = customerDB.find(x => x.id === g.custId) || gdFindCust(g.phone) || {};
-            g.fx = { dob: gfDob(c.dob), addr: String(c.address || c.addr || '').slice(0, 120), email: '', bill: '', pay: '', bank: '', acct: '', hOther: false, hName: '', hRel: '', hDob: '', usim: String(c.usimSerial || '').slice(0, 40), usimModel: String(c.usimModel || '').slice(0, 40), limit: '가입', area: '', uBuy: '', uModel: '', uAmt: gdNum(g.dev && g.dev.used) > 0 ? String(gdNum(g.dev.used)) : '', newNum: '', prev: gfCarOf(c.prevCarrier), prevName: '' };
+            g.fx = { dob: gfDob(c.dob), addr: String(c.address || c.addr || '').slice(0, 120), email: '', bill: '', pay: '', bank: '', acct: '', hOther: false, hName: '', hRel: '', hDob: '', usim: String(c.usimSerial || '').slice(0, 40), usimModel: String(c.usimModel || '').slice(0, 40), limit: '가입', area: '', uBuy: '', uModel: '', uAmt: gdNum(g.dev && g.dev.used) > 0 ? String(gdNum(g.dev.used)) : '', newNum: '', prev: gfPrevOf(g, c), prevName: gfPrevOf(g, c) === '알뜰폰' ? String(c.mvnoBrand || '').slice(0, 30) : '' };
             return g.fx;
         }
         function gfData(g) {
@@ -28233,7 +28318,7 @@ familyStr + `\n` +
             return {
                 name: g.name || '', phone: g.phone ? formatPhone(phoneDigits(g.phone)) : '', dob: gfDob(f.dob), addr: f.addr || '', email: f.email || '', bill: f.bill || '', pay: f.pay || '', bank: f.bank || '', acct: f.acct || '',
                 hOther: !!f.hOther, hName: f.hOther ? (f.hName || '') : (f.pay ? g.name || '' : ''), hRel: f.hOther ? (f.hRel || '') : (f.pay ? '본인' : ''), hDob: f.hOther ? gfDob(f.hDob) : (f.pay ? gfDob(f.dob) : ''),
-                usim: f.usim || '', usimModel: f.usimModel || '', limit: f.limit === '미가입' ? '미가입' : '가입', usimTxt: [f.usimModel, f.usim].map(v => String(v || '').trim()).filter(Boolean).join(' / '), adds: gdPr(g).filter(p => (p.kind === '부가' || p.kind === '보험') && String(p.name || '').trim()).map(p => String(p.name).trim()).join(', '), ins: gdPr(g).filter(p => p.kind === '보험').map(p => String(p.name || '')).join(' '), area: gfArea(String(f.area || '').trim() || f.addr), uBuy: f.uBuy || '', uModel: f.uModel || '', uAmt: (() => { const n = gdNum(f.uAmt); return n > 0 ? n.toLocaleString('ko-KR') : ''; })(), newNum: f.newNum || '', prev: f.prev || '', prevName: f.prevName || '', type: g.actType || '신규', usimOnly: !dev,
+                usim: f.usim || '', usimModel: f.usimModel || '', limit: f.limit === '미가입' ? '미가입' : '가입', usimTxt: [f.usimModel, f.usim].map(v => String(v || '').trim()).filter(Boolean).join(' / '), adds: gdPr(g).filter(p => (p.kind === '부가' || p.kind === '보험') && String(p.name || '').trim()).map(p => String(p.name).trim()).join(', '), ins: gdPr(g).filter(p => p.kind === '보험').map(p => String(p.name || '')).join(' '), area: gfArea(String(f.area || '').trim() || f.addr), uBuy: f.uBuy || '', uModel: f.uModel || '', uAmt: (() => { const n = gdNum(f.uAmt); return n > 0 ? n.toLocaleString('ko-KR') : ''; })(), newNum: f.newNum || '', prev: f.prev || gfPrevOf(g, customerDB.find(x => x.id === g.custId) || gdFindCust(g.phone) || {}), prevName: f.prevName || '', type: g.actType || '신규', usimOnly: !dev,
                 devName: dev ? String(dv.name || dv.code || '') : '', serial: dev ? String(dv.serial || '') : '', price: W(C.price), pub: W(C.pub), pubAlt: W(dev ? gdNum(dv.pub) : 0), sup: g.sup, pick: g.sup === '선약' ? '요금할인' : (g.sup === '공시' ? '단말기할인' : ''),
                 selAlt: W(Math.round(gdNum(p.fee) * 0.25) * term), plan: String(p.name || ''), fee: W(C.pfee), sel: W(C.sel), disc: W(C.pfee - C.planNet), planNet: W(C.planNet),
                 loan: W(C.loan), n: C.n && C.loan ? String(C.n) : '', month: W(C.month), instFee: W(C.fee), total: W(C.total), supTot: W(C.pub + sw), devDisc: W(Math.max(0, C.price - C.pub - sw - C.loan)), cash: dev && !(C.n && C.loan),
@@ -28280,7 +28365,7 @@ familyStr + `\n` +
                 P.t(d.y, 935, 1500, { a: 'c', w: 80, s: 21 }); P.t(d.m, 1035, 1500, { a: 'c', w: 40, s: 21 }); P.t(d.d, 1105, 1500, { a: 'c', w: 40, s: 21 });
                 P.t(d.dealer, 310, 1520, { w: 160, s: 19 }); P.t(d.store, 310, 1550, { w: 180, s: 19 }); P.t(d.tel, 310, 1580, { w: 180, s: 19 }); P.t(d.staff, 500, 1555, { w: 120, s: 19 });
                 P.i(S.n, 855, 1525, 1040, 34); P.i(S.s, 1045, 1525, 1130, 36);
-                gfHand(P, [['개통', 442, 1440], ['악용', 888, 1440], ['교부', 306, 1458]]); if (d.pick) { if (S.n) P.i(S.n, 985, 352, 1092, 26); else P.t(d.pick, 1040, 352, { a: 'c', w: 120, s: 17 }); P.i(S.s, 1100, 352, 1130, 22); }   // ✍ V574 직접 쓰는 칸 · V582 (자필: ___ 서명)은 고객 이름 필기 (없으면 글자)
+                gfHand(P, [['개통', 442, 1440], ['악용', 888, 1440], ['교부', 306, 1458]]); if (d.pick && S.n) { P.i(S.n, 985, 352, 1092, 26); P.i(S.s, 1100, 352, 1130, 22); }   // V596 서명 전엔 빈칸 (예전엔 '요금할인' 글자)   // ✍ V574 직접 쓰는 칸 · V582 (자필: ___ 서명)은 고객 이름 필기 (없으면 글자)
             },
             SK2(P, d, S) {
                 P.c(!d.usimOnly, 172, 210); P.c(d.usimOnly, 260, 210); P.c(!d.usimOnly && !d.n, 362, 210); P.c(!!d.n, 416, 210); P.c(true, 737, 210);
@@ -28297,7 +28382,7 @@ familyStr + `\n` +
                 P.t(d.y, 930, 1484, { a: 'c', w: 80, s: 21 }); P.t(d.m, 1030, 1484, { a: 'c', w: 40, s: 21 }); P.t(d.d, 1100, 1484, { a: 'c', w: 40, s: 21 });
                 P.t(d.dealer, 220, 1515, { w: 180, s: 19 }); P.t(d.store, 220, 1545, { w: 180, s: 19 }); P.t(d.tel, 220, 1573, { w: 180, s: 19 }); P.t(d.staff, 545, 1515, { w: 110, s: 19 });
                 P.i(S.n, 810, 1530, 1040, 34); P.i(S.s, 1045, 1530, 1132, 36);
-                if (d.pick) { if (S.n) P.i(S.n, 980, 350, 1087, 26); else P.t(d.pick, 1035, 350, { a: 'c', w: 120, s: 17 }); P.i(S.s, 1095, 350, 1125, 22); }
+                if (d.pick && S.n) { P.i(S.n, 980, 350, 1087, 26); P.i(S.s, 1095, 350, 1125, 22); }   // V596 서명 전엔 빈칸
             },
             KT1(P, d, S) {
                 P.c(true, 1053, 138); P.c(d.type !== '기기변경', 752, 145); P.c(d.type === '기기변경', 752, 160);
@@ -33109,7 +33194,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V595';
+        const APP_VER = 'V596';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -33117,6 +33202,12 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V596', d: '2027-01-02', items: [
+                ['개통 등록 · 홈상품 등록: [복사+저장]을 누르면 \'저장 전 확인\' 창 — 통신사 · 개통종류 · 모델 · 요금제 · 할부 · 부가 · 보험 등 넣은 내용과 정산 금액(정산금액 · 실마진)을 한 번에 보고 [확인하고 저장]'],
+                ['꼭 필요한 칸이 비어 있으면 확인 창에 주황색으로 보여요 · [다시 수정]을 누르면 저장하지 않고 돌아가요'],
+                ['SK 가입서류: 번호이동일 때 \'변경 전 통신사\'가 비어 있으면 고객카드의 지금 통신사로 체크 (예전엔 고객카드 전통신사가 없으면 빈칸)'],
+                ['SK 가입서류 (자필: ___ 서명) 칸: 서명 전에는 빈칸 · 서명하면 고객 이름 필기 (예전엔 서명 전 미리 보기에 \'요금할인\' 글자)']
+            ] },
             { v: 'V595', d: '2027-01-01', items: [
                 ['고객 성향 \'주의\'는 빨간 칸 흰 글씨로 · \'연락 꺼림\'은 빨간 글씨로 눈에 띄게 (고객 목록 · 고객카드)']
             ] },
