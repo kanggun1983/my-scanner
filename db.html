@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V605">
+    <link rel="stylesheet" href="crm.css?v=V606">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -9948,7 +9948,8 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                 return tbody.innerHTML = `<tr><td colspan="9" class="px-6 py-8 text-center text-gray-500 font-bold">${emptyMsg}</td></tr>`;
             }
 
-            const byVisitDesc = (a, b) => (b.visitDate || b.updatedAt || '').localeCompare(a.visitDate || a.updatedAt || '');
+            const visitKey = (c) => String(c.visitDate || regDateOf(c) || String(c.updatedAt || '').slice(0, 10) || '');   // V606 방문일 없으면 등록일 (고친 시각으로 맨 위에 안 뜨게)
+            const byVisitDesc = (a, b) => visitKey(b).localeCompare(visitKey(a));
             if (!useFilterSort && currentSort === 'urgent') {
                 const key = new Map(globalFilteredDB.map(c => { const top = getCustomerTasks(c)[0]; return [c.id, top ? [top.rank, top.order] : [99, 0]]; }));
                 globalFilteredDB.sort((a, b) => { const ka = key.get(a.id), kb = key.get(b.id); return (ka[0] - kb[0]) || (ka[1] - kb[1]) || byVisitDesc(a, b); });
@@ -9977,7 +9978,7 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
             } else if (currentFilter === 'card_off') {   // 최근에 꺼진 분 먼저 (꺼진 날을 아는 분) → 이름순
                 globalFilteredDB.sort((a, b) => String(b.pushOffAt || '').localeCompare(String(a.pushOffAt || '')) || (a.name || '').localeCompare(b.name || '', 'ko'));
             } else {
-                globalFilteredDB.sort((a,b) => (b.visitDate || b.updatedAt || '').localeCompare(a.visitDate || a.updatedAt || ''));
+                globalFilteredDB.sort(byVisitDesc);
             }
 
             const totalPages = Math.ceil(globalFilteredDB.length / itemsPerPage) || 1;
@@ -13446,11 +13447,11 @@ unsure: 글씨가 흐리거나 애매해서 확실하지 않은 항목 이름들
                     await waitAtMost(saveDoc(doc(db, 'smart_customers', m.id), { ...famFields, ...(name && isNoName(m.name) ? { name } : {}), memo: appendLine(m.memo, `${getTodayStr()} ${msgName(c)} 고객 ${rel}로 가족 연결 (${staff})`) }, { merge: true }));
                     Object.assign(m, famFields);
                 } else if (trashed) {
-                    await waitAtMost(saveDoc(doc(db, 'smart_customers', trashed.id), { deletedAt: '', deletedBy: '', ...keepRegFields(trashed), ...famFields, memo: appendLine(trashed.memo, `${getTodayStr()} ${msgName(c)} 고객 ${rel} (가족 등록 · ${staff})`) }, { merge: true }));
+                    await waitAtMost(saveDoc(doc(db, 'smart_customers', trashed.id), { deletedAt: '', deletedBy: '', ...keepRegFields(trashed), ...(trashed.visitDate ? {} : { visitDate: getTodayStr() }), ...famFields, memo: appendLine(trashed.memo, `${getTodayStr()} ${msgName(c)} 고객 ${rel} (가족 등록 · ${staff})`) }, { merge: true }));
                     m = Object.assign(trashed, { deletedAt: '' }, famFields);
                 } else {
                     const owner = ownerOf(c) ? c.manager : staff;
-                    const data = { name: name || '', phone: formatPhone(digits), salesStatus: '가망고객', regStore: regStoreName(), manager: owner, contactManager: staff, memo: `${msgName(c)} 고객 ${rel} (가족 등록)`, regDate: getTodayStr(), regBy: staff, __audit: '가족 등록', createdAt: now, ...famFields };
+                    const data = { name: name || '', phone: formatPhone(digits), salesStatus: '가망고객', regStore: regStoreName(), manager: owner, contactManager: staff, memo: `${msgName(c)} 고객 ${rel} (가족 등록)`, regDate: getTodayStr(), visitDate: getTodayStr(), regBy: staff, __audit: '가족 등록', createdAt: now, ...famFields };
                     await waitAtMost(saveDoc(doc(db, 'smart_customers', digits), data, { merge: true }));
                     delete data.__audit;
                     m = { id: digits, ...data }; customerDB.push(m);
@@ -28889,7 +28890,7 @@ familyStr + `\n` +
             const m = gfMeta(), on = document.getElementById('gfOnChk'); if (on) on.checked = gfOn();
             const row = ([car, lab, slots, note, kind, mv]) => `<div class="rounded-xl border border-gray-200 px-3 py-2.5 space-y-1.5"><div class="flex items-center justify-between gap-2"><span class="text-[15px] font-extrabold text-gray-900">${lab}</span><button type="button" data-gf-up="${escapeHtml(car)}" class="h-10 px-3 rounded-xl bg-indigo-600 text-white text-[13px] font-bold">📤 PDF · 사진 올리기</button></div>
                 <p class="text-[12px] text-gray-500">${note}</p>
-                ${slots.map(k => `<div class="flex flex-wrap items-center justify-between gap-2 text-[13px]"><span class="${m[k] && m[k].at ? 'text-emerald-800 font-bold' : 'text-gray-500'}">${m[k] && m[k].at ? '✅' : '⬜'} ${escapeHtml(GF_SLOTS[k])}${m[k] && m[k].at ? ` <span class="font-normal text-gray-500">· ${gdMD(isoDay(m[k].at))} ${escapeHtml(m[k].by || '')}</span>` : ' <span class="font-normal">· 없음</span>'}${m[k] && m[k].at && gfGeneric(k) && !GF_DRAW[k] ? (Object.keys(m[k].spots || {}).length ? ` <span class="font-normal text-emerald-700">· 자리 ${Object.keys(m[k].spots).length}곳</span>` : ' <span class="font-bold text-amber-700">· 자리를 정해 주세요</span>') : ''}</span>${m[k] && m[k].at ? `<span class="flex gap-1 flex-shrink-0 ml-auto">${gfGeneric(k) && !GF_DRAW[k] ? `<button type="button" data-gf-spot="${k}" class="h-9 px-2.5 rounded-lg border border-indigo-300 bg-indigo-50 font-bold text-indigo-800">자리 정하기</button>` : ''}<button type="button" data-gf-see="${k}" class="h-9 px-2.5 rounded-lg border border-gray-300 bg-white font-bold text-gray-700">보기</button><button type="button" data-gf-del="${k}" class="h-9 px-2.5 rounded-lg border border-red-200 bg-red-50 font-bold text-red-700">지우기</button></span>` : ''}</div>`).join('')}${mv && mv.custom ? `<button type="button" data-gf-mvdel="${escapeHtml(mv.id)}" class="h-9 px-3 rounded-lg border border-gray-300 bg-white text-[12.5px] font-bold text-gray-600">이 알뜰폰 브랜드 빼기</button>` : ''}</div>`;
+                ${slots.map(k => `<div class="flex flex-wrap items-center justify-between gap-2 text-[13px]"><span class="${m[k] && m[k].at ? 'text-emerald-800 font-bold' : 'text-gray-500'}">${m[k] && m[k].at ? '✅' : '⬜'} ${escapeHtml(GF_SLOTS[k])}${m[k] && m[k].at ? ` <span class="font-normal text-gray-500">· ${gdMD(isoDay(m[k].at))} ${escapeHtml(m[k].by || '')}${m[k].hd ? ' · 카톡용 2배 있음' : ' · <span class="text-amber-700">카톡용 2배 없음</span>'}</span>` : ' <span class="font-normal">· 없음</span>'}${m[k] && m[k].at && gfGeneric(k) && !GF_DRAW[k] ? (Object.keys(m[k].spots || {}).length ? ` <span class="font-normal text-emerald-700">· 자리 ${Object.keys(m[k].spots).length}곳</span>` : ' <span class="font-bold text-amber-700">· 자리를 정해 주세요</span>') : ''}</span>${m[k] && m[k].at ? `<span class="flex gap-1 flex-shrink-0 ml-auto">${gfGeneric(k) && !GF_DRAW[k] ? `<button type="button" data-gf-spot="${k}" class="h-9 px-2.5 rounded-lg border border-indigo-300 bg-indigo-50 font-bold text-indigo-800">자리 정하기</button>` : ''}<button type="button" data-gf-see="${k}" class="h-9 px-2.5 rounded-lg border border-gray-300 bg-white font-bold text-gray-700">보기</button><button type="button" data-gf-del="${k}" class="h-9 px-2.5 rounded-lg border border-red-200 bg-red-50 font-bold text-red-700">지우기</button></span>` : ''}</div>`).join('')}${mv && mv.custom ? `<button type="button" data-gf-mvdel="${escapeHtml(mv.id)}" class="h-9 px-3 rounded-lg border border-gray-300 bg-white text-[12.5px] font-bold text-gray-600">이 알뜰폰 브랜드 빼기</button>` : ''}</div>`;
             const ex = gfExtraGroups(), hd = (t, sub) => `<p class="pt-2 text-[14px] font-extrabold text-gray-800">${t}<span class="block text-[12px] font-medium text-gray-500">${sub}</span></p>`;
             box.innerHTML = hd('휴대폰 (SK · KT · LG U+)', '서류 칸마다 자동으로 채워져요') + GF_CARS.map(row).join('')
                 + hd('인터넷 · TV', '올린 뒤 [자리 정하기]로 고객 이름 · 번호 · 날짜 · 이름 필기 · 서명 자리를 찍어 주세요') + ex.filter(x => x[4] === 'wired').map(row).join('')
@@ -33542,7 +33543,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V605';
+        const APP_VER = 'V606';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -33557,6 +33558,11 @@ familyStr + `\n` +
                 ['카톡 · 공유로 보내는 가입서류는 2배 크기로 만들어서 출력해도 글씨가 덜 깨져요'],
                 ['설정에서 가입서류 PDF를 다시 올리면 서류 바탕 글씨까지 2배로 선명해져요'],
                 ['안내서 탭 빨간 숫자가 목록의 개통등록 전 안내서와 맞게 나와요 (지운 안내서 · 이미 개통등록한 안내서는 안 세요)']
+            ] },
+            { v: 'V606', d: '2027-01-02', items: [
+                ['새 가족 등록으로 만든 고객은 등록한 날이 방문일로 들어가요'],
+                ['방문일이 없는 고객은 등록일 기준으로 줄 세워서 고객 목록 맨 위에 계속 뜨지 않아요'],
+                ['설정 가입서류 칸에 카톡용 2배 서류가 저장됐는지 보여요']
             ] },
             { v: 'V603', d: '2027-01-02', items: [
                 ['알뜰폰 요금제표(U+유모바일 · KT M모바일 · 세븐모바일 · 헬로모바일)를 넣었어요: 요금제 칸에서 고르면 월정액 · 프로모션 할인이 자동으로 들어가요'],
