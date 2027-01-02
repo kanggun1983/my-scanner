@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V603">
+    <link rel="stylesheet" href="crm.css?v=V604">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -28999,13 +28999,18 @@ familyStr + `\n` +
                 const cimgs = mode === 'save' || !(document.getElementById('gdCardImgOn') || {}).checked ? [] : gdCardImgs(g);   // 📷 V438 카드 안내 사진
                 const cardLinks = cimgs.map(x => `\n💳 ${x.name} 안내 ▶ ${x.img}`).join('');
                 const withLink = (lk) => `${text}${lk ? `\n안내서 보기 ▶ ${lk}` : ''}${cardLinks}${card}`;   // 안내서 링크 + 📇 명함 (V203) + 💳 카드 안내 (V438)
-                if (mode === 'save') { const a = document.createElement('a'); a.href = url; a.download = gdFileName(g); document.body.appendChild(a); a.click(); a.remove(); status('⬇️ 사진으로 저장했어요.', 'green'); return; }
+                const fOn = !!(document.getElementById('gdFormOn') || {}).checked;   // V604 가입서류도 같이
+                if (mode === 'save') { const a = document.createElement('a'); a.href = url; a.download = gdFileName(g); document.body.appendChild(a); a.click(); a.remove();
+                    let fn = 0; if (fOn) { const L = await gfImages(g); for (const it of L) { await new Promise(r => setTimeout(r, 350)); const b = document.createElement('a'); b.href = it.url; b.download = gfFileName(g, it.k); document.body.appendChild(b); b.click(); b.remove(); fn++; } }
+                    status(`⬇️ 사진으로 저장했어요${fn ? ` (가입서류 ${fn}장 같이)` : ''}.`, 'green'); return; }
                 if (mode === 'share') {
                     const blob = await (await fetch(url)).blob(), file = new File([blob], gdFileName(g), { type: 'image/jpeg' });
                     const cfiles = []; for (const x of cimgs) { try { const b = await (await fetch(x.img)).blob(); cfiles.push(new File([b], `카드안내_${String(x.name).replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 30)}.jpg`, { type: b.type || 'image/jpeg' })); } catch (e) { console.warn('카드 안내 사진 못 받음', e); } }   // 📷 V438
-                    const files = [file, ...cfiles];
-                    if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files, text: text + card }); await gdMarkSent(g, '공유', !!card); status(`📤 보냈어요${cfiles.length ? ` (카드 안내 사진 ${cfiles.length}장 같이)` : ''}.`, 'green'); }
-                    else if (cfiles.length && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: text + cardLinks + card }); await gdMarkSent(g, '공유', !!card); status('📤 보냈어요. (이 폰은 사진 여러 장 공유가 안 돼서 카드 안내는 링크로)', 'green'); }
+                    const ffiles = fOn ? await gfFiles(g) : [];   // V604 가입서류도 같이
+                    const files = [file, ...ffiles, ...cfiles], fw = ffiles.length ? ` · 가입서류 ${ffiles.length}장` : '';
+                    if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files, text: text + card }); await gdMarkSent(g, '공유', !!card); status(`📤 보냈어요${cfiles.length || ffiles.length ? ` (${[ffiles.length ? `가입서류 ${ffiles.length}장` : '', cfiles.length ? `카드 안내 사진 ${cfiles.length}장` : ''].filter(Boolean).join(' · ')} 같이)` : ''}.`, 'green'); }
+                    else if (ffiles.length && cfiles.length && navigator.canShare && navigator.canShare({ files: [file, ...ffiles] })) { await navigator.share({ files: [file, ...ffiles], text: text + cardLinks + card }); await gdMarkSent(g, '공유', !!card); status(`📤 보냈어요 (가입서류 ${ffiles.length}장 같이 · 카드 안내는 링크로).`, 'green'); }
+                    else if ((cfiles.length || ffiles.length) && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: text + cardLinks + card }); await gdMarkSent(g, '공유', !!card); status(`📤 보냈어요. (이 폰은 사진 여러 장 공유가 안 돼서 안내서만${fw ? ' · 가입서류는 [사진 저장]으로 받아 보내 주세요' : ' · 카드 안내는 링크로'})`, 'green'); }
                     else { const a = document.createElement('a'); a.href = url; a.download = gdFileName(g); document.body.appendChild(a); a.click(); a.remove(); status('이 폰은 바로 공유가 안 돼서 사진으로 저장했어요. 카톡에서 사진으로 보내 주세요.', 'gray'); }
                     return;
                 }
@@ -29051,6 +29056,7 @@ familyStr + `\n` +
                 ${gdFormFirst(g) ? '' : gfDoneHtml(g)}
                 <section class="rounded-2xl border border-gray-200 bg-white p-3 space-y-2">
                     <h3 class="text-[15px] font-bold text-gray-900">고객에게 보내기</h3>
+                    ${gfPagesFor(g).length && g.st && g.st !== 'draft' ? `<label class="flex items-center gap-2 text-[14px] font-bold text-gray-800 min-h-[40px]"><input type="checkbox" id="gdFormOn" class="w-5 h-5 accent-indigo-600 flex-shrink-0" checked><span>가입서류도 같이 보내기 <span class="text-[12px] font-normal text-gray-500">(카톡 · 공유 · 사진 저장 · ${gfPagesFor(g).length}장)</span></span></label>` : ''}
                     ${(() => { const ci = gdCardImgs(g); return ci.length ? `<label class="flex items-center gap-2 text-[14px] font-bold text-gray-800 min-h-[40px]"><input type="checkbox" id="gdCardImgOn" class="w-5 h-5 accent-indigo-600 flex-shrink-0" ${gdCardImgPref() ? 'checked' : ''}><span>💳 카드 안내 사진도 같이 보내기 <span class="text-[12px] font-normal text-gray-500">(${escapeHtml(ci.map(x => x.name).join(', '))})</span></span></label>` : ''; })()}
                     <label class="flex items-center gap-2 text-[14px] font-bold text-gray-800 min-h-[40px]"><input type="checkbox" id="gdCardOn" class="w-5 h-5 accent-indigo-600 flex-shrink-0" ${gdCardPref() ? 'checked' : ''}>📇 명함 링크도 같이 보내기 <span class="font-normal text-[12px] text-gray-500">(담당 직원 명함)</span></label>
                     ${relay ? `<button type="button" data-gd-send="auto" class="w-full h-12 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[15px] font-bold flex items-center justify-center gap-2"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i>문자로 보내기 (매장 폰에서 바로)</button>` : ''}
@@ -33511,7 +33517,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V603';
+        const APP_VER = 'V604';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -33519,6 +33525,9 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V604', d: '2027-01-02', items: [
+                ['서명 완료 화면 카톡 · 공유와 사진 저장에 가입서류도 같이 들어가요 (가입서류도 같이 보내기 체크)']
+            ] },
             { v: 'V603', d: '2027-01-02', items: [
                 ['알뜰폰 요금제표(U+유모바일 · KT M모바일 · 세븐모바일 · 헬로모바일)를 넣었어요: 요금제 칸에서 고르면 월정액 · 프로모션 할인이 자동으로 들어가요'],
                 ['U+유모바일은 정책표에 할인 뒤 금액만 있어서, 전산의 월정액을 적으면 할인이 자동으로 계산돼요']
