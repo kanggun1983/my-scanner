@@ -23,7 +23,7 @@
 
     <!-- ⚡ V333 화면 스타일을 미리 만든 파일(crm.css)로 — 예전엔 폰이 열 때마다 Tailwind로 스타일을 새로 만들어서 첫 화면이 느렸음
          · db.html을 고치면 crm.css도 다시 만들어요 (빠진 스타일이 있어도 아래 안전망이 몇 초 뒤 채워 줌) · V432 다시 만듦 · V494 예전 스타일 전부 + 새 스타일 (Tailwind 3.4.17 · content = db.html) -->
-    <link rel="stylesheet" href="crm.css?v=V601">
+    <link rel="stylesheet" href="crm.css?v=V603">
     <script>window.addEventListener('load', function () { setTimeout(function () { try { var s = document.createElement('script'); s.src = 'https://cdn.tailwindcss.com'; s.async = true; document.head.appendChild(s); } catch (e) {} }, 4000); });</script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -26888,22 +26888,31 @@ familyStr + `\n` +
             const addFee = gdPr(g).filter(x => x && (x.kind === '부가' || x.kind === '보험')).reduce((t, x) => t + gdNum(x.fee), 0);   // 부가·보험 월 금액 (유지 기간 동안 · 별도)
             return { price, pub, icard, loan, n, month, fee, pfee, sel, wel, comb, card, promo, planRaw, planNet, addFee, total: month + planNet };
         }
-        const GD_PROMO_KNOWN = { um: { 'LTE (2.5GB+/200분)': [22500, 9600] }, hl: { 'DATA 걱정없는 유심 5GB': [41500, 24000] } };   // V601 [할인 전 월정액, 프로모션 할인]
-        const gdPlanKey = (v) => String(v || '').toUpperCase().replace(/[\s()[\]·\-_/+]/g, '');
-        function gdPlanSame(a, b) { const x = gdPlanKey(a), y = gdPlanKey(b); if (!x || !y) return false; if (x === y) return true; return Math.min(x.length, y.length) >= 6 && (x.startsWith(y) || y.startsWith(x)); }   // 'DATA걱정없는유심5G' = 'DATA 걱정없는 유심 5GB'
-        function gdPromoKnown(g) { try { if (!gdPromoOn(g)) return null; const T = GD_PROMO_KNOWN[gfMvOf(g.mvnoName).id] || {}, pn = (g.plan && g.plan.name) || ''; const k = Object.keys(T).find(n => gdPlanSame(n, pn)); return k ? { name: k, fee: T[k][0], promo: T[k][1] } : null; } catch (e) { return null; } }   // V599 USIM 요금 할인 프로모션 (요금제마다 금액이 달라요 · 전에 적은 금액은 기억)
-        function gdPromoOn(g) { try { return !!g && g.kind === 'usim' && g.carrier === '알뜰폰' && g.actType !== '기기변경' && ['um', 'hl'].includes((gfMvOf(g.mvnoName) || {}).id); } catch (e) { return false; } }
+        // V603 알뜰폰 요금제표 (정책표 1월 1일 기준) · 이름|할인 뒤 매달 금액|할인 전 월정액(전산 기본료 · 모르면 비움) — 정책이 바뀌면 여기만 고치면 돼요
+        const GD_MV_PLANS = { um: `LTE 스페셜 플러스 [약정형1]|40900;LTE 스페셜 [약정형1]|33900;데이터플러스 (15GB+/100분) [약정형1]|28500;데이터플러스 (10GB+/통화기본) [약정형1]|24400;LTE (15GB+/100분) [약정형1]|26200;LTE (10GB+/통화기본) [약정형1]|21900;LTE 스페셜 플러스 N|41900;LTE 스페셜 프로|41900;LTE 스페셜|34900;LTE (15GB+/100분)|27200;LTE (10GB+/통화기본)|22900;LTE (7GB+3M/500분) / 외국인전용|22900;데이터플러스 (17GB+/통화기본)|22900;데이터플러스 (15GB+/100분)|29500;데이터플러스 (10GB+/통화기본)|25400;5G (31GB+/통화기본)|36650;5G 스페셜프로|50500;5G (125GB+/통화기본)|42100;5G (95GB+/통화기본)|40900;5G (80GB+/통화기본)|39700;5G (50GB+/통화기본)|37850;5G (15GB+/300분)|16900;다섯비 (71GB+/통화기본)|35600;LTE (7GB+/통화기본) [약정형1]|17600;LTE (9GB/3000분)|15900;LTE (7GB+/통화기본)|18600;LTE (6GB+/통화기본)|17600;LTE (4.5GB+/통화기본)|15900;다섯비 (7GB+/통화기본)|19300;LTE (1GB+/통화기본) [약정형1]|12400;LTE (5GB+/200분)|14900;LTE (1GB+/통화기본)|13400;LTE (2.5GB+/200분)|12900|22500;LTE (6GB/통화기본)|11500;LTE (4GB/통화기본)|10900;5G (15GB/300분)|14400;5G (10GB/200분)|9900;5G (5GB/통화기본)|10900;LTE (1GB+/100분)|9900;LTE (2.5GB/통화기본)|9500;LTE (1.5GB/통화기본)|7900;LTE (2.5GB/200분)|6900;LTE (1.5GB/150분)|6500;5G (5GB/200분)|8900`, km: `M 알뜰 1.5GB 100분|5500|15900;M 알뜰 2.5GB|6500|20000;통화맘껏4.5GB|6400|47500;통화맘껏10GB|10400|26400;통화맘껏15GB|12400|31900;M 알뜰 안심|7500|18900;M 알뜰 안심 2.5GB|9500|22200;M 라이트 4.5GB 플러스|12000|26000;M 라이트 6GB 플러스|13000|28000;M 라이트 10GB 플러스|16000|32000;M 라이트7GB 플러스|14000|30000;시니어안심2GB+|5900|28000;시니어안심2GB+(후후)|6500|25000;시니어모두다맘껏4GB+(후후)|8500|28000;키즈 안심 2GB+|5900|20000;키즈 안심 4GB+|6900|22000;키즈 안심 8GB+|10900|28000;시니어 모두다 맘껏 8GB+|11900|30000;청소년 데이터맘껏 1GB+/300분|14300|32000;M 스페셜 2.2GB 100분|13900|22500;M 스페셜 5GB 100분|16000|25300;M 스페셜 7GB 플러스|17900|35200;M 스페셜 7GB(모아진)|18400|35200;M 스페셜 10GB(모아진)|20900|39600;M 스페셜 15GB(모아진)|22900|48400;M 프리미엄 15GB 100분|25900|36300;M 프리미엄 11GB|33500|44900;M 프리미엄 100GB|39400|51900;M 프리미엄 일5GB|39400|51900;M 스페셜 10GB 플러스|20400|39600;M 스페셜 15GB 플러스|22400|48400;모두다 맘껏 11GB+(웨이브베이직)|36600|51000;모두다 맘껏 100GB+(웨이브베이직)|41700|66000;모두다 맘껏 11GB+(멜론 FREE)|36300|51000;M 스페셜 7GB(밀리의서재)|18400|31000;M 스페셜 10GB(밀리의서재)|20900|40000;M 스페셜 15GB(밀리의서재)|22900|43000;M 프리미엄 15GB 100분(밀리의서재)|26400|37000;M 프리미엄 11GB(밀리의서재)|34000|45900;M 프리미엄 100GB(밀리의서재)|39900|52900;M 스페셜 7GB(지니뮤직)|20300|31000;M 프리미엄 11GB(지니뮤직)|36900|45900;M 프리미엄 15GB 100분(지니뮤직)|28900|37000;M 프리미엄 11GB(CU 20%할인)|34000|51000;M 스페셜 10GB(CU 20%할인)|21400|39600;M 스페셜 15GB(CU 20%할인)|22900|48400;M 프리미엄 100GB(CU 20%할인)|39900|66000;M 프리미엄 15GB 100분(CU 20%할인)|26400|47300;M 프리미엄 15GB 300분(CU 20%할인)|29000|55000;5G M 알뜰 3GB|9900|28000;5G M 알뜰 6GB|11900|33000;5G M 알뜰 10GB|13900|42000;5G M 알뜰 15GB|16900|44000;5G M 알뜰 20GB|18900|46000;5G M 알뜰 3GB 200분|8800|20000;5G M 알뜰 6GB 200분|10900|24000;5G M 알뜰 10GB 200분|12900|30000;5G M 알뜰 15GB 200분|15900|36000;5G M 알뜰 20GB 200분|17900|40000;5G M 스페셜 14GB|37000|55000;5G M 스페셜 30GB|41700|61000;5G M 프리미엄 110GB|46900|69000;5G M 프리미엄 200GB|53900|77000;5G 모두다 맘껏 70GB+|44100|64000;5G 모두다 맘껏 90GB+|45300|66000`, sv: `LTE 알뜰 (100GB+/통화맘껏)|42790|55000;LTE 알뜰 (11GB+/통화맘껏)|36140|49060;LTE 알뜰 (15GB+/100분)|25740|47300;LTE 알뜰 (10GB+/통화맘껏)|19640|50600;LTE 알뜰 (7GB+/통화맘껏)|19140|48400;LTE 알뜰 (3GB+/200분)|14340|36300;LTE 알뜰 (1GB+/통화맘껏)|13340|33000;LTE 알뜰 (15GB/200분)|15750|42900;LTE 알뜰 (8GB/2000분)|12210|40700;LTE 알뜰 (6GB/2000분)|10780|38500;LTE 알뜰 (4GB/2000분)|10340|33000;LTE 알뜰 (2GB/2000분)|6820|27500;글로벌 300 (11GB+/통화맘껏)|46040|58960;글로벌 300 (15GB+/100분)|35640|57200;글로벌 300 (10GB+/통화맘껏)|29540|60500;글로벌 300 (7GB+/통화맘껏)|29040|58300;글로벌 300 (1GB+/통화맘껏)|23240|42900;글로벌 100 (11GB+/통화맘껏)|41640|54560;글로벌 100 (15GB+/100분)|31240|52800;글로벌 100 (10GB+/통화맘껏)|25140|56100;글로벌 100 (7GB+/통화맘껏)|24640|53900;글로벌 100 (1GB+/통화맘껏)|18840|38500`, hl: `DATA 걱정없는 유심 1GB|12900|24000;DATA 걱정없는 유심 2.5GB|25100|33000;DATA 걱정없는 유심 4.5GB|14500|39900;DATA 걱정없는 유심 5GB|17500|41500;데이터 속도 걱정없는 유심 7GB|22900|45100;DATA 걱정없는 유심 7GB|18500|45100;DATA 걱정없는 유심 10GB|25000|48400;DATA 걱정없는 유심 15GB|29700|49500;DATA 걱정없는 유심 100GB|41500|52800;DATA 걱정없는 유심 일5GB|41500|51700;The 착한 데이터 유심 0GB|7500|13000;The 착한 데이터 유심 1.3GB|7900|19690;The 착한 데이터 유심 1.5GB|9900|33000;The 착한 데이터 유심 2.5GB|8500|22660;The 착한 데이터 유심 3.6GB|10800|25740;The 착한 데이터 유심 9GB 3000분|17000|37400;The 착한 데이터 유심 11GB|33990|49390;슬림 유심 1G 100분|8800|19800;슬림 유심 500MB 50분|3300|6490;슬림 유심 1GB 50분|4950|10890;슬림 유심 1GB 100분|5170|11000;슬림 유심 2GB 200분|6600|20130;보편 유심 3.5GB 150분|11000|20900;보편 유심 5GB 100분|11550|22000;보편 유심 5GB 200분|9900|24950;보편 안심 유심 1GB 100분|22000|22000;보편 안심 유심 3GB 200분|13900|32990;보편 안심 유심 5GB 200분|14400|31500;보편 안심 유심 6GB 200분|35000|35000;보편 안심 유심 10GB 100분|22000|39500;보편 안심 유심 15GB 100분|28820|45100;보편 안심 유심 15GB 180분|33000|46200;보편 안심 유심 15GB 300분|34650|48400;청소년 안심 유심 27|16500|27500;청소년 안심 유심 4.5GB|18000|37900;청소년 안심 유심 5GB|16500|41500;청소년 안심 유심 1GB|15000|22000;청소년 안심 유심 1GB 100분|14000|19000;데이터 유심 10GB|10780|13200;데이터 유심 20GB|14080|18700;LTE 유심 복지 3.5GB 150분|11000|16500;5G 라이트 유심 15GB 300분|24900|55000;5G유심 15GB 300분|21900|55000;건강케어 유심 5GB|19300|41500;건강케어 유심 7GB|20500|45100;건강케어 유심 11GB|35600|49390;건강케어 유심 15GB 100분|30820|45100;쿠폰팩 유심 일5GB|43900|51700;쿠폰팩 유심 7GB|20900|45100;쿠폰팩 유심 10GB|27400|48400;쿠폰팩 유심 15GB|32100|49500;쿠폰팩 유심 11GB|36390|49390;쿠폰팩 유심 15GB 100분|31220|45100;쿠폰팩 유심 1GB|15300|24000;쿠폰팩 데이터 더주는 유심 일5GB|46000|51700;쿠폰팩 데이터 더주는 유심 7GB|23000|45100;쿠폰팩 데이터 더주는 유심 10GB|29500|48400;쿠폰팩 데이터 더주는 유심 15GB|34200|49500;쿠폰팩 데이터 더주는 유심 11GB|38490|49390;쿠폰팩 데이터 더주는 유심 15GB 100분|33320|45100` };
+        const GD_MV_PLAN_MAP = {};
+        function gdMvPlans(id) { if (!GD_MV_PLAN_MAP[id]) GD_MV_PLAN_MAP[id] = String(GD_MV_PLANS[id] || '').split(';').filter(Boolean).map(r => { const [n, net, fee] = r.split('|'); return { n, net: Number(net) || 0, fee: Number(fee) || 0 }; }); return GD_MV_PLAN_MAP[id]; }
+        const gdPlanKey = (v) => String(v || '').toUpperCase().replace(/[\s()[\]·\-_/]/g, '');
+        function gdPlanSame(a, b) { const x = gdPlanKey(a), y = gdPlanKey(b); if (!x || !y) return false; if (x === y) return true; return Math.min(x.length, y.length) >= 6 && Math.abs(x.length - y.length) <= 2 && (x.startsWith(y) || y.startsWith(x)); }   // 'DATA걱정없는유심5G' = 'DATA 걱정없는 유심 5GB'
+        function gdMvPlanOf(id, pn) { const L = gdMvPlans(id), k = gdPlanKey(pn); if (!k) return null; const ex = L.find(p => gdPlanKey(p.n) === k); if (ex) return ex; const c = L.filter(p => gdPlanSame(p.n, pn)); return c.length === 1 ? c[0] : null; }
+        function gdPromoKnown(g) {   // { name, fee(할인 전 · 모르면 0), net(할인 뒤), promo }
+            try { if (!gdPromoOn(g)) return null; const r = gdMvPlanOf(gfMvOf(g.mvnoName).id, (g.plan && g.plan.name) || ''); if (!r) return null;
+                const fee = r.fee || 0; return { name: r.n, fee, net: r.net, promo: fee ? Math.max(0, fee - r.net) : 0 }; } catch (e) { return null; }
+        }   // V599 USIM 요금 할인 프로모션 (요금제마다 금액이 달라요 · 전에 적은 금액은 기억)
+        function gdPromoOn(g) { try { return !!g && g.kind === 'usim' && g.carrier === '알뜰폰' && g.actType !== '기기변경' && ['um', 'hl', 'km', 'sv'].includes((gfMvOf(g.mvnoName) || {}).id); } catch (e) { return false; } }
         function gdPromoAuto(g) {
             if (!gdPromoOn(g)) return 0;
             const id = gfMvOf(g.mvnoName).id, pn = String((g.plan && g.plan.name) || '').trim(); if (!pn) return 0;
             try { const prev = (typeof gdList !== 'undefined' ? gdList : []).filter(x => x && x !== g && x.id !== g.id && x.plan && x.plan.promo !== undefined && x.plan.promo !== null && gdPlanSame(x.plan.name, pn) && (gfMvOf(x.mvnoName) || {}).id === id).sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))[0];
                 if (prev) return gdNum(prev.plan.promo); } catch (e) {}
-            const kn = gdPromoKnown(g); return kn ? kn.promo : 0;
+            const kn = gdPromoKnown(g); if (!kn) return 0; if (kn.promo) return kn.promo;
+            const fee = gdNum((g.plan || {}).fee); return fee > kn.net ? fee - kn.net : 0;   // 할인 전 금액을 모르는 요금제 = 적은 월정액 − 할인 뒤 금액
         }
         function gdPromoFixHtml(g) {   // V601 월정액에 할인 뒤 금액을 적었으면 알려 주고 한 번에 고치기
             if (!gdPromoOn(g)) return '';
             const W = (n) => `${Math.round(Number(n) || 0).toLocaleString('ko-KR')}원`, kn = gdPromoKnown(g), fee = gdNum((g.plan || {}).fee), pr = gdPromo(g), sel = g.sup === '선약' && !gdNoSel(g) ? Math.round(fee * 0.25) : 0;
-            if (kn && fee && fee !== kn.fee) return `<div class="rounded-xl border border-red-300 bg-red-50 p-2.5 space-y-2"><p class="text-[13px] font-bold text-red-700 leading-relaxed">${escapeHtml(kn.name)} 월정액은 ${W(kn.fee)}이에요 · 프로모션 할인 ${W(kn.promo)}을 빼면 매달 ${W(kn.fee - kn.promo)}이에요. 지금 월정액이 ${W(fee)}으로 적혀 있어요.</p><button type="button" data-gd-promofix class="w-full h-11 rounded-xl bg-red-600 text-white text-[14px] font-bold">월정액 ${W(kn.fee)} · 할인 ${W(kn.promo)}으로 맞추기</button></div>`;
+            if (kn && !kn.fee && fee && fee <= kn.net) return `<p class="rounded-xl border border-red-300 bg-red-50 px-2.5 py-2 text-[13px] font-bold text-red-700 leading-relaxed">${escapeHtml(kn.name)}은 할인 뒤 매달 ${W(kn.net)}이에요. 월정액에는 전산의 할인 전 월정액을 적어 주세요 (할인은 월정액 − ${W(kn.net)}으로 자동).</p>`;
+            if (kn && kn.fee && fee !== kn.fee) return `<div class="rounded-xl border border-red-300 bg-red-50 p-2.5 space-y-2"><p class="text-[13px] font-bold text-red-700 leading-relaxed">${escapeHtml(kn.name)} 월정액은 ${W(kn.fee)}이에요 · 프로모션 할인 ${W(kn.promo)}을 빼면 매달 ${W(kn.fee - kn.promo)}이에요. ${fee ? `지금 월정액이 ${W(fee)}으로 적혀 있어요.` : ''}</p><button type="button" data-gd-promofix class="w-full h-11 rounded-xl bg-red-600 text-white text-[14px] font-bold">월정액 ${W(kn.fee)} · 할인 ${W(kn.promo)}으로 맞추기</button></div>`;
             if (fee && pr && pr >= fee - sel) return `<p class="rounded-xl border border-red-300 bg-red-50 px-2.5 py-2 text-[13px] font-bold text-red-700 leading-relaxed">프로모션 할인이 요금보다 커요. 월정액에는 할인 전 금액(전산의 기본료)을 적어 주세요.</p>`;
             return '';
         }
@@ -27630,7 +27639,7 @@ familyStr + `\n` +
             document.getElementById('gdTitle').textContent = `${dev ? '단말 구매' : '유심단독'} 안내서`;
             document.getElementById('gdDraft').classList.remove('hidden');
             const kd = g.keep.code ? computeKeepDate(g.date, g.keep.code) : '';
-            let h = `<datalist id="gdPlanList">${gdPlanNames(g.carrier).map(n => `<option value="${escapeHtml(n)}"></option>`).join('')}</datalist><datalist id="gdModelList">${gdModelNames(g.carrier).map(n => `<option value="${escapeHtml(n)}"></option>`).join('')}</datalist>`;
+            let h = `<datalist id="gdPlanList">${(g.carrier === '알뜰폰' && gfMvOf(g.mvnoName) && gdMvPlans(gfMvOf(g.mvnoName).id).length ? gdMvPlans(gfMvOf(g.mvnoName).id).map(p => p.n) : gdPlanNames(g.carrier)).map(n => `<option value="${escapeHtml(n)}"></option>`).join('')}</datalist><datalist id="gdModelList">${gdModelNames(g.carrier).map(n => `<option value="${escapeHtml(n)}"></option>`).join('')}</datalist>`;
             h += gdSec('매장 · 고객', `<div class="grid grid-cols-2 gap-2">
                     ${gdLbl('안내서에 찍힐 매장 이름', gdInp('store.name', g.store.name, { ph: '예) 폰값연구소' }))}
                     ${gdLbl('매장 전화 (선택)', gdInp('store.tel', g.store.tel, { type: 'tel', ph: '예) 053-000-0000' }))}
@@ -27790,6 +27799,7 @@ familyStr + `\n` +
                 if (c && c.name && !gd.name) { gd.name = String(c.name).slice(0, 30); gdPutInput('name', gd.name); }
             }
             if (path === 'mvnoName') { const nb = document.getElementById('gdUsimNfc'); if (nb) nb.classList.toggle('hidden', !(gd.carrier === '알뜰폰' && usimMvnoKnown(gd.mvnoName))); { const uk = document.getElementById('gdUsimUnk'); if (uk) uk.classList.toggle('hidden', !gdUsimUnknown(gd)); } if (gdUsimAuto()) gdPutInput('usim.fee', gd.usim.fee); const jb = document.getElementById('gdJoinBox'); if (jb) { const on = joinFeeBrand(gd.mvnoName); jb.classList.toggle('hidden', !on); if (on) gdPutInput('join.fee', gdJoinOf(gd).fee || ''); } }   // 💳 V514 · 가입비는 세븐모바일만
+            if (path === 'plan.name') { const kn = gdPromoKnown(gd); if (kn && kn.fee && (!gd.plan.fee || gd.plan.feeAuto)) { gd.plan.fee = kn.fee; gd.plan.feeAuto = true; gdPutInput('plan.fee', kn.fee); if (gd.plan.promo === undefined || gd.plan.promo === null || gd.plan.promoAuto) { gd.plan.promo = kn.promo; gd.plan.promoAuto = true; gdPutInput('plan.promo', kn.promo); } } }   // V603 알뜰 요금제표
             if (path === 'plan.name') { const f = gdPlanFee(gd.carrier, gd.plan.name); if (f && (!gd.plan.fee || gd.plan.feeAuto)) { gd.plan.fee = f; gd.plan.feeAuto = true; gdPutInput('plan.fee', f); } }
             if (path === 'keep.target') { const f = gdPlanFee(gd.carrier, gd.keep.target); if (f && (!gd.keep.targetFee || gd.keep.feeAuto)) { gd.keep.targetFee = f; gd.keep.feeAuto = true; gdPutInput('keep.targetFee', f); } }
             if (path === 'keep2.target') { const f = gdPlanFee(gd.carrier, gd.keep2.target); if (f && (!gd.keep2.targetFee || gd.keep2.feeAuto)) { gd.keep2.targetFee = f; gd.keep2.feeAuto = true; gdPutInput('keep2.targetFee', f); } }   // 📶 V368
@@ -27877,7 +27887,7 @@ familyStr + `\n` +
                 gdRender(); return;
             }
             if (e.target.closest('[data-gd-showdisc]')) { gd.showDisc = true; gdRender(); return; }
-            if (e.target.closest('[data-gd-promofix]')) { const kn = gdPromoKnown(gd); if (kn) { gd.plan.fee = kn.fee; gd.plan.promo = kn.promo; gdDirty = true; } gdRender(); return; }   // V601
+            if (e.target.closest('[data-gd-promofix]')) { const kn = gdPromoKnown(gd); if (kn && kn.fee) { gd.plan.fee = kn.fee; gd.plan.feeAuto = true; gd.plan.promo = kn.promo; gdDirty = true; } gdRender(); return; }   // V601
             if (e.target.closest('[data-gd-ppadd]')) { const m = gd.money = gd.money || {}; m.parts = gdPayParts(m).concat([{ date: '', amt: 0 }]).slice(0, 10); gdDirty = true; gdRender(); return; }   // 💸 V396
             { const dl = e.target.closest('[data-gd-ppdel]'); if (dl) { const m = gd.money || {}; m.parts = gdPayParts(m).filter((x, i) => i !== +dl.dataset.gdPpdel); gdPaySync(m); gdDirty = true; gdRender(); return; } }
             if (e.target.closest('[data-gd-k2add]')) { gd.keep2 = { code: 'M6', target: '', targetFee: 0, ...(gd.keep2 || {}), on: true }; if (!gd.keep2.code) gd.keep2.code = 'M6'; gdDirty = true; gdRender(); return; }   // 📶 V368
@@ -28439,7 +28449,7 @@ familyStr + `\n` +
             return {
                 name: g.name || '', phone: g.phone ? formatPhone(phoneDigits(g.phone)) : '', dob: gfDob(f.dob), addr: f.addr || '', email: f.email || '', bill: f.bill || '', pay: f.pay || '', bank: f.bank || '', acct: f.acct || '',
                 hOther: !!f.hOther, hName: f.hOther ? (f.hName || '') : (f.pay ? g.name || '' : ''), hRel: f.hOther ? (f.hRel || '') : (f.pay ? '본인' : ''), hDob: f.hOther ? gfDob(f.hDob) : (f.pay ? gfDob(f.dob) : ''),
-                usim: f.usim || '', usimModel: f.usimModel || '', limit: f.limit === '미가입' ? '미가입' : '가입', usimTxt: [f.usimModel, f.usim].map(v => String(v || '').trim()).filter(Boolean).join(' / '), adds: gdPr(g).filter(p => (p.kind === '부가' || p.kind === '보험') && String(p.name || '').trim()).map(p => String(p.name).trim()).join(', '), ins: gdPr(g).filter(p => p.kind === '보험').map(p => String(p.name || '')).join(' '), area: gfArea(String(f.area || '').trim() || f.addr), uBuy: f.uBuy || '', uModel: f.uModel || '', uAmt: (() => { const n = gdNum(f.uAmt); return n > 0 ? n.toLocaleString('ko-KR') : ''; })(), newNum: f.newNum || '', prev: f.prev || gfPrevOf(g, customerDB.find(x => x.id === g.custId) || gdFindCust(g.phone) || {}), prevName: f.prevName || '', type: g.actType || '신규', usimOnly: !dev,
+                usim: f.usim || '', usimModel: f.usimModel || '', limit: f.limit === '미가입' ? '미가입' : '가입', rnd: f.rnd === '동의' || f.rnd === '미동의' ? f.rnd : '', usimTxt: [f.usimModel, f.usim].map(v => String(v || '').trim()).filter(Boolean).join(' / '), adds: gdPr(g).filter(p => (p.kind === '부가' || p.kind === '보험') && String(p.name || '').trim()).map(p => String(p.name).trim()).join(', '), ins: gdPr(g).filter(p => p.kind === '보험').map(p => String(p.name || '')).join(' '), area: gfArea(String(f.area || '').trim() || f.addr), uBuy: f.uBuy || '', uModel: f.uModel || '', uAmt: (() => { const n = gdNum(f.uAmt); return n > 0 ? n.toLocaleString('ko-KR') : ''; })(), newNum: f.newNum || '', prev: f.prev || gfPrevOf(g, customerDB.find(x => x.id === g.custId) || gdFindCust(g.phone) || {}), prevName: f.prevName || '', type: g.actType || '신규', usimOnly: !dev,
                 devName: dev ? String(dv.name || dv.code || '') : '', serial: dev ? String(dv.serial || '') : '', price: W(C.price), pub: W(C.pub), pubAlt: W(dev ? gdNum(dv.pub) : 0), sup: g.sup, pick: g.sup === '선약' ? '요금할인' : (g.sup === '공시' ? '단말기할인' : ''),
                 selAlt: W(Math.round(gdNum(p.fee) * 0.25) * term), plan: String(p.name || ''), fee: W(C.pfee), sel: W(C.sel), disc: W(C.pfee - C.planNet), planNet: W(C.planNet),
                 loan: W(C.loan), n: C.n && C.loan ? String(C.n) : '', month: W(C.month), instFee: W(C.fee), total: W(C.total), supTot: W(C.pub + sw), devDisc: W(Math.max(0, C.price - C.pub - sw - C.loan)), cash: dev && !(C.n && C.loan),
@@ -28563,13 +28573,16 @@ familyStr + `\n` +
                 P.t(d.store, 183, 1624, { w: 190, s: 18 }); P.t(d.tel, 131, 1659, { w: 240, s: 17 }); P.t(d.staff, 469, 1659, { w: 100, s: 17 });
             },
             Mhl2(P) { [[1071, 449], [1071, 1037], [1071, 1362], [1073, 1530]].forEach(([x, y]) => P.c(true, x, y)); },   // 필수 동의
-            Mhl3(P, d, S) { P.c(true, 1072, 500); P.c(true, 1066, 1262); P.i(S.n, 950, 1607, 1035, 26); P.i(S.s, 1025, 1607, 1110, 32); },   // 필수 동의 (선택 동의는 비워 둠) · 서명
-            Mhl4() { /* 선택 동의 · 법정대리인 · 명의변경 = 비워 둠 */ },
+            Mhl3(P, d, S) { P.c(true, 1072, 500); P.c(true, 1066, 1262); P.c(true, 990, 1324); P.c(true, 985, 1543); /* V602 선택 동의(제3자 제공 · 광고 수신)도 동의 */ P.i(S.n, 950, 1607, 1035, 26); P.i(S.s, 1025, 1607, 1110, 32); },   // 동의 4개 (필수 2 · 선택 2) · 서명
+            Mhl4(P, d) {   // V602 랜덤결합 · 명의도용 방지(가입제한) 선택 (법정대리인 · 명의변경은 비워 둠)
+                if (d.rnd) { P.c(d.rnd === '동의', 980, 1008); P.c(d.rnd === '미동의', 1046, 1008); }
+                P.c(d.limit !== '미가입', 980, 1219); P.c(d.limit === '미가입', 1046, 1219);
+            },
             Mhl5(P, d, S) {   // 계약 표준안내서
                 const Z = (v) => v || '0', nz = (n) => (n > 0 ? Math.round(n).toLocaleString('ko-KR') : '0'), R = (v, x, y) => P.t(v, x, y, { a: 'r', w: 95, s: 17 });
                 P.c(d.net === 'SK', 192, 313); P.c(d.net === 'KT', 578, 313); P.c(d.net === 'LG', 931, 313);
                 R(Z(d.price), 163, 519); R(nz(d.pubN), 315, 519); R(nz(d.swN), 469, 519); R(nz(d.prepayN), 621, 519); R(Z(d.loan), 773, 519); R(Z(d.instFee), 925, 519); P.t(Z(d.month), 1140, 519, { a: 'r', w: 130, s: 19 });
-                P.t(d.plan, 66, 658, { w: 175, s: 15 }); R(Z(d.fee), 398, 658); R(nz(d.discN - d.selN), 629, 658); R(nz(d.selN), 863, 658);
+                P.t(d.plan, 66, 658, { w: 175, s: 15 }); R(Z(d.fee), 398, 658); if (d.discN - d.selN - d.promoN > 0) R(nz(d.discN - d.selN - d.promoN), 629, 658); R(nz(d.selN), 863, 658);   // V602 알뜰 프로모션 할인은 요금약정할인 칸에 안 넣음 (비움)
                 P.t(Z(d.planNet), 1140, 657, { a: 'r', w: 130, s: 19 }); P.t(Z(d.total), 1140, 745, { a: 'r', w: 150, s: 19 });
                 if (!(d.pubN > 0)) { P.t('0', 1140, 936, { a: 'r', w: 200, s: 19 }); P.t('0', 1140, 1001, { a: 'r', w: 200, s: 19 }); }
                 P.t(d.staff, 383, 1577, { a: 'c', w: 140, s: 19 });
@@ -28727,7 +28740,7 @@ familyStr + `\n` +
                     ${row('계좌 · 카드 번호', inp('acct', '번호', 'numeric'), true)}
                     <label class="col-span-2 flex items-center gap-2 min-h-[44px] text-[14px] font-bold text-gray-800"><input type="checkbox" data-gf="hOther" class="w-5 h-5 accent-indigo-600 flex-shrink-0" ${f.hOther ? 'checked' : ''}><span>자동이체 예금주(카드주)가 가입자와 달라요 <span class="font-medium text-gray-500">(예: 가족 계좌 · 예금주 서명을 따로 받아요)</span></span></label>
                     <div data-gf-show="holder" class="col-span-2 grid grid-cols-3 gap-2${f.hOther ? '' : ' hidden'}">${row('예금주 이름', inp('hName', '이름'))}${row('관계', inp('hRel', '예: 모'))}${row('예금주 생년월일', inp('hDob', '1960.01.01', 'numeric'))}</div>
-                    ${gfPagesFor(g).some(k => k === 'KT1' || k === 'LG2') ? row('가입제한서비스 (명의도용 방지)', sel('limit', [['가입', '가입 (동의)'], ['미가입', '미가입 (거부)']]), true) : ''}${gfPagesFor(g).includes('KT2') ? `${row('중고폰 매입 (KT 무선 신청서)', sel('uBuy', [['', '(비워 두기 · 중고폰 없음)'], ['리본', '안심거래사업자 리본'], ['민팃', '안심거래사업자 민팃'], ['안심기타', '안심거래사업자 기타'], ['일반', '일반 사업자'], ['미반납', '미반납']]), true)}${row('매입 단말 (모델)', inp('uModel', '예: 갤럭시 S21'))}${row('매입 금액 (원)', inp('uAmt', '예: 150000', 'numeric'))}` : ''}${row('유심 모델명', inp('usimModel', '예: 유심 모델명'))}${row('유심 일련번호', inp('usim', '유심 번호', 'numeric'))}
+                    ${gfPagesFor(g).some(k => k === 'KT1' || k === 'LG2' || k === 'Mum1' || k === 'Mhl4') ? row('가입제한서비스 (명의도용 방지)', sel('limit', [['가입', '가입 (동의)'], ['미가입', '미가입 (거부)']]), true) : ''}${gfPagesFor(g).includes('Mhl4') ? row('랜덤결합 개인정보 동의 (헬로모바일 회선끼리 결합)', sel('rnd', [['', '(비워 두기)'], ['동의', '동의'], ['미동의', '미동의']]), true) : ''}${gfPagesFor(g).includes('KT2') ? `${row('중고폰 매입 (KT 무선 신청서)', sel('uBuy', [['', '(비워 두기 · 중고폰 없음)'], ['리본', '안심거래사업자 리본'], ['민팃', '안심거래사업자 민팃'], ['안심기타', '안심거래사업자 기타'], ['일반', '일반 사업자'], ['미반납', '미반납']]), true)}${row('매입 단말 (모델)', inp('uModel', '예: 갤럭시 S21'))}${row('매입 금액 (원)', inp('uAmt', '예: 150000', 'numeric'))}` : ''}${row('유심 모델명', inp('usimModel', '예: 유심 모델명'))}${row('유심 일련번호', inp('usim', '유심 번호', 'numeric'))}
                     ${g.actType === '신규' ? row('새 번호', inp('newNum', '010-0000-0000', 'tel')) : ''}
                     ${g.actType === '번호이동' ? row('이전 통신사', sel('prev', [['', '(비워 두기)'], ['SKT', 'SKT'], ['KT', 'KT'], ['LG U+', 'LG U+'], ['알뜰폰', '알뜰폰']])) : ''}
                     ${g.actType === '번호이동' ? row('알뜰폰이면 회사 이름', inp('prevName', '예: 세븐모바일')) : ''}
@@ -33498,7 +33511,7 @@ familyStr + `\n` +
            · 날짜별 처음·마지막 시간 · 접속 횟수 (40일) + 최근 접속 30번 (시간·버전·기기)
            · 👑 총관리자: 설정 → 👤 직원 계정에서 직원마다 마지막 접속 · 예전 버전 경고 · [접속 기록]
            ===================================================================== */
-        const APP_VER = 'V601';
+        const APP_VER = 'V603';
         /* =====================================================================
            📢 업데이트 소식 (V199) — 새 버전을 이 폰에서 처음 연 날부터 3일 동안, 앱을 열 때마다 팝업
            · [그만보기] 체크하고 닫으면 이번 업데이트는 그만 (다음 버전이 나오면 다시)
@@ -33506,6 +33519,15 @@ familyStr + `\n` +
            · 설정 → 앱 정보 → 📢 업데이트 소식에서 언제든 다시 보기 · 새 버전을 올릴 때 맨 위에 한 줄씩 추가
            ===================================================================== */
         const WHATS_NEW = [
+            { v: 'V603', d: '2027-01-02', items: [
+                ['알뜰폰 요금제표(U+유모바일 · KT M모바일 · 세븐모바일 · 헬로모바일)를 넣었어요: 요금제 칸에서 고르면 월정액 · 프로모션 할인이 자동으로 들어가요'],
+                ['U+유모바일은 정책표에 할인 뒤 금액만 있어서, 전산의 월정액을 적으면 할인이 자동으로 계산돼요']
+            ] },
+            { v: 'V602', d: '2027-01-02', items: [
+                ['헬로모바일 표준안내서: 프로모션 할인은 요금약정할인 칸에 넣지 않고 비워 둬요'],
+                ['헬로모바일 개인정보 동의 3쪽: 선택 동의 2개(제3자 제공 · 광고 수신)도 동의로 체크해요'],
+                ['헬로모바일 4쪽 랜덤결합 · 명의도용 방지(가입제한) 동의를 서명 화면 가입서류 칸에서 골라요 · 유모바일도 가입제한 동의를 골라요']
+            ] },
             { v: 'V601', d: '2027-01-02', items: [
                 ['알뜰폰 프로모션 요금제: 월정액에 할인 뒤 금액(예: 17,500)을 적으면 빨간 글씨로 알려 주고 [월정액 41,500 · 할인 24,000으로 맞추기] 한 번에 고쳐요 · 요금제 이름이 조금 달라도 찾아요'],
                 ['가입서류 미리 보기(서명 전)에 이름 · 서명 · 예금주 서명이 들어갈 자리를 빨간 칸으로 보여 줘요'],
